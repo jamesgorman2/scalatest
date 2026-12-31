@@ -102,7 +102,7 @@ object ConsolidatedTestResultStateBuilder {
       updateStateWith {
         val ended = root.copy(duration = root.duration.end(now()))
         RunResultStateBuilder.closeAsNotEnded(modules.values.toVector.flatMap(_.openRuns))
-        modules.values.foreach(_.markConsolidationEnded())
+        modules.values.filterNot(_.isEnded).foreach(_.markConsolidationEnded())
         root = ended
       }
 

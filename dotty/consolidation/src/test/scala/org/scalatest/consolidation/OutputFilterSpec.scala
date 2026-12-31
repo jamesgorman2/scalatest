@@ -53,7 +53,7 @@ final class OutputFilterSpec extends AnyWordSpec with should.Matchers with Built
   matchedByNoOutputFilter("A suite")(
     "it completed" -> (() => suiteWith(BuiltExecution())),
     "it aborted" -> (() => suiteWith(BuiltExecution.unclosed)),
-    "it did not run" -> (() => suiteWith(BuiltExecution.notRun))
+    "it did not run" -> (() => childOfSuite(suiteNode("QueueSpec", BuiltExecution.notRun)()))
   )
 
   for (outputFilter <- Vector(InfoMessages, MarkupMessages)) {

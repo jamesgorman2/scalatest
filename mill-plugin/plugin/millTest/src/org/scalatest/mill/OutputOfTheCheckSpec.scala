@@ -17,25 +17,25 @@ final class OutputOfTheCheckSpec
     with ScalatestTestSteps
     with MillsConsoleSteps {
 
-  private def checkingWroteTheLine(keyword: String => Unit, world: RefusedModuleWorld, module: String, line: String): Unit = {
+  private def checkingWroteTheLine(keyword: String => Unit, world: OutputOfTheCheckWorld, module: String, line: String): Unit = {
     keyword(s"checking `$module` wrote the line `$line`")
     world.checkingWrites(module, line)
   }
 
-  private def whenScalatestTestRefuses(world: RefusedModuleWorld, module: String): Unit = {
-    When(s"`scalatest/test` refuses `$module`, which does not depend on the release of this fork that the Mill plugin belongs to")
+  private def whenTheCheckFindsThatTheModuleCannotRun(world: OutputOfTheCheckWorld, module: String): Unit = {
+    When(s"`scalatest/test` finds that it cannot run `$module`, which does not depend on the release of this fork that the Mill plugin belongs to")
     world.finishScalatestTest()
   }
 
   Feature("Output of the check") {
-    Scenario("Output of the check reaches Mill's console where `scalatest/test` refuses a module") {
-      SampleBuild.within(new BuildWithAModuleThatScalatestTestRefuses(_)) { build =>
-        val world = new RefusedModuleWorld(build)
+    Scenario("Output of the check reaches Mill's console where `scalatest/test` cannot run a module") {
+      SampleBuild.within(new BuildWithAModuleScalatestTestCannotRun(_)) { build =>
+        val world = new OutputOfTheCheckWorld(build)
         theBuildHasTheJvmTestModules(Given, world.addJvmTestModules, "app.test", "lib.test")
         priyaIsRunningScalatestTestOn(And, world, "app.test")
         checkingWroteTheLine(And, world, "app.test", "resolving app.test")
 
-        whenScalatestTestRefuses(world, "app.test")
+        whenTheCheckFindsThatTheModuleCannotRun(world, "app.test")
 
         millsConsoleShouldShowTheLine(Then, world, "resolving app.test")
       }
@@ -43,7 +43,7 @@ final class OutputOfTheCheckSpec
   }
 }
 
-private final class RefusedModuleWorld(build: BuildWithAModuleThatScalatestTestRefuses)
+private final class OutputOfTheCheckWorld(build: BuildWithAModuleScalatestTestCannotRun)
     extends JvmTestModulesDriver
     with ScalatestTestDriver
     with MillsConsoleDriver {
@@ -65,7 +65,7 @@ private final class RefusedModuleWorld(build: BuildWithAModuleThatScalatestTestR
     run.toSeq.flatMap(ended => ended.stdout.linesIterator ++ ended.stderr.linesIterator)
 }
 
-private final class BuildWithAModuleThatScalatestTestRefuses(workspace: os.Path) extends SampleBuild(workspace) {
+private final class BuildWithAModuleScalatestTestCannotRun(workspace: os.Path) extends SampleBuild(workspace) {
 
   @volatile var lineThatCheckingAppTestWrites: Option[String] = None
 

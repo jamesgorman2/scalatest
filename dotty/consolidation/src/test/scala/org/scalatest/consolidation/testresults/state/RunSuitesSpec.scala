@@ -1,7 +1,8 @@
 package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
-import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
+import org.scalatest.consolidation.WorkerResultEntry
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.LineInFile
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TopOfClass
@@ -22,6 +23,16 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
 
   private def classNamesOfTopLevelSuitesGiven(notations: String*): Vector[TestClassName] =
     stateOfEndedRunGiven(notations*).onlyRunOfCoreTest.suites.map(_.className)
+
+  private val ledgerSuiteOfAnotherClass: String =
+    """|structure
+       |  suite "samples.LedgerSuite", class "samples.AuditSuite"
+       |suite "samples.LedgerSuite": SuiteStarting
+       |suite "samples.LedgerSuite": SuiteCompleted"""
+
+  private val startOnLedgerSuite: String = """test class "samples.LedgerSuite" starting"""
+
+  private val namesLedgerSuite: WorkerResultEntry = WorkerResultEntry(TestClassName("samples.LedgerSuite"), "SuiteSelector")
 
   private def failureMessageOf(node: ExecutionNode): Option[String] =
     node.outcome match {
@@ -210,6 +221,12 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
        |suite "InnerSuite" #1: SuiteCompleted
        |suite "TwinSuites": SuiteCompleted"""
 
+  private val innerSuiteRegisteredAtTheTopLevel: String =
+    """|structure
+       |  suite "InnerSuite", class "samples.InnerSuite"
+       |    scope "A Stack", label "A Stack"
+       |      test "pops", label "- pops""""
+
   private val unevenSuitesRunAtOnePlace: String =
     """|structure
        |  suite "UnevenSuites", class "samples.UnevenSuites"
@@ -269,11 +286,11 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
     }
 
     "open when the run aborts, in a run whose module ended before it" should {
-      "have no end time" in {
+      "end at the RunAborted's time" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, rowSuiteStarted, """test "adds": TestStarting(timeStamp: 120)""", runAbortedAt175)
         consolidation.module(core).end()
-        consolidation.state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), None)
+        consolidation.state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), at(175L))
       }
     }
 
@@ -448,6 +465,85 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
         classNamesOfTopLevelSuitesGiven(sameSuiteStructures, sameSuiteRegisteredSecondRuns, runCompletes) shouldBe
           Vector(TestClassName("b.SameSuite"), TestClassName("a.SameSuite"))
       }
+    }
+  }
+
+  "A test class that a run started on, and did not build a top-level suite from" should {
+    "have no outcome while the run is open" in {
+      stateOfOpenRunGiven(startOnLedgerSuite).nodeNamed("samples.LedgerSuite").outcome shouldBe None
+    }
+    "be aborted with cause incomplete, even if the run had halted on a failure" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, "run halted on failure", "run ended stopped").nodeNamed("samples.LedgerSuite").outcome shouldBe
+        Some(NodeResultState.Aborted(AbortCause.Incomplete))
+    }
+    "be aborted with cause incomplete if the run's module ended before the run did" in {
+      val consolidation = started()
+      runOfCoreGiven(consolidation, startOnLedgerSuite)
+      consolidation.module(core).end()
+      consolidation.state.nodeNamed("samples.LedgerSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
+    }
+    "not abort a run that completed" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, runCompletes).onlyRunOfCoreTest.outcome shouldBe None
+    }
+    "fail the module of a run that completed" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, runCompletes).coreTest.failed shouldBe true
+    }
+    "end at the RunAborted's time, with no start time, in a run that aborted" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, runAbortedAt175).nodeNamed("samples.LedgerSuite").duration shouldBe TimeRange(None, at(175L))
+    }
+    "come after a suite of the same name that started before the run started on the test class" in {
+      classNamesOfTopLevelSuitesGiven(ledgerSuiteOfAnotherClass, startOnLedgerSuite) shouldBe
+        Vector(TestClassName("samples.AuditSuite"), TestClassName("samples.LedgerSuite"))
+    }
+    "come before a suite of the same name that started after the run started on the test class" in {
+      classNamesOfTopLevelSuitesGiven(startOnLedgerSuite, ledgerSuiteOfAnotherClass) shouldBe
+        Vector(TestClassName("samples.LedgerSuite"), TestClassName("samples.AuditSuite"))
+    }
+    "be shown once if the run started on it twice" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, startOnLedgerSuite).outline shouldBe Vector("samples.LedgerSuite")
+    }
+    "be shown at the top level even if it is also a nested suite of the run" in {
+      stateOfEndedRunGiven(twinSuitesRunAtOnePlace, """test class "samples.InnerSuite" starting""").outline shouldBe
+        Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops", "samples.InnerSuite")
+    }
+  }
+
+  "A test class that the worker's result names, if its run's test event log is lost and does not show a top-level suite built from the class" should {
+    "come after every other suite of the same name, even one that never started, if the log does not show that the run started on it" in {
+      stateOfRunWithLostLogGiven(
+        ledgerSuiteOfAnotherClass,
+        """|structure
+           |  suite "samples.LedgerSuite", class "samples.OrderSuite""""
+      )(namesLedgerSuite).onlyRunOfCoreTest.suites.map(_.className) shouldBe
+        Vector("samples.AuditSuite", "samples.OrderSuite", "samples.LedgerSuite").map(TestClassName(_))
+    }
+    "be shown once, before a suite of the same name that started later, if the log shows that the run started on it" in {
+      stateOfRunWithLostLogGiven(startOnLedgerSuite, ledgerSuiteOfAnotherClass)(namesLedgerSuite).onlyRunOfCoreTest.suites.map(_.className) shouldBe
+        Vector("samples.LedgerSuite", "samples.AuditSuite").map(TestClassName(_))
+    }
+  }
+
+  "A test that only the worker's result names, in a run whose test event log is lost" should {
+    "make the scope that contains it incomplete" in {
+      stateOfRunWithLostLogGiven(innerSuiteRegisteredAtTheTopLevel)(WorkerResultEntry(TestClassName("samples.InnerSuite"), "A Stack pops"))
+        .nodeNamed("A Stack").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
+    }
+    "be shown even if the log shows a test with the same name and suite ID running at another place" in {
+      stateOfRunWithLostLogGiven(twinSuitesRunAtOnePlace)(WorkerResultEntry(TestClassName("samples.TwinSuites"), "samples.InnerSuite.A Stack pops")).outline shouldBe
+        Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops", "  InnerSuite", "    A Stack", "      pops")
+    }
+    "leave out a test that never ran and has the same name and suite ID at another place" in {
+      stateOfRunWithLostLogGiven(
+        """|structure
+           |  suite "AuditSuites", class "samples.AuditSuites"
+           |    suite "InnerSuite", class "samples.InnerSuite"
+           |      test "pops", label "- pops"""",
+        """|structure
+           |  suite "LedgerSuites", class "samples.LedgerSuites"
+           |    suite "InnerSuite", class "samples.InnerSuite"
+           |      test "pops", label "- pops""""
+      )(WorkerResultEntry(TestClassName("samples.LedgerSuites"), "samples.InnerSuite.pops")).outline shouldBe
+        Vector("AuditSuites", "LedgerSuites", "  InnerSuite", "    pops")
     }
   }
 
@@ -863,8 +959,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
         stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("A Stack").children.map(_.name) shouldBe
           Vector("is empty", "pops", "peeks")
       }
-      "give the added test the outcome not run" in {
-        stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("peeks").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
+      "give the added test the outcome aborted, with cause not run" in {
+        stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("peeks").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotRun))
       }
     }
 
@@ -902,8 +998,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
         stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("A config").children.map(_.name) shouldBe
           Vector("remote", "local")
       }
-      "give the replaced test the outcome not run" in {
-        stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("local").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
+      "give the replaced test the outcome aborted, with cause not run" in {
+        stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("local").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotRun))
       }
     }
   }
@@ -926,13 +1022,27 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       }
     }
 
+    "a nested suite runs, and the run then starts on the nested suite's own test class but reports no event of that class" should {
+      "also show the suite at the top level, without its test" in {
+        stateOfEndedRunGiven(twinSuitesRunAtOnePlace, innerSuiteRegisteredAtTheTopLevel).outline shouldBe
+          Vector("InnerSuite", "TwinSuites", "  InnerSuite", "    A Stack", "      pops")
+      }
+    }
+
+    "a nested suite runs, the run then starts on the nested suite's own test class but halts on a failure before that class's suite starts" should {
+      "leave out the suite at the top level" in {
+        stateOfEndedRunGiven(twinSuitesRunAtOnePlace, innerSuiteRegisteredAtTheTopLevel, "run halted on failure", "run ended stopped").outline shouldBe
+          Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops")
+      }
+    }
+
     "a suite registered at two places runs at one, and only the other place registers a further test" should {
       "keep the suite at the other place, holding only the test that never ran" in {
         stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).outline shouldBe
           Vector("UnevenSuites", "  InnerSuite", "    pops", "  InnerSuite", "    peeks")
       }
-      "give the suite at the other place the outcome not run" in {
-        stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).nodesNamed("InnerSuite").map(_.outcome) shouldBe Vector(None, Some(NodeResultState.NotRun(NotRunReason.Other)))
+      "give the suite at the other place the outcome aborted, with cause not run" in {
+        stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).nodesNamed("InnerSuite").map(_.outcome) shouldBe Vector(None, Some(NodeResultState.Aborted(AbortCause.NotRun)))
       }
     }
   }

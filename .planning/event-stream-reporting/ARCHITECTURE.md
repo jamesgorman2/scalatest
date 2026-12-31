@@ -8,12 +8,11 @@ Every run that `scalatest/test` starts must get its events, test structure and c
 
 ## What is not built yet
 
-These documents describe the finished epic. The parts below are not built. `ROADMAP.md`, or the linked issue of a feature that is started, gives the feature that builds each:
+These documents describe the finished epic. The parts below are not built. `ROADMAP.md` gives the feature that builds each:
 
-- the test manifest, and reporting the assigned test classes that no run reported ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490));
 - progress output (feature 9);
 - test output captured against a suite, scope or test (features 10, 14 and 15);
-- every part for Scala.js and Native, in ScalaTest core and in the Mill plugin (features 11 to 15). Until then `scalatest/test` refuses such a module;
+- every part for Scala.js and Native, in ScalaTest core and in the Mill plugin (features 11 to 15). Until then `scalatest/test` fails where a Scala.js or Native module is selected;
 - the warning on an unsupported Mill release (feature 6).
 
 ## Parts

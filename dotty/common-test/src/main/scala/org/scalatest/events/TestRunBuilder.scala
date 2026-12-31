@@ -77,7 +77,14 @@ private final class HeldNode(val id: NodeId, val kind: NodeKind, firstName: Stri
   def defaultExecution: Int = (executions -- endedExecutions).maxOption.orElse(executions.maxOption).getOrElse(1)
 }
 
-private final class HeldSuite(val id: NodeId, val suiteId: SuiteId, val className: TestClassName, val parent: Option[NodeId], val position: Option[Int]) {
+private final class HeldSuite(
+  val id: NodeId,
+  val suiteId: SuiteId,
+  val className: TestClassName,
+  val testClass: Option[TestClassName],
+  val parent: Option[NodeId],
+  val position: Option[Int]
+) {
 
   private var positionOfFirstScopeOrTest = 0
 
@@ -132,6 +139,7 @@ private final class RunUnderConstruction {
       case block: NotationLine.Structure =>
         BuiltEvent(block.text, TestEventLogEvent.Structure(structureNodes(block)), WrittenParts.none)
       case event: NotationLine.Event => scalaTestEvent(event)
+      case NotationLine.TestClassStarting(className, text) => BuiltEvent(text, TestEventLogEvent.TestClassStarting(className), WrittenParts.none)
       case NotationLine.HaltedOnFailure(text) => BuiltEvent(text, TestEventLogEvent.HaltedOnFailure, WrittenParts.none)
       case NotationLine.TestClassNotRun(className, text) => BuiltEvent(text, TestEventLogEvent.TestClassNotRun(className), WrittenParts.none)
       case NotationLine.RunEnded(outcome, text) => BuiltEvent(text, TestEventLogEvent.RunEnded(outcome), WrittenParts.none)
@@ -173,10 +181,14 @@ private final class RunUnderConstruction {
     written.ordinalAmongSameName.filter(_ != ordinalItTakes).foreach { ordinal =>
       fail(s"a suite new to the event log is #$ordinalItTakes among the suites that share its name, not #$ordinal: '$text'")
     }
+    if (parent.nonEmpty && written.testClass.nonEmpty) {
+      fail(s"only a top-level suite has a test class: '$text'")
+    }
+    val testClass = Option.when(parent.isEmpty)(written.testClass.getOrElse(written.className))
     val siblings = suitesUnderParent(parent)
     val index = siblings.count(_.suiteId == written.suiteId)
     val id = parent.fold(NodeId.topLevelSuite(written.suiteId, index))(NodeId.nestedSuite(_, written.suiteId, index))
-    val added = new HeldSuite(id, written.suiteId, written.className, parent, position)
+    val added = new HeldSuite(id, written.suiteId, written.className, testClass, parent, position)
     siblings += added
     hold(added.id, NodeKind.Suite, written.name, parent)
     added
@@ -205,6 +217,9 @@ private final class RunUnderConstruction {
         if (suite.className != written.className) {
           fail(s"a further structure keeps its suite's class, ${suite.className.value}:\n${block.text}")
         }
+        if (written.testClass.exists(!suite.testClass.contains(_))) {
+          fail(s"a further structure keeps its suite's test class:\n${block.text}")
+        }
         block.tree.tail.collectFirst { case TreeLine(_, _: WrittenNode.Suite, nested) => nested }.foreach { nested =>
           fail(s"a further structure holds its suite's scopes and tests only, not '$nested'")
         }
@@ -219,7 +234,7 @@ private final class RunUnderConstruction {
     val structureRoot = structureRootOf(block)
     val root = structureRoot.suite
     val built = Vector.newBuilder[StructureNode]
-    built += StructureNode.Suite(root.id, root.parent, root.position, nodes(root.id).name, root.suiteId, root.className)
+    built += StructureNode.Suite(root.id, root.parent, root.position, nodes(root.id).name, root.suiteId, root.className, root.testClass)
     val testNames = mutable.Set.empty[(NodeId, TestName)]
     val openRoot = new OpenTreeNode(1, root.id, NodeKind.Suite, root.id, Vector.empty, if (structureRoot.isFurther) root.firstPositionOfScopesAndTests else 0)
     val suitesFirstHeld = mutable.ArrayBuffer.empty[(HeldSuite, OpenTreeNode)]
@@ -238,7 +253,7 @@ private final class RunUnderConstruction {
             fail(s"a suite is nested in a suite, not in a scope: '${line.text}'")
           }
           val nested = newSuite(written, Some(above.id), Some(above.nextPosition()), line.text)
-          built += StructureNode.Suite(nested.id, nested.parent, nested.position, written.name, nested.suiteId, nested.className)
+          built += StructureNode.Suite(nested.id, nested.parent, nested.position, written.name, nested.suiteId, nested.className, nested.testClass)
           val openNested = new OpenTreeNode(line.depth, nested.id, NodeKind.Suite, nested.id, Vector.empty)
           suitesFirstHeld += nested -> openNested
           open = openNested :: open

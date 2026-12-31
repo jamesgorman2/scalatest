@@ -392,3 +392,11 @@ Correct code can then fail to compile after an unrelated edit, with an error tha
 
 If a compile error contradicts the source that it names, check if a dependency declares the same fully qualified name. If one does, do not change the code to fix the error. Run `mill clean <module>.compile`, then compile again. Do not give a class the same name as a dependency's class unless it must replace that class.
 </learning>
+
+<learning>
+date: 2026-12-30
+---
+If a module does not compile, Mill does not run `<module>.testForked` or `<module>.testOnly`. The results of the module's last test run stay in `out/<module>/`: `testForked.json`, and `test-report.xml` in the task's `.dest` folder. After a compile failure, these old results can be mistaken for a pass of the new code.
+
+Check the command's exit code before reading its results from `out/`.
+</learning>

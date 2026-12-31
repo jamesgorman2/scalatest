@@ -1,12 +1,14 @@
 package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
-import org.scalatest.Assertion
+import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.output.RunnerOutputCapture
+import org.scalatest.mill.workers.ForkGroupLabel
+import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.ScalaTestWorker
 import org.scalatest.mill.workers.TestQueueDrain
 import org.scalatest.mill.workers.WorkPlan
@@ -29,12 +31,18 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private val batch: CreateProvider = (_, moduleDirectory, createWorker) => new InMemoryWorkerProvider.Batch(moduleDirectory, createWorker)
 
+  private def planOf(forkGroups: Seq[Seq[TestClassName]]): WorkPlan =
+    WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
+      val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
+      ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
+    })
+
   private def withLaunchedWorkers[A](createProvider: CreateProvider, forkGroups: Seq[TestClassName]*)(test: (os.Path, Seq[InMemoryTestWorker]) => A): A =
     TemporaryFolder.within("in-memory-worker-provider") { moduleDirectory =>
       val threads = new InMemoryBuildThreads
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
       var workers = Vector.empty[InMemoryTestWorker]
-      val plan = InMemoryWorkerProvider.planOf(forkGroups)
+      val plan = planOf(forkGroups)
       val provider = createProvider(
         plan,
         moduleDirectory,
@@ -46,7 +54,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       plan.forkGroups.foreach(provider.workersFor)
       workers.foreach { worker =>
         val reader = worker.eventLog.newReader(() => module.addRun(Some(worker.worker)), hasExited = () => worker.hasExited)
-        ScalaTestWorker.start(module, worker.worker, reader, newOutput, canStart = () => true)(launch(worker, _))
+        ScalaTestWorker.start(module, worker.worker, reader, newOutput, () => worker.assignedTestClasses, canStart = () => true)(launch(worker, _))
       }
       try {
         test(moduleDirectory, workers)
@@ -60,22 +68,13 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private def newOutput: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
 
-  private def aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(createProvider: CreateProvider): Assertion =
-    withLaunchedWorkers(createProvider, Seq(ledger)) { (_, workers) =>
-      val worker = workers.head
-      val exit = launch(worker, requestStart = () => false)
-
-      worker.start() shouldBe false
-      (exit.value, worker.testClassesTaken) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))
-    }
-
   "The workers of a queue" - {
     "each take one test class at a time, and leave the others in the queue" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger, statement)) { (moduleDirectory, workers) =>
         workers.foreach(_.start())
         workers.head.startNextTestClass()
 
-        workers.map(_.testClassesTaken) shouldBe Seq(Set(invoice), Set(ledger))
+        workers.map(_.assignedTestClasses) shouldBe Seq(Set(invoice), Set(ledger))
         workers.map(_.testClassesStarted) shouldBe Seq(Seq(invoice), Nil)
         os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq(statement.value)
       }
@@ -104,7 +103,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
         worker.finishTestClass()
         new TestQueueDrain().drain(moduleDirectory)
 
-        (worker.startNextTestClass(), worker.testClassesTaken) shouldBe ((false, Set(invoice)))
+        (worker.startNextTestClass(), worker.assignedTestClasses) shouldBe ((false, Set(invoice)))
       }
     }
 
@@ -138,26 +137,33 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "The worker of a batch takes every test class when it starts" in {
+  "The worker of a batch is assigned every test class, even before it starts, and runs them all" in {
     withLaunchedWorkers(batch, Seq(invoice, ledger)) { (moduleDirectory, workers) =>
       val worker = workers.head
-      worker.testClassesTaken shouldBe empty
-      worker.start()
 
-      worker.testClassesTaken shouldBe Set(invoice, ledger)
+      worker.assignedTestClasses shouldBe Set(invoice, ledger)
       os.exists(moduleDirectory / "test-classes") shouldBe false
       worker.runToEnd()
       worker.testClassesStarted shouldBe Seq(invoice, ledger)
     }
   }
 
-  "A worker that is not allowed to start exits as not started, and does not take a test class from" - {
-    "a queue" in {
-      aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(queue(jobs = 1))
-    }
+  "A worker of a queue whose launch fails is still assigned its first test class" in {
+    withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (_, workers) =>
+      val worker = workers.head
+      worker.failToLaunch(new IllegalStateException("the worker's files cannot be written"))
 
-    "a batch" in {
-      aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(batch)
+      worker.assignedTestClasses shouldBe Set(invoice)
+    }
+  }
+
+  "A worker that is not allowed to start exits as not started" in {
+    withLaunchedWorkers(queue(jobs = 1), Seq(ledger)) { (_, workers) =>
+      val worker = workers.head
+      val exit = launch(worker, requestStart = () => false)
+
+      worker.start() shouldBe false
+      exit.value shouldBe Some(Success(WorkerExit.NotStarted))
     }
   }
 }

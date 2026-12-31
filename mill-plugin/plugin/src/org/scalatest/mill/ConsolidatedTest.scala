@@ -32,7 +32,7 @@ trait ConsolidatedTest extends DefaultTaskModule {
     try {
       Right(arguments.argumentsResolvedWith(moduleOutputDirectory))
     } catch {
-      case refusal: ScalatestCommandException => Left(refusal)
+      case exception: ScalatestCommandException => Left(exception)
     }
 
   // Final and declared without `override`, so that a module mixing in a test module trait, whose default task is

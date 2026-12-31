@@ -24,6 +24,8 @@ private[tools] object TestEventLogLine {
 
   def runEnded(outcome: String): String = s"""{"item":"runEnded","outcome":"$outcome"}"""
 
+  def testClassStarting(className: String): String = s"""{"item":"testClassStarting","className":"$className"}"""
+
   def structure(nodes: String*): String = s"""{"item":"structure","nodes":[${nodes.mkString(",")}]}"""
 
   def topLevelSuite(name: String, className: String): String = topLevelSuiteWithId(NodePath.topLevel(className), name, className, className)
@@ -33,6 +35,9 @@ private[tools] object TestEventLogLine {
 
   def topLevelSuiteWithId(id: NodePath, name: String, suiteId: String, className: String): String =
     s"""{"id":${id.json},"kind":"suite","name":"$name","suiteId":"$suiteId","className":"$className"}"""
+
+  def wrapperSuite(id: NodePath, name: String, suiteId: String, className: String, testClass: String): String =
+    s"""{"id":${id.json},"kind":"suite","name":"$name","suiteId":"$suiteId","className":"$className","testClass":"$testClass"}"""
 
   def nestedSuiteWithoutPosition(id: NodePath, name: String, className: String): String =
     s"""{"id":${id.json},"kind":"suite","parent":${id.parent.json},"name":"$name","suiteId":"$className","className":"$className"}"""

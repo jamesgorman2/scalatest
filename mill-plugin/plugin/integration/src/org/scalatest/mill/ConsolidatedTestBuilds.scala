@@ -133,7 +133,7 @@ trait ConsolidatedTestBuilds extends FixtureBuilds { this: should.Matchers =>
 
   // Mill prints the run command's signature only after the build compiles and the module resolves to the run command,
   // so matching it checks both.
-  protected def shouldRefuseTheFurtherArgument(result: MillCommandResult, argument: String): Unit =
+  protected def shouldReportTheFurtherArgumentAsUnknown(result: MillCommandResult, argument: String): Unit =
     withClue(result.debugString) {
       result.consoleText should (include(s"Unknown argument: \"$argument\"") and include("Expected Signature:"))
     }

@@ -6,7 +6,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** Holding only which tests run and their results, and leaving their processes to each feature, is cheaper to build but breaks a build whose tests rely on Mill's fork grouping, parallelism or sandbox working directory.
 
-**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b). There are two exceptions: a module that gives no test result ("A selected module that gives no test result fails, unless…"), and the tests that do not start under `--halt-on-failure` (R-185, R-191).
+**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b). There are three exceptions: a module that gives no test result ("A selected module that gives no test result fails, unless…"), the tests that do not start under `--halt-on-failure` (R-185, R-191), and a module whose test class no worker took from Mill's test queue, which Mill's test task passes (R-197).
 
 **Costs** The plugin must take each run's output from the processes Mill's fork grouping and parallelism start, in Mill's sandbox working directory, rather than from processes it chooses because their output is easier to take, such as one worker for every module.
 
@@ -307,11 +307,11 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Alternatives**
 
 - Reporting what was not started as failed names modules in which nothing failed.
-- Reporting it as aborted, as a registered test that never ran for a reason other than `--halt-on-failure` is reported, gives an expected result and an unexpected one the same form.
+- Reporting it as aborted, which is how a registered test that its own suite skipped is reported, gives an expected result and an unexpected one the same form.
 
 **Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output shows that absence without counting it as a failure (`../SPECIFICATION.md` R-186). The failure for which `scalatest/test` halted already fails it (R-137).
 
-**Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete. Where a fatal error makes Mill's evaluation of the modules throw, each module that Mill never started is still given a failure, even where the module did not start because `scalatest/test` had halted, because a fatal error behaves as it does without `--halt-on-failure`.
+**Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete. Where a fatal error makes Mill's evaluation of the modules throw, each module that Mill never started is still given a failure, even where the module did not start because `scalatest/test` had halted, because such an error behaves as it does without `--halt-on-failure`.
 
 **Settled by**
 
@@ -348,14 +348,17 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## Under `--halt-on-failure`, a test class that a run passes over after its test event log has ended is not shown as *not run*.
+## Under `--halt-on-failure`, a test class that a run passes over because of a failure is *not run* with reason *could not start*, not *halt on failure*, where no event read from the run's test event log says that the run passed over it.
 
-**Alternatives** Showing such a class as *not run* needs a record that the class did not start, and once the test event log has ended nothing records which of the classes that the test worker took had run.
+**Alternatives**
 
-**Reasoning** A test class that is named in the claim files or the class list of a test worker that died, and of which the test worker's run recorded nothing, is not shown as *not run* either, for want of the same record.
+- Giving such a class the reason *halt on failure* needs a record that the run passed over it, and the library does not have one. The run cannot write one after its test event log has ended, and the library does not read one that follows a line that it cannot decode.
+- Leaving such a class out of the output leaves only the aborted run to tell the reader that test classes are missing, and the test worker can pass over many such classes before `scalatest/test` halts.
 
-**Costs** The test worker goes on taking test classes until `scalatest/test` halts or none is left, so many classes can be missing from what is shown as *not run*. Only the aborted run tells the reader so.
+**Reasoning** A run records how it ended only after it has passed over every such class, so no event read from the log says how the run ended, and the run is aborted (`../SPECIFICATION.md` R-102). Such a class is therefore shown in the same way as any other test class that no event read from the log reports and that the worker's result for Mill does not name (`run-that-does-not-finish.md` "Where a run's test event log is lost…").
 
-**Settled by** [`--halt-on-failure` - A test worker stops its run at its first failure](https://github.com/jamesgorman2/scalatest/issues/473).
+**Costs** The reason does not tell the reader that the run passed over the class because of `--halt-on-failure`.
+
+**Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 
 ---

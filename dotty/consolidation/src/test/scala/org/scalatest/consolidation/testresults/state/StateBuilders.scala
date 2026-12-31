@@ -2,8 +2,8 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
 import org.scalatest.Assertions
-import org.scalatest.consolidation.{ CapturedIO, ForkGroup, ModuleName, RunEvent, Worker, WorkerIndex }
-import org.scalatest.events.{ TestRunBuilder, TestRunPart }
+import org.scalatest.consolidation.{ CapturedIO, ForkGroup, ModuleName, RunEvent, RunWithStartReports, Worker, WorkerIndex, WorkerResultEntry }
+import org.scalatest.events.TestRunPart
 
 private[consolidation] trait StateBuilders { this: Assertions =>
 
@@ -37,12 +37,22 @@ private[consolidation] trait StateBuilders { this: Assertions =>
    * nodes of the run's structures.
    */
   def runEventsOf(notations: String*): Vector[RunEvent] =
-    TestRunBuilder.build(TestRunPart.Events(notations.map(_.stripMargin).mkString("\n"))).events.map(built => RunEvent.of(built.event))
+    RunWithStartReports.build(TestRunPart.Events(notations.map(_.stripMargin).mkString("\n"))).events.map(built => RunEvent.of(built.event))
 
   def runOfCoreGiven(consolidation: ConsolidatedTestResultStateBuilder, notations: String*): RunResultStateBuilder = {
     val run = consolidation.module(core).addRun(None)
     runEventsOf(notations*).foreach(run.add)
     run
+  }
+
+  val resultWithoutEntries: Option[Vector[WorkerResultEntry]] = Some(Vector.empty)
+
+  def stateOfRunWithLostLogGiven(notations: String*)(entries: WorkerResultEntry*): ConsolidatedTestResultState = {
+    val consolidation = started()
+    val run = runOfCoreGiven(consolidation, notations*)
+    run.workerEnded(Some(entries.toVector))
+    run.end()
+    consolidation.state
   }
 
   extension (state: ConsolidatedTestResultState) {

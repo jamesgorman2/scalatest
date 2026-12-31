@@ -9,6 +9,15 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
 
   private def classes(names: String*): Vector[TestClassName] = names.toVector.map(TestClassName(_))
 
+  private def addEndedRunOfCore(consolidation: ConsolidatedTestResultStateBuilder, assigned: Vector[TestClassName], workerWroteResult: Boolean = true)(
+    notations: String*
+  ): Unit = {
+    val run = runOfCoreGiven(consolidation, notations*)
+    run.addAssigned(assigned)
+    run.workerEnded(Option.when(workerWroteResult)(Vector.empty))
+    run.end()
+  }
+
   "A module" when {
     "first used" should {
       "have no start or end time" in {
@@ -20,10 +29,6 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val consolidation = started()
         consolidation.module(core)
         consolidation.state.coreTest.outcome shouldBe None
-      }
-      "throw an exception if test classes that did not run are added" in {
-        val module = started().module(core)
-        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
     }
 
@@ -119,11 +124,10 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.end()
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
       }
-      "throw an exception if test classes that did not run are added" in {
+      "throw an exception if planned test classes are added" in {
         val module = started().module(core)
-        module.start()
         module.end()
-        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
+        an[IllegalStateException] should be thrownBy module.addTestClasses(classes("samples.StackSuite"))
       }
       "throw an exception if a run is added" in {
         val module = started().module(core)
@@ -222,13 +226,14 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
       }
     }
 
-    "given test classes that did not run" should {
-      "list them in order of class name, each with the reason halt on failure" in {
+    "given planned test classes" should {
+      "list those that did not run in order of class name, each with its reason" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite", "samples.CalculatorSuite"))
-        module.addTestClassesNotRun(classes("samples.QueueSuite"))
+        module.addTestClasses(classes("samples.StackSuite", "samples.CalculatorSuite"))
+        module.addTestClasses(classes("samples.QueueSuite"))
+        module.workersEnded(halted = true)
         consolidation.state.coreTest.testClassesNotRun shouldBe
           classes("samples.CalculatorSuite", "samples.QueueSuite", "samples.StackSuite").map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
       }
@@ -236,7 +241,8 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.workersEnded(halted = true)
         consolidation.state.coreTest.testClassesNotRun.map(notRun => (notRun.outcome, notRun.failed)) shouldBe
           Vector((NodeResultState.NotRun(NotRunReason.HaltOnFailure), false))
       }
@@ -244,17 +250,184 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.workersEnded(halted = true)
         consolidation.state.coreTest.testClassesNotRun.map(_.className) shouldBe classes("samples.StackSuite")
       }
       "not end, and have no run and no outcome" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.workersEnded(halted = true)
         val state = consolidation.state.coreTest
         (state.runs, state.complete, state.outcome) shouldBe ((Vector.empty, false, None))
+      }
+      "list none of them until its workers have ended" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        consolidation.state.coreTest.testClassesNotRun shouldBe empty
+      }
+      "list none of them if it ended as not run" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.endAsNotRun()
+        consolidation.end()
+        consolidation.state.coreTest.testClassesNotRun shouldBe empty
+      }
+      "list none of them if it ended as not run after its workers had ended" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.workersEnded(halted = true)
+        module.endAsNotRun()
+        consolidation.state.coreTest.testClassesNotRun shouldBe empty
+      }
+    }
+
+    "its workers have ended" should {
+      def endedWorkers(): ModuleResultStateBuilder = {
+        val module = started().module(core)
+        module.workersEnded(halted = false)
+        module
+      }
+      for (
+        (change, make) <- Vector[(String, ModuleResultStateBuilder => Unit)](
+          "planned test classes are added" -> (_.addTestClasses(classes("samples.StackSuite"))),
+          "the test classes assigned to a worker without a run are added" -> (_.addAssignedWithoutRun(classes("samples.StackSuite"))),
+          "an unreadable assignment is added" -> (_.addUnreadableAssignment("claim.log is locked")),
+          "a run is added" -> (_.addRun(None)),
+          "its workers are recorded as ended again" -> (_.workersEnded(halted = false))
+        )
+      ) {
+        s"throw an exception if $change" in {
+          val module = endedWorkers()
+          an[IllegalStateException] should be thrownBy make(module)
+        }
+      }
+      "list a test class as could not start if it was added as assigned to a worker without a run" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addAssignedWithoutRun(classes("samples.StackSuite"))
+        module.workersEnded(halted = true)
+        consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.CouldNotStart))
+      }
+      "list as run stopped only the test class that a stopped run neither started on nor reported" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(
+          classes("samples.CalculatorSuite", "samples.LedgerSuite", "samples.QueueSuite", "samples.StackSuite")
+        )
+        addEndedRunOfCore(consolidation, assigned = classes("samples.CalculatorSuite", "samples.LedgerSuite", "samples.StackSuite"))(
+          calculatorStructure,
+          """test class "samples.LedgerSuite" starting""",
+          "run: RunStopped"
+        )
+        addEndedRunOfCore(consolidation, assigned = classes("samples.QueueSuite"))(runCompletes)
+        module.workersEnded(halted = false)
+        consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.RunStopped))
+      }
+      "list as halt on failure each test class that its run recorded as not run" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        val testClasses = classes("samples.QueueSuite", "samples.StackSuite")
+        module.addTestClasses(testClasses)
+        addEndedRunOfCore(consolidation, assigned = testClasses)(
+          """|run halted on failure
+             |test class "samples.QueueSuite" not run
+             |test class "samples.StackSuite" not run
+             |run: RunStopped"""
+        )
+        module.workersEnded(halted = true)
+        consolidation.state.coreTest.testClassesNotRun shouldBe testClasses.map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
+      }
+      "list a test class as could not start if its run reported that it completed, but its worker did not write its result" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        addEndedRunOfCore(consolidation, assigned = classes("samples.StackSuite"), workerWroteResult = false)(runCompletes)
+        module.workersEnded(halted = false)
+        consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.CouldNotStart))
+      }
+      "attach a failure if a test class cannot be accounted for, and not before" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addUnreadableAssignment("claim.log is locked")
+        val failuresBefore = consolidation.state.coreTest.attachments.failures
+        module.workersEnded(halted = false)
+        (failuresBefore, consolidation.state.coreTest.attachments.failures) shouldBe
+          ((Vector.empty, Vector("Could not find out which test classes did not run: samples.StackSuite\nclaim.log is locked")))
+      }
+      "throw an exception if it is ended as not run and a test class cannot be accounted for" in {
+        val module = started().module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addUnreadableAssignment("claim.log is locked")
+        module.workersEnded(halted = true)
+        an[IllegalStateException] should be thrownBy module.endAsNotRun()
+      }
+      "keep the failure for an unreadable assignment last if another failure is added later" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addUnreadableAssignment("claim.log is locked")
+        module.workersEnded(halted = false)
+        module.addFailure("the output of core.test could not be read")
+        consolidation.state.coreTest.attachments.failures shouldBe
+          Vector("the output of core.test could not be read", "Could not find out which test classes did not run: samples.StackSuite\nclaim.log is locked")
+      }
+      "list a test class as halt on failure after the module ends, if the build tool had halted when the workers ended" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.workersEnded(halted = true)
+        module.end()
+        consolidation.state.coreTest.testClassesNotRun.map(_.reason) shouldBe Vector(NotRunReason.HaltOnFailure)
+      }
+    }
+
+    "one of its runs has not ended" should {
+      "throw an exception if its workers are recorded as ended" in {
+        val module = started().module(core)
+        module.addRun(None)
+        an[IllegalStateException] should be thrownBy module.workersEnded(halted = false)
+      }
+      "still accept planned test classes if its workers are recorded as ended too early" in {
+        val module = started().module(core)
+        module.addRun(None)
+        an[IllegalStateException] should be thrownBy module.workersEnded(halted = false)
+        noException should be thrownBy module.addTestClasses(classes("samples.StackSuite"))
+      }
+    }
+
+    "its workers are not recorded as ended" should {
+      for (
+        (moment, end) <- Vector[(String, (ConsolidatedTestResultStateBuilder, ModuleResultStateBuilder) => Unit)](
+          "the module ends" -> ((_, module) => module.end()),
+          "the consolidation ends" -> ((consolidation, _) => consolidation.end())
+        )
+      ) {
+        s"list as could not start a test class whose run had not ended when $moment, whatever the run reported" in {
+          val consolidation = started()
+          val module = consolidation.module(core)
+          module.addTestClasses(classes("samples.StackSuite"))
+          val run = runOfCoreGiven(consolidation, runCompletes)
+          run.addAssigned(classes("samples.StackSuite"))
+          run.workerEnded(resultWithoutEntries)
+          end(consolidation, module)
+          consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.CouldNotStart))
+        }
+      }
+      "list its planned test classes as could not start if it failed to start" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.failedToStart("two fork groups share a folder")
+        consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.CouldNotStart))
       }
     }
 
@@ -307,12 +480,11 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
       }
-      "throw an exception if test classes that did not run are added" in {
+      "throw an exception if planned test classes are added" in {
         val consolidation = started()
         val module = consolidation.module(core)
-        module.start()
         consolidation.end()
-        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
+        an[IllegalStateException] should be thrownBy module.addTestClasses(classes("samples.StackSuite"))
       }
       "throw an exception if a run is added" in {
         val consolidation = started()

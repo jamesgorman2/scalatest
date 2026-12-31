@@ -85,10 +85,10 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
       "write a top-level suite without parent or position, then its nodes with only the keys of their kind" in {
         val queueSpec = NodeId(stackSpec.places :+ NodePlace.Suite(SuiteId("example.QueueSpec"), 0))
         val nodes = Vector(
-          StructureNode.Suite(stackSpec, None, None, "StackSpec", SuiteId("example.StackSpec"), TestClassName("example.StackSpec")),
+          StructureNode.Suite(stackSpec, None, None, "StackSpec", SuiteId("example.StackSpec"), TestClassName("example.StackSpec"), Some(TestClassName("example.StackSpec"))),
           StructureNode.Scope(aStack, stackSpec, 0, "A stack", "A stack"),
           StructureNode.Test(pop, aStack, 0, "pop", "- should pop"),
-          StructureNode.Suite(queueSpec, Some(stackSpec), Some(1), "QueueSpec", SuiteId("example.QueueSpec"), TestClassName("example.QueueSpec"))
+          StructureNode.Suite(queueSpec, Some(stackSpec), Some(1), "QueueSpec", SuiteId("example.QueueSpec"), TestClassName("example.QueueSpec"), None)
         )
         TestEventLogEncoder.structure(nodes) shouldBe
           """{"item":"structure","nodes":[""" +
@@ -105,11 +105,21 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
           s"""{"id":$popText,"kind":"test","parent":$aStackText,"position":0,"name":"pop","label":"- should pop","ignored":true}""" +
           """]}""" + "\n"
       }
+      "write the test class of a suite where it differs from the suite's own class" in {
+        val className = TestClassName("example.RetryingSpec")
+        TestEventLogEncoder.structure(
+          Vector(StructureNode.Suite(stackSpec, None, None, "StackSpec", SuiteId("example.StackSpec"), className, Some(TestClassName("example.StackSpec"))))
+        ) shouldBe
+          """{"item":"structure","nodes":[""" +
+          s"""{"id":$stackSpecText,"kind":"suite","name":"StackSpec","suiteId":"example.StackSpec","className":"example.RetryingSpec",""" +
+          """"testClass":"example.StackSpec"}""" +
+          """]}""" + "\n"
+      }
       "write each place of a node path below the places above it, with a scope's or suite's index" in {
         val secondHelper = NodeId(pop.places :+ NodePlace.Suite(SuiteId("example.HelperSpec"), 1))
         val inner = NodeId(secondHelper.places :+ NodePlace.Scope("A helper", 2))
         val nodes = Vector(
-          StructureNode.Suite(secondHelper, Some(pop), None, "HelperSpec", SuiteId("example.HelperSpec"), TestClassName("example.HelperSpec")),
+          StructureNode.Suite(secondHelper, Some(pop), None, "HelperSpec", SuiteId("example.HelperSpec"), TestClassName("example.HelperSpec"), None),
           StructureNode.Scope(inner, secondHelper, 0, "A helper", "A helper")
         )
         val secondHelperText =
@@ -122,6 +132,13 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
           """{"suiteId":"example.HelperSpec","index":1},{"scope":"A helper","index":2}],""" +
           s""""kind":"scope","parent":$secondHelperText,"position":0,"name":"A helper","label":"A helper"}""" +
           """]}""" + "\n"
+      }
+    }
+
+    "writing a testClassStarting event" should {
+      "write the item and the class name" in {
+        TestEventLogEncoder.testClassStarting(TestClassName("example.StackSpec")) shouldBe
+          """{"item":"testClassStarting","className":"example.StackSpec"}""" + "\n"
       }
     }
 

@@ -4,15 +4,28 @@ import java.io.FileNotFoundException
 import java.nio.file.Paths
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import org.scalatest.DoNotDiscover
 import org.scalatest.GivenWhenThen
+import org.scalatest.StopOnFailure
+import org.scalatest.Suite
+import org.scalatest.WrapWith
 import org.scalatest.events.EventLogComparison
+import org.scalatest.events.NodePlace
 import org.scalatest.events.Ordinal
 import org.scalatest.events.RunStopped
+import org.scalatest.events.SuiteId
+import org.scalatest.events.TestClassName
+import org.scalatest.events.TestEvent
 import org.scalatest.events.TestEventLogEvent
+import org.scalatest.events.TestName
 import org.scalatest.featurespec.AnyFeatureSpec
+import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
 
-final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
+final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with Matchers with TestEventLogRuns {
+
+  import TestEventLogRunSpec.*
 
   private final case class EndedRun(suiteClassName: String, description: String, launch: Launch, ended: String)
 
@@ -49,10 +62,50 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
   private def assignedToTheRun(events: Vector[TestEventLogEvent]): Vector[TestEventLogEvent] =
     events.filter {
       case TestEventLogEvent.ScalaTestEvent(execution, _) => execution.isEmpty
-      case _: TestEventLogEvent.Structure => false
+      case _: TestEventLogEvent.Structure | _: TestEventLogEvent.TestClassStarting => false
       case TestEventLogEvent.HaltedOnFailure | _: TestEventLogEvent.TestClassNotRun => true
       case _: TestEventLogEvent.RunStarted | _: TestEventLogEvent.RunEnded => true
     }
+
+  private final class RunUnderWay {
+
+    private val inMemory = new InMemoryEventLogToStart(eventLogFileLeftUnopened)
+    private val runner = frameworkRunnerStartingEventLogWith(runnerArgument(eventLogFileLeftUnopened), inMemory.start)
+
+    def eventLog: Vector[TestEventLogEvent] = decoded(inMemory.lines)
+
+    def isGiven(testClass: Class[? <: Suite], explicitlySpecified: Boolean = true): Unit =
+      execute(runner, testClass.getName, explicitlySpecified, _ => (), new RecordingLogger)
+
+    def end(): Unit = {
+      runner.done()
+      ()
+    }
+  }
+
+  // Catches what a task throws, as a Mill worker does. `Framework` rethrows a `StackOverflowError` after it reports that the
+  // suite aborted.
+  private def runCatchingWhatItThrows(task: => Unit): Unit =
+    try task catch { case _: Throwable => () }
+
+  private def testsOfInvoiceSuiteThatSucceeded(eventLog: Vector[TestEventLogEvent]): Vector[TestName] = {
+    val invoiceSuite = NodePlace.Suite(SuiteId(classOf[InvoiceSuite].getName), 0)
+    eventLog.collect { case TestEventLogEvent.ScalaTestEvent(Some(execution), _: TestEvent.TestSucceeded) => execution.node.places }
+      .collect { case Vector(`invoiceSuite`, NodePlace.Test(testName)) => testName }
+  }
+
+  private final case class NotStartedOnInvoiceSuite(
+    state: String,
+    classesGivenBefore: Seq[Class[? <: Suite]],
+    invoiceSuiteIsExplicitlySpecified: Boolean
+  )
+
+  private val statesInWhichARunDoesNotStartOnInvoiceSuite = Seq(
+    NotStartedOnInvoiceSuite("`LedgerSuite` has stopped the run", Seq(classOf[StoppingLedgerSuite]), invoiceSuiteIsExplicitlySpecified = true),
+    NotStartedOnInvoiceSuite("`InvoiceSuite` has the annotation `@DoNotDiscover`", Nil, invoiceSuiteIsExplicitlySpecified = false)
+  )
+
+  private def startOn(testClass: Class[? <: Suite]): TestEventLogEvent = TestEventLogEvent.TestClassStarting(TestClassName(testClass.getName))
 
   private def readerFindingNoFileNamed(missingFileName: String): String => List[Memento] = fileName => {
     if (fileName == missingFileName) throw new FileNotFoundException(s"$fileName (No such file or directory)")
@@ -170,6 +223,69 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
             """
           )
         ) shouldBe None
+      }
+    }
+
+    Rule("A run reports each test class that it starts on") {
+
+      Scenario("A run reports a test class before it builds the class's suite") {
+        Given("`LedgerSuite` is the next test class of a run")
+        val run = new RunUnderWay
+        val eventLogDuringBuild = new AtomicReference(Vector.empty[TestEventLogEvent])
+        LedgerSuite.whenBuilt.set(() => eventLogDuringBuild.set(run.eventLog))
+
+        When("the run builds the suite of `LedgerSuite`")
+        run.isGiven(classOf[LedgerSuite])
+        run.end()
+
+        Then("the run's test event log should already report that the run starts on `LedgerSuite`")
+        eventLogDuringBuild.get should contain(startOn(classOf[LedgerSuite]))
+      }
+
+      Scenario("A run reports a test class that runs in a wrapper suite by the class's own name") {
+        Given("`LedgerSuite` has the annotation `@WrapWith`, which names the wrapper suite `RetryingSuite`")
+        val run = new RunUnderWay
+
+        When("the run builds the suite of `LedgerSuite`")
+        run.isGiven(classOf[WrappedLedgerSuite])
+        run.end()
+
+        Then("the run's test event log should report that the run starts on `LedgerSuite`")
+        run.eventLog should contain(startOn(classOf[WrappedLedgerSuite]))
+
+        But("the run's test event log should not report that the run starts on `RetryingSuite`")
+        run.eventLog should not contain startOn(classOf[RetryingSuite])
+      }
+
+      statesInWhichARunDoesNotStartOnInvoiceSuite.foreach { example =>
+        Scenario(s"A run does not report a test class that it does not start on: ${example.state}") {
+          Given(example.state)
+          val run = new RunUnderWay
+          example.classesGivenBefore.foreach(run.isGiven(_))
+
+          When("the run is given `InvoiceSuite`")
+          run.isGiven(classOf[InvoiceSuite], example.invoiceSuiteIsExplicitlySpecified)
+          run.end()
+
+          Then("the run's test event log should not report that the run starts on `InvoiceSuite`")
+          run.eventLog should not contain startOn(classOf[InvoiceSuite])
+        }
+      }
+    }
+
+    Rule("A suite that aborts does not end its run") {
+
+      Scenario("The next test class runs after a suite aborts with a `StackOverflowError`") {
+        Given("a run was given `LedgerSuite` and then `InvoiceSuite`")
+        val run = new RunUnderWay
+        val testClasses = Seq(classOf[OverflowingLedgerSuite], classOf[InvoiceSuite])
+
+        When("the test \"overflows\" of `LedgerSuite` throws a `StackOverflowError`")
+        testClasses.foreach(testClass => runCatchingWhatItThrows(run.isGiven(testClass)))
+        run.end()
+
+        Then("every test of `InvoiceSuite` should succeed")
+        testsOfInvoiceSuiteThatSucceeded(run.eventLog) shouldBe Vector(TestName("totals"), TestName("taxes"))
       }
     }
   }
@@ -415,5 +531,45 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       And("it writes no event log")
       eventLog.wasStarted shouldBe false
     }
+  }
+}
+
+private[tools] object TestEventLogRunSpec {
+
+  object LedgerSuite {
+    val whenBuilt: AtomicReference[() => Unit] = new AtomicReference(() => ())
+  }
+
+  @DoNotDiscover
+  final class LedgerSuite extends AnyFunSuite {
+
+    LedgerSuite.whenBuilt.get.apply()
+  }
+
+  @DoNotDiscover
+  @WrapWith(classOf[RetryingSuite])
+  final class WrappedLedgerSuite extends AnyFunSuite
+
+  @DoNotDiscover
+  final class RetryingSuite(wrapped: Class[? <: Suite]) extends Suite
+
+  @DoNotDiscover
+  final class StoppingLedgerSuite extends AnyFunSuite with StopOnFailure {
+
+    test("fails")(fail())
+  }
+
+  @DoNotDiscover
+  final class OverflowingLedgerSuite extends AnyFunSuite {
+
+    test("overflows")(throw new StackOverflowError)
+  }
+
+  @DoNotDiscover
+  final class InvoiceSuite extends AnyFunSuite {
+
+    test("totals")(succeed)
+
+    test("taxes")(succeed)
   }
 }

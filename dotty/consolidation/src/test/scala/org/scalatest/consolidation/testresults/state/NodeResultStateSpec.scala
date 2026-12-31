@@ -1,6 +1,8 @@
 package org.scalatest.consolidation.testresults.state
 
+import org.scalatest.consolidation.WorkerResultEntry
 import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
+import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -11,21 +13,6 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
        |test "adds": TestStarting
        |test "adds": TestSucceeded
        |test "pops": TestStarting"""
-
-  private val stackAndQueueStructure: String =
-    """|structure
-       |  suite "StackSpec", class "samples.StackSpec"
-       |    scope "A Stack", label "A Stack"
-       |      test "pops", label "- pops"
-       |    scope "A Queue", label "A Queue"
-       |      test "polls", label "- polls""""
-
-  private val ledgerSuitesStructure: String =
-    """|structure
-       |  suite "LedgerSuites", class "samples.LedgerSuites"
-       |    suite "AuditSuite", class "samples.AuditSuite"
-       |      test "audits", label "- audits"
-       |    test "posts", label "- posts""""
 
   private val pathSpecInTwoSuitesStructure: String =
     """|structure
@@ -55,57 +42,28 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
        |test "adds": TestFailed
        |run halted on failure"""
 
+  private def stateOfHaltedRunWithLostLogWhoseResultNamesAudits(): ConsolidatedTestResultState =
+    stateOfRunWithLostLogGiven(pathSpecInTwoSuitesStructure, postsFailsAndHaltsTheRun)(
+      WorkerResultEntry(TestClassName("samples.LedgerSuites"), "samples.AuditPathSpec.audits")
+    )
+
   private def outcomesOf(state: ConsolidatedTestResultState, names: String*): Vector[Option[NodeResultState]] = names.toVector.map(state.nodeNamed(_).outcome)
 
   "A suite, scope or test" when {
     "its run has not ended" should {
-      "have no outcome while it has no closing event" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
-        outcomesOf(consolidation.state, "CalculatorSuite", "pops") shouldBe Vector(None, None)
-      }
       "have no outcome while it has not run" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure)
-        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector(None, None)
+        consolidation.state.nodeNamed("adds").outcome shouldBe None
       }
       "keep the outcome that its closing event reported" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
         consolidation.state.nodeNamed("adds").outcome shouldBe Some(NodeResultState.Succeeded)
       }
-      "be ignored if its structure marks it as ignored" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure)
-        consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeResultState.Ignored)
-      }
     }
 
     "its run never ended" should {
-      "be aborted with cause not ended if it started but has no closing event" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
-        consolidation.module(core).end()
-        outcomesOf(consolidation.state, "CalculatorSuite", "pops") shouldBe Vector.fill(2)(Some(NodeResultState.Aborted(AbortCause.NotEnded)))
-      }
-      "be aborted with cause not ended if only a node below it started" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, stackAndQueueStructure, """test "pops": TestStarting""")
-        consolidation.end()
-        outcomesOf(consolidation.state, "StackSpec", "A Stack") shouldBe Vector.fill(2)(Some(NodeResultState.Aborted(AbortCause.NotEnded)))
-      }
-      "be not run if it did not start" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure)
-        consolidation.end()
-        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeResultState.NotRun(NotRunReason.Other)))
-      }
-      "be not run if it did not start but another node in its suite did" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, stackAndQueueStructure, """test "pops": TestStarting""")
-        consolidation.module(core).end()
-        outcomesOf(consolidation.state, "A Queue", "polls") shouldBe Vector.fill(2)(Some(NodeResultState.NotRun(NotRunReason.Other)))
-      }
       "keep the outcome that its closing event reported" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
@@ -133,67 +91,50 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "its run ended" should {
-      "be aborted with cause no closing event if it started but has no closing event" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen, runCompletes).end()
-        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoClosingEvent))
-      }
-      "be aborted with cause suite aborted around if its suite reported that it aborted" in {
-        val consolidation = started()
-        runOfCoreGiven(
-          consolidation,
-          calculatorStructure,
-          """|suite "CalculatorSuite": SuiteStarting
-             |test "pops": TestStarting
-             |suite "CalculatorSuite": SuiteAborted(message: "database unreachable", timeStamp: 70)""",
-          runCompletes
-        ).end()
-        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.SuiteAbortedAround))
-      }
-      "end when its suite aborted if it is aborted with cause suite aborted around" in {
-        val consolidation = started()
-        runOfCoreGiven(
-          consolidation,
-          calculatorStructure,
-          """|suite "CalculatorSuite": SuiteStarting
-             |test "pops": TestStarting(timeStamp: 40)
-             |suite "CalculatorSuite": SuiteAborted(message: "database unreachable", timeStamp: 70)""",
-          runCompletes
-        ).end()
-        consolidation.state.nodeNamed("pops").duration shouldBe TimeRange(at(40L), at(70L))
-      }
       "be aborted with the reported message if it is a suite that reported that it aborted" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, """suite "CalculatorSuite": SuiteStarting""", """suite "CalculatorSuite": SuiteAborted(message: "database unreachable")""")
         consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(Some("database unreachable"), None)))
-      }
-      "be aborted with cause never opened if it is a suite with no opening or closing event" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestSucceeded""", runCompletes).end()
-        consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NeverOpened))
-      }
-      "be not run if it is a test that did not run in a suite that ran" in {
-        val consolidation = started()
-        runOfCoreGiven(
-          consolidation,
-          calculatorStructure,
-          """|suite "CalculatorSuite": SuiteStarting
-             |test "adds": TestStarting
-             |test "adds": TestSucceeded
-             |suite "CalculatorSuite": SuiteCompleted""",
-          runCompletes
-        ).end()
-        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
       }
       "stay ignored if its structure marks it as ignored" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
         consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeResultState.Ignored)
       }
-      "be not run if it did not start" in {
+      "be aborted with cause not run if it is a test that did not run in a suite with no closing event, and the run completed" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
-        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeResultState.NotRun(NotRunReason.Other)))
+        consolidation.state.nodeNamed("adds").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotRun))
+      }
+      "be aborted with cause incomplete if it is the suite of a test class that the run started on, but the suite has no events" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
+        consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
+      }
+      "be not run, with the reason could not start, if it did not start and its worker died while its top-level suite was running for the second time" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          calculatorStructure,
+          """|suite "CalculatorSuite": SuiteStarting
+             |suite "CalculatorSuite": SuiteCompleted
+             |suite "CalculatorSuite" execution 2: SuiteStarting"""
+        ).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.CouldNotStart))
+      }
+      "be not run, with the reason run stopped, if it did not start in a completed wrapper suite of the last test class, and the run stopped" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          """|structure
+             |  suite "RetryingSuite", class "samples.RetryingSuite", test class "samples.LedgerSuite"
+             |    test "posts", label "- posts"
+             |suite "RetryingSuite": SuiteStarting
+             |suite "RetryingSuite": SuiteCompleted
+             |run: RunStopped""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("posts").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.RunStopped))
       }
       "be failed with the message that its closing event reported" in {
         val consolidation = started()
@@ -206,10 +147,10 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "its run halted on a failure" should {
-      "be not run, with the reason halt on failure, if it did not start and its worker died before its suite ended" in {
+      "be not run, with the reason halt on failure, if it is the suite of a test class that the run started on, but the suite has no events" in {
         val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun).end()
-        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
+        runOfCoreGiven(consolidation, calculatorStructure, "run halted on failure", "run ended stopped").end()
+        consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
       }
       "be not run, with the reason halt on failure, if it did not start and its module ended before its run" in {
         val consolidation = started()
@@ -233,36 +174,6 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         ).end()
         consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
       }
-      "be not run for another reason if the failure was that its nested suite aborted" in {
-        val consolidation = started()
-        runOfCoreGiven(
-          consolidation,
-          ledgerSuitesStructure,
-          """|suite "LedgerSuites": SuiteStarting
-             |suite "AuditSuite": SuiteStarting
-             |suite "AuditSuite": SuiteAborted
-             |run halted on failure
-             |suite "LedgerSuites": SuiteCompleted""",
-          "run ended stopped"
-        ).end()
-        consolidation.state.nodeNamed("audits").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
-      }
-      "be not run for another reason if its nested suite aborted after the failure" in {
-        val consolidation = started()
-        runOfCoreGiven(
-          consolidation,
-          ledgerSuitesStructure,
-          """|suite "LedgerSuites": SuiteStarting
-             |suite "AuditSuite": SuiteStarting
-             |test "posts": TestStarting
-             |test "posts": TestFailed
-             |run halted on failure
-             |suite "AuditSuite": SuiteAborted
-             |suite "LedgerSuites": SuiteCompleted""",
-          "run ended stopped"
-        ).end()
-        consolidation.state.nodeNamed("audits").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
-      }
       "be not run, with the reason halt on failure, if it is a suite and only its nested suites, at any depth, ran after the failure" in {
         val consolidation = started()
         runOfCoreGiven(
@@ -282,7 +193,7 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         consolidation.module(core).end()
         consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
       }
-      "be aborted with cause never opened if it is a suite whose nested suite started before the failure" in {
+      "be aborted with cause incomplete if it is a suite whose nested suite started before the failure" in {
         val consolidation = started()
         runOfCoreGiven(
           consolidation,
@@ -296,9 +207,9 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
              |suite "LedgerSuites": SuiteCompleted""",
           "run ended stopped"
         ).end()
-        consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NeverOpened))
+        consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
       }
-      "be aborted with cause never opened if it is a suite whose own test started after the failure" in {
+      "be aborted with cause incomplete if it is a suite whose own test started after the failure" in {
         val consolidation = started()
         runOfCoreGiven(
           consolidation,
@@ -309,9 +220,9 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
           """suite "LedgerSuites": SuiteCompleted""",
           "run ended stopped"
         ).end()
-        consolidation.state.nodeNamed("BranchSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NeverOpened))
+        consolidation.state.nodeNamed("BranchSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
       }
-      "be aborted with cause never opened if it is a suite that sent a message after the failure" in {
+      "be aborted with cause incomplete if it is a suite that sent a message after the failure" in {
         val consolidation = started()
         runOfCoreGiven(
           consolidation,
@@ -321,7 +232,7 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
           """suite "LedgerSuites": SuiteCompleted""",
           "run ended stopped"
         ).end()
-        consolidation.state.nodeNamed("BranchSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NeverOpened))
+        consolidation.state.nodeNamed("BranchSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
       }
       "stay ignored if its structure marks it as ignored" in {
         val consolidation = started()
@@ -330,13 +241,23 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
       }
     }
 
+    "its run halted on a failure and the run's test event log is lost" should {
+      "be not run, with the reason halt on failure, if it is a suite that did not start and the worker's result names a test of its nested suites but none of its own" in {
+        outcomesOf(stateOfHaltedRunWithLostLogWhoseResultNamesAudits(), "BranchSuites", "AuditSuites") shouldBe
+          Vector(Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)))
+      }
+      "be aborted with cause incomplete if it is a suite that did not start and the worker's result names one of its own tests" in {
+        stateOfHaltedRunWithLostLogWhoseResultNamesAudits().nodeNamed("AuditPathSpec").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
+      }
+    }
+
     "it has no closing event in a run that completed" should {
-      "abort the run if its cause is no closing event" in {
+      "abort the run if it is a test that started" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen, """suite "CalculatorSuite": SuiteCompleted""", runCompletes).end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NodeNotClosed))
       }
-      "not abort the run if its cause is suite aborted around" in {
+      "not abort the run if its suite reported that it aborted" in {
         val consolidation = started()
         runOfCoreGiven(
           consolidation,
@@ -348,7 +269,7 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         ).end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe None
       }
-      "not abort the run if its cause is never opened" in {
+      "not abort the run if it is a suite that was never opened" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestSucceeded""", runCompletes).end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe None

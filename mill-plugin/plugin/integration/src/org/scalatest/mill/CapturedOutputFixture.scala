@@ -28,8 +28,8 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
   }
 
   // The check evaluates the module's `testArgsDefault`. ScalaTest does not recognise `--not-a-scalatest-argument`, so
-  // `scalatest/test` refuses the module before any test starts.
-  def checkWritesTheLineThenScalatestTestRefusesTheModule(line: String): Unit =
+  // the check finds that `scalatest/test` cannot run the module.
+  def checkWritesTheLineThenFindsThatTheModuleCannotRun(line: String): Unit =
     build.addToTestModule(s"def testArgsDefault = Task { println(\"$line\"); Seq(\"--not-a-scalatest-argument\") }")
 
   def addCompileWarningThatAMatchMayNotBeExhaustive(): Unit =

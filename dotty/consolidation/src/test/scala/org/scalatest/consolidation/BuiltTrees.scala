@@ -5,8 +5,6 @@ import org.scalatest.consolidation.testresults.state.Attachments
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
-import org.scalatest.consolidation.testresults.state.NodeResultState
-import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.consolidation.testresults.state.StateBuilders
 import org.scalatest.events.BuiltRunItem
@@ -114,21 +112,6 @@ private[consolidation] final case class BuiltExecution(
 private[consolidation] object BuiltExecution {
 
   def endedBy(event: String): BuiltExecution = BuiltExecution(closingEvent = BuiltClosing.By(event))
-
-  /** An execution whose closing event gives `outcome`. A suite, scope or test that is `Aborted` other than as reported has no closing event. */
-  def endedAs(outcome: NodeResultState): BuiltExecution =
-    outcome match {
-      case NodeResultState.Succeeded                                => succeeded
-      case NodeResultState.Failed(message, _, _)                    => endedBy(s"TestFailed(message: ${BuiltNotation.quoted(message)})")
-      case NodeResultState.Ignored                                  => endedBy("TestIgnored")
-      case NodeResultState.Pending                                  => pending
-      case NodeResultState.Canceled(message, _)                     => endedBy(s"TestCanceled(message: ${BuiltNotation.quoted(message)})")
-      case NodeResultState.Aborted(AbortCause.Reported(message, _)) => endedBy(s"SuiteAborted(message: ${BuiltNotation.quoted(message.getOrElse(""))})")
-      case NodeResultState.Aborted(_)                               => unclosed
-      case _: NodeResultState.NotRun                                => notRun
-      case NodeResultState.Stopped                                  => throw new IllegalArgumentException("only a run can have the outcome stopped")
-      case NodeResultState.NoTestsMatched                           => throw new IllegalArgumentException("only a module can have the outcome no tests matched")
-    }
 
   val notRun: BuiltExecution = BuiltExecution(started = false)
 
@@ -306,7 +289,7 @@ private[consolidation] final case class BuiltRun(
   ending: Option[RunOutcome] = Some(RunOutcome.Completed),
   worker: Option[Worker] = None,
   assigned: Vector[TestClassName] = Vector.empty,
-  workerEnded: Option[Boolean] = None,
+  workerWroteResult: Option[Boolean] = None,
   failures: Vector[String] = Vector.empty,
   ends: Boolean = true
 ) {
@@ -314,7 +297,7 @@ private[consolidation] final case class BuiltRun(
   def addedTo(module: ModuleResultStateBuilder): RunResultStateBuilder = {
     val run = module.addRun(worker)
     starting.foreach(event => run.add(BuiltRun.runEventOf(event)))
-    TestRunBuilder.build(notationParts*).items.foreach {
+    RunWithStartReports.build(notationParts*).items.foreach {
       case BuiltRunItem.Event(built)               => run.add(RunEvent.of(built.event))
       case BuiltRunItem.CapturedLine(stream, line) => run.add(BuiltRun.capturedLineOf(stream, line))
     }
@@ -323,7 +306,7 @@ private[consolidation] final case class BuiltRun(
     if (assigned.nonEmpty) {
       run.addAssigned(assigned)
     }
-    workerEnded.foreach(run.workerEnded)
+    workerWroteResult.foreach(wroteResult => run.workerEnded(Option.when(wroteResult)(Vector.empty)))
     failures.foreach(run.addFailure)
     if (ends) {
       run.end()
@@ -435,7 +418,7 @@ private[consolidation] trait BuiltTrees extends StateBuilders { this: org.scalat
     output: Seq[CapturedIO | BuiltMessage] = Vector.empty,
     worker: Option[Worker] = None,
     assigned: Seq[TestClassName] = Vector.empty,
-    workerEnded: Option[Boolean] = None,
+    workerWroteResult: Option[Boolean] = None,
     failures: Seq[String] = Vector.empty,
     ends: Boolean = true
   ): BuiltRun =
@@ -447,7 +430,7 @@ private[consolidation] trait BuiltTrees extends StateBuilders { this: org.scalat
       ending,
       worker,
       assigned.toVector,
-      workerEnded,
+      workerWroteResult,
       failures.toVector,
       ends
     )

@@ -1,10 +1,8 @@
 package org.scalatest.mill
 
-import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.WorkerIndex
 import org.scalatest.events.TestClassName
-import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.PaddedIndex
 import org.scalatest.mill.workers.WorkPlan
@@ -16,22 +14,17 @@ import scala.util.Try
 private[mill] trait TestClassSource {
 
   /** Returns true if the worker can start. */
-  def takeBeforeStart(): Boolean
+  def assignBeforeStart(): Boolean
 
   def takeNext(): Option[TestClassName]
 
-  def taken: Set[TestClassName]
+  /** The worker's assigned test classes. They have no meaning if the worker was not allowed to start. */
+  def assigned: Set[TestClassName]
 }
 
 private[mill] object InMemoryWorkerProvider {
 
   type CreateWorker = (Worker, os.Path, TestClassSource) => InMemoryTestWorker
-
-  def planOf(forkGroups: Seq[Seq[TestClassName]]): WorkPlan =
-    WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
-      val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
-      ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
-    })
 
   /** The files of the queue and of the claims have the same layout as in Mill 1.3.1 with test parallelism. */
   final class Queue(plan: WorkPlan, moduleDirectory: os.Path, jobs: Int, createWorker: CreateWorker) extends WorkerProvider {
@@ -69,7 +62,7 @@ private[mill] object InMemoryWorkerProvider {
 
     // Mill starts the first worker of a fork group even if the queue is empty. Mill claims a worker's first class before the
     // worker's process starts, but the process does not log that claim until it reaches the class.
-    def takeBeforeStart(): Boolean = {
+    def assignBeforeStart(): Boolean = {
       os.makeDir.all(workerDirectory / "claim")
       first = claimEach().nextOption()
       val canStart = first.nonEmpty || workerIndex == WorkerIndex(0)
@@ -84,7 +77,7 @@ private[mill] object InMemoryWorkerProvider {
       next
     }
 
-    def taken: Set[TestClassName] = new WorkerClaims(workerDirectory).testClassesTaken
+    def assigned: Set[TestClassName] = new WorkerClaims(workerDirectory).testClassesTaken
 
     private def claimEach(): Iterator[TestClassName] = os.list(queue).iterator.filter(claim).map(file => TestClassName(file.last))
 
@@ -96,15 +89,10 @@ private[mill] object InMemoryWorkerProvider {
 
     private val waiting: Iterator[TestClassName] = testClasses.iterator
 
-    private var isTaken: Boolean = false
-
-    def takeBeforeStart(): Boolean = {
-      isTaken = true
-      true
-    }
+    def assignBeforeStart(): Boolean = true
 
     def takeNext(): Option[TestClassName] = waiting.nextOption()
 
-    def taken: Set[TestClassName] = if (isTaken) testClasses.toSet else Set.empty
+    def assigned: Set[TestClassName] = testClasses.toSet
   }
 }

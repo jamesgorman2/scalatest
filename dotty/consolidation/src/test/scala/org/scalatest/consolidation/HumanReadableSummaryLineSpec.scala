@@ -17,23 +17,24 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
   Feature("The human-readable output ends with one unindented summary line, each part in the colour of a line of its kind and every other character cyan") {
 
     Scenario("A run with a test of every outcome, an aborted suite and a suite not run") {
-      Given("an event log of a suite whose tests succeed, fail, are ignored, pending and cancelled, a suite that aborts, and a suite that does not start")
+      Given("an event log of a suite whose tests succeed, fail, are ignored, pending and cancelled, a suite nested in it that does not start, and a suite that aborts")
+      val heapFunSuite = suiteNode("HeapFunSuite", BuiltExecution.notRun)(testNode("sifts", BuiltExecution.notRun))
       val stackFunSuite = suiteNode("StackFunSuite")(
         testNode("is empty", BuiltExecution.succeeded),
         testNode("pushes", BuiltExecution.succeeded),
         testNode("pops", endedByFailure("""TestFailed(throwable: java.lang.IllegalStateException "not empty")""")),
         testNode("peeks", BuiltExecution.ignored),
         testNode("grows", BuiltExecution.pending),
-        testNode("shrinks", endedByFailure("""TestCanceled(throwable: org.scalatest.exceptions.TestCanceledException "no stack")"""))
+        testNode("shrinks", endedByFailure("""TestCanceled(throwable: org.scalatest.exceptions.TestCanceledException "no stack")""")),
+        heapFunSuite
       )
       val queueFunSuite = suiteNode("QueueFunSuite", endedByFailure("""SuiteAborted(throwable: java.lang.IllegalStateException "queue closed")"""))(
         testNode("enqueues", BuiltExecution.succeeded),
         testNode("dequeues", BuiltExecution.notRun)
       )
-      val heapFunSuite = suiteNode("HeapFunSuite", BuiltExecution.notRun)(testNode("sifts", BuiltExecution.notRun))
 
       When("the library consolidates it")
-      val output = outputOfRunHolding(stackFunSuite, queueFunSuite, heapFunSuite)
+      val output = outputOfRunHolding(stackFunSuite, queueFunSuite)
 
       Then("the summary line, unindented, follows the lines for `core.test`")
       shouldShowTheSummaryLineUnindentedAfterTheLinesOfCoreTest(output)

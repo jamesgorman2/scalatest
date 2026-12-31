@@ -1,7 +1,8 @@
 package org.scalatest.mill.workers
 
 import mill.api.{Result, TaskCtx}
-import org.scalatest.consolidation.{RunnerArgument, Worker, WorkerIndex}
+import mill.javalib.testrunner.TestResult
+import org.scalatest.consolidation.{RunnerArgument, Worker, WorkerIndex, WorkerResultEntry}
 import org.scalatest.events.TestClassName
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.output.RunnerOutputCapture
@@ -33,10 +34,10 @@ private[mill] trait WorkerLauncher {
   def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit]
 
   /**
-   * The test classes that the worker is known to have taken. The set is empty if the worker did not start, and is complete
-   * only after the worker has ended.
+   * The test classes assigned to the worker. The set is complete only after the worker has ended, and has no meaning if the
+   * worker's exit is `NotStarted`.
    */
-  def testClassesTaken: Set[TestClassName]
+  def assignedTestClasses: Set[TestClassName]
 }
 
 private[mill] object WorkerProvider {
@@ -48,6 +49,8 @@ private[mill] object WorkerProvider {
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
    * @param ctx             the context of the task that runs the module's tests
+   * @param toEntry         converts an entry of a worker's result. If it throws an exception or a `LinkageError`, the
+   *                        worker fails with it.
    */
   final class Queue(
     plan:            WorkPlan,
@@ -56,6 +59,7 @@ private[mill] object WorkerProvider {
     haltOnFailure:   HaltOnFailure,
     moduleDirectory: os.Path,
     ctx:             TaskCtx,
+    toEntry:         TestResult => WorkerResultEntry = entryOf,
   ) extends WorkerProvider {
 
     // Mill 1.3.1 forks a worker, in a folder of its own, under test parallelism unless the module queues exactly one test
@@ -92,11 +96,13 @@ private[mill] object WorkerProvider {
             )
         workerCtx.exitOrNotStarted {
           val (_, exit) = if (forksWorkers) joinQueue() else workerCtx.runOnThisThread(joinQueue())
-          exit.map((_, _, processResult) => processResult.fold(WorkerExit.NotStarted)(exitOf))(using ExecutionContext.parasitic)
+          exit.flatMap { (_, _, processResult) =>
+            processResult.fold(Future.successful(WorkerExit.NotStarted))(exitOf(_, toEntry))
+          }(using ExecutionContext.parasitic)
         }
       }
 
-      def testClassesTaken: Set[TestClassName] = new WorkerClaims(directory).testClassesTaken
+      def assignedTestClasses: Set[TestClassName] = new WorkerClaims(directory).testClassesTaken
     }
   }
 
@@ -107,6 +113,8 @@ private[mill] object WorkerProvider {
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
    * @param ctx             the context of the task that runs the module's tests
+   * @param toEntry         converts an entry of a worker's result. If it throws an exception or a `LinkageError`, the
+   *                        worker fails with it.
    */
   final class Batch(
     plan:            WorkPlan,
@@ -115,6 +123,7 @@ private[mill] object WorkerProvider {
     haltOnFailure:   HaltOnFailure,
     moduleDirectory: os.Path,
     ctx:             TaskCtx,
+    toEntry:         TestResult => WorkerResultEntry = entryOf,
   ) extends WorkerProvider {
 
     // As Mill 1.3.1 does, whatever the module's `testParallelism`.
@@ -131,27 +140,23 @@ private[mill] object WorkerProvider {
 
       val worker: Worker = Worker(work.forkGroup, WorkerIndex(0))
 
-      @volatile private var hasStarted: Boolean = false
-
       def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
         val workerCtx = new WorkerTaskCtx(ctx, output, requestStart)
-        def runProcess(): WorkerExit = {
-          hasStarted = true
-          exitOf(
-            inputs
-              .testModuleUtil(workerArguments(arguments, eventLogFile, haltOnFailure), workerCtx)
-              .callTestRunnerSubprocess(directory, resultLog, Left(work.testClasses.map(_.value)), () => ())(using workerCtx)
-          )
-        }
+        def runProcess(): Result[(String, Seq[TestResult])] =
+          inputs
+            .testModuleUtil(workerArguments(arguments, eventLogFile, haltOnFailure), workerCtx)
+            .callTestRunnerSubprocess(directory, resultLog, Left(work.testClasses.map(_.value)), () => ())(using workerCtx)
         workerCtx.exitOrNotStarted {
-          if (forksWorkers)
-            workerCtx.fork.async(directory, work.label.value, "", priority = -1)(_ => runProcess())(using workerCtx)
-          else
-            workerCtx.runOnThisThread(Future.successful(runProcess()))
+          val processResult =
+            if (forksWorkers)
+              workerCtx.fork.async(directory, work.label.value, "", priority = -1)(_ => runProcess())(using workerCtx)
+            else
+              workerCtx.runOnThisThread(Future.successful(runProcess()))
+          processResult.flatMap(exitOf(_, toEntry))(using ExecutionContext.parasitic)
         }
       }
 
-      def testClassesTaken: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
+      def assignedTestClasses: Set[TestClassName] = work.testClasses.toSet
     }
   }
 
@@ -160,11 +165,19 @@ private[mill] object WorkerProvider {
     moduleArguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ haltArguments
   }
 
+  def entryOf(result: TestResult): WorkerResultEntry = WorkerResultEntry(TestClassName(result.fullyQualifiedName), result.selector)
+
   // Mill 1.3.1 gives a failure only for a process that exited without writing its `out.json`. The consolidation, not
   // the `Result`, tells whether the tests passed.
-  private def exitOf(processResult: Result[?]): WorkerExit =
-    processResult match {
-      case _: Result.Failure => WorkerExit.WithoutResult
-      case _: Result.Success[?] => WorkerExit.WithResult
+  private def exitOf(processResult: Result[(String, Seq[TestResult])], toEntry: TestResult => WorkerResultEntry): Future[WorkerExit] =
+    try {
+      processResult match {
+        case _: Result.Failure => Future.successful(WorkerExit.WithoutResult)
+        case Result.Success((_, results)) => Future.successful(WorkerExit.WithResult(results.toVector.map(toEntry)))
+      }
+    } catch {
+      // `TestResult` is internal to Mill, so the conversion throws a `LinkageError` where a Mill release has changed it. If
+      // the function of a `flatMap` threw that error, the `Future` would never complete, and the module would wait for ever.
+      case thrown: LinkageError => Future.failed(thrown)
     }
 }

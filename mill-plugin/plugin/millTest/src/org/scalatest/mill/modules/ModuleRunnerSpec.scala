@@ -117,7 +117,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
             { _ =>
               threads.locked { otherModuleIsCreatingQueues = true }
               threads.waitUntil(isDraining)
-              Seq(Launch.exiting(WorkerExit.WithResult))
+              Seq(Launch.exiting(WorkerExit.WithResult(Vector.empty)))
             },
             haltOnFirstFailure = sharedHaltOnFirstFailure
           )

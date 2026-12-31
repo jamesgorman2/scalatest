@@ -153,7 +153,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
           Seq((ProgressAndHumanReadable(withoutColour, Set.empty), consolidatedTestFolder / "consolidated.txt"))
       }
 
-      "add an -f for each call, even where they name the same file, leaving scalatest/test to refuse it" in {
+      "add an -f for each call, even where they name the same file, leaving scalatest/test to fail on the duplicate" in {
         fileReporters(coreTest.f(J).f(J.c)) shouldBe Seq(
           (Json(Set.empty), consolidatedTestFolder / "consolidated.json"),
           (Json(Set(OutputFilter.SucceededTests)), consolidatedTestFolder / "consolidated.json")
@@ -167,7 +167,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
           Seq("-Dcolour=red", "-Dsize=large", "-Dshape=round")
       }
 
-      "hold an entry with an empty key as given, leaving its refusal to scalatest/test" in {
+      "hold an entry with an empty key as given, leaving scalatest/test to fail on it" in {
         testArguments(coreTest.D("" -> "blue")) shouldBe Seq("-D=blue")
       }
     }

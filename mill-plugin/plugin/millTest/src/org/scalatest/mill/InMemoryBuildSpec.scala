@@ -50,7 +50,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       withLaunchedWorkers(coreTest.copy(testBatchFrameworkTasks = true)) { core =>
         core.testWorkers.foreach(_.start())
 
-        core.testWorkers.map(_.testClassesTaken) shouldBe Seq(Set(invoice, ledger, statement))
+        core.testWorkers.map(_.assignedTestClasses) shouldBe Seq(Set(invoice, ledger, statement))
       }
     }
 
@@ -59,7 +59,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       withLaunchedWorkers(coreTest.copy(forkGroups = forkGroups)) { core =>
         core.testWorkers.foreach(_.start())
 
-        core.testWorkers.map(worker => (worker.worker.forkGroup.position, worker.testClassesTaken)) shouldBe
+        core.testWorkers.map(worker => (worker.worker.forkGroup.position, worker.assignedTestClasses)) shouldBe
           Seq((0, Set(invoice)), (1, Set(ledger)), (2, Set(statement)))
       }
     }

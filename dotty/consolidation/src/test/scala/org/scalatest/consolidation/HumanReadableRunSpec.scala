@@ -206,25 +206,25 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
   Feature("Runs that abort or stop") {
 
-    Scenario("A run aborted by a test's fatal error shows its open nodes aborted, and its abort last under the run's line") {
+    Scenario("A run aborted by a test's fatal error shows its open nodes as incomplete, and its abort last under the run's line") {
       Given("a run aborted while a suite, two scopes and a test were open")
       And("the run reported that it aborted")
       And("a captured stderr line was fed after the run's alert that the test was still running")
       When("the library consolidates it")
       val output = outputOfRunFrom(abortedRun*)
 
-      Then("the open nodes are aborted, the nodes that never started are not run, and the run's abort comes last under the run's line")
+      Then("the open nodes are aborted, with the reason incomplete; the nodes that never started are not run, with the reason could not start; and the run's abort comes last under the run's line")
       linesFromRunLineOf(output) shouldBe
         """Run 1:
           |  AbortingFunSpec:
-          |    A Stack *** ABORTED ***
-          |      when empty *** ABORTED ***
+          |    A Stack *** ABORTED *** (incomplete)
+          |      when empty *** ABORTED *** (incomplete)
           |        - is empty
-          |        - throws on pop *** ABORTED ***
-          |        - has size 0 *** NOT RUN ***
-          |      when full *** NOT RUN ***
+          |        - throws on pop *** ABORTED *** (incomplete)
+          |        - has size 0 *** NOT RUN *** (could not start)
+          |      when full *** NOT RUN *** (could not start)
           |        (1 test not run)
-          |    samples.AbortingFunSpec *** ABORTED ***
+          |    samples.AbortingFunSpec *** ABORTED *** (incomplete)
           |  [alert] Test still running after 1 minute, 2 seconds: suite name: AbortingFunSpec, test name: A Stack when empty throws on pop.
           |  [stderr] OpenJDK 64-Bit Server VM warning: CodeCache is full.
           |  *** RUN ABORTED ***
@@ -233,19 +233,19 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |      ...""".stripExpectedMargin
     }
 
-    Scenario("A run that stops between two nested suites shows the second as not run, and its stop last under the run's line") {
+    Scenario("A run that stops between two nested suites shows the second as not run, with the reason run stopped, and its stop last under the run's line") {
       Given("an event log of a run that stops after the first of two nested suites")
       When("the library consolidates it")
       val output = outputOfRunFrom(stoppedRun)
 
-      Then("the suite that never started is not run, and the run's stop comes last under the run's line")
+      Then("the suite that never started is not run, with the reason run stopped, and the run's stop comes last under the run's line")
       linesFromRunLineOf(output) shouldBe
         """Run 1:
           |  OuterSuites:
           |    Inner1Suite:
           |      - inner one
           |    Inner2Suite:
-          |      samples.Inner2Suite *** NOT RUN ***
+          |      samples.Inner2Suite *** NOT RUN *** (run stopped)
           |      (1 test not run)
           |  *** RUN STOPPED ***""".stripExpectedMargin
     }

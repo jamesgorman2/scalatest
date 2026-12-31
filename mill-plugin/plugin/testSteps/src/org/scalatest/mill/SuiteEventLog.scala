@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import org.scalatest.events.JsonValue
 import org.scalatest.events.JsonWriter
+import org.scalatest.events.TestClassName
 
 /** @param tests the name of each test, without the name of the scope */
 private[mill] final case class TestScope(name: String, tests: Seq[String])
@@ -12,13 +13,15 @@ private[mill] final case class NestedSuite(className: String, tests: Seq[String]
  * The lines of an event log that describe one suite. The line of an event takes the event's time, in milliseconds.
  *
  * @param className the suite's class name, such as `samples.StackSuite`
+ * @param testClass the class that the run built the suite from, if the suite is a wrapper
  */
 private[mill] final class SuiteEventLog(
     className: String,
     tests: Seq[String],
     scopes: Seq[TestScope] = Nil,
     nested: Seq[NestedSuite] = Nil,
-    outer: Option[SuiteEventLog] = None
+    outer: Option[SuiteEventLog] = None,
+    testClass: Option[TestClassName] = None
 ) {
 
   private val name: String = className.split('.').last
@@ -65,8 +68,9 @@ private[mill] final class SuiteEventLog(
 
   private def nodes(positionInOuter: Int): Seq[String] = {
     val parentOfSuite = outer.fold("")(suite => s""""parent":${ suite.id },"position":$positionInOuter,""")
+    val builtFrom = testClass.fold("")(wrappedClass => s""","testClass":${ quoted(wrappedClass.value) }""")
     val suiteNode =
-      s"""{"id":$id,"kind":"suite",$parentOfSuite"name":${ quoted(name) },"suiteId":${ quoted(className) },"className":${ quoted(className) }}"""
+      s"""{"id":$id,"kind":"suite",$parentOfSuite"name":${ quoted(name) },"suiteId":${ quoted(className) },"className":${ quoted(className) }$builtFrom}"""
     val testNodes = tests.zipWithIndex.map((test, position) => testNode(test, fullName = test, parent = id, position))
     val scopeNodes = scopes.zipWithIndex.flatMap { (scope, index) =>
       s"""{"id":${ scopeId(scope) },"kind":"scope","parent":$id,"position":${ tests.size + index },"name":${ quoted(scope.name) },"label":${ quoted(scope.name) }}""" +:

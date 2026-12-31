@@ -4,8 +4,10 @@ import java.util.concurrent.CountDownLatch
 import org.scalatest.arguments.Arguments
 import org.scalatest.arguments.ConfigMapEntryArgument
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.testresults.state.ModuleResultState
 import org.scalatest.consolidation.testresults.state.NodeResultState
 import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
+import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.mill.DiscoveringJvmWorker
 import org.scalatest.mill.EventLogs
@@ -29,7 +31,7 @@ import scala.concurrent.Promise
 
 final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
-  private val completedRunWithNoSuite: Launch = Launch.writing(EventLogs.completedRun, WorkerExit.WithResult)
+  private val completedRunWithNoSuite: Launch = Launch.writing(EventLogs.completedRun, WorkerExit.WithResult(Vector.empty))
 
   private val runWithAbortedSuite: String = {
     val suite = new SuiteEventLog("samples.Alpha1", tests = Nil)
@@ -54,35 +56,51 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     val forkGroupPerClass = Seq(Seq("samples.A1"), Seq("samples.B1"))
     val testArguments = Arguments.Parsed(configMapEntryArgument = Some(ConfigMapEntryArgument(Map("stage" -> "ci"))))
 
-    def forkedWorkerFolders(testBatchFrameworkTasks: Boolean, jvmWorker: DiscoveringJvmWorker, haltOnFailure: Boolean = false): Seq[os.SubPath] =
+    final case class ModuleRun(forkedWorkerFolders: Seq[os.SubPath], state: ModuleResultState)
+
+    /** The launch of every worker fails, because `RecordingFork` fails each job without running it. */
+    def run(
+      testBatchFrameworkTasks: Boolean,
+      jvmWorker: DiscoveringJvmWorker = new DiscoveringJvmWorker,
+      haltOnFailure: Boolean = false
+    ): ModuleRun =
       TemporaryFolder.within("jvm-test-module-runner") { moduleDirectory =>
         val module = ModuleName("core.test")
+        val consolidation = SelectedModulesConsolidation.start(Seq(module))
         val fork = new RecordingFork
         JvmTestModuleRunner
           .from(
             moduleName = module,
-            consolidation = SelectedModulesConsolidation.start(Seq(module)),
+            consolidation = consolidation,
             inputs = SampleJvmTestModuleInputs.of(forkGroupPerClass, testParallelism = true, testBatchFrameworkTasks, jvmWorker),
             runArguments = RunArguments.from(testArguments, Arguments.Parsed()),
             moduleDirectory = moduleDirectory,
             filesystemIgnoresCase = false,
             haltOnFailure = haltOnFailure,
-            haltOnFirstFailure = SampleHaltOnFirstFailure.disabled,
+            haltOnFirstFailure = if (haltOnFailure) SampleHaltOnFirstFailure.enabled() else SampleHaltOnFirstFailure.disabled,
             taskCtx = new SampleTaskCtx(moduleDirectory, fork)
           )
           .run()
-        fork.forkedDirectories.map(_.subRelativeTo(moduleDirectory))
+        ModuleRun(fork.forkedDirectories.map(_.subRelativeTo(moduleDirectory)), consolidation.state.modules.head)
       }
 
     "the module sets testBatchFrameworkTasks" should {
       "launch every worker as a batch, without test discovery" in {
-        forkedWorkerFolders(testBatchFrameworkTasks = true, new DiscoveringJvmWorker) shouldBe Seq(os.sub / "samples.A1", os.sub / "samples.B1")
+        run(testBatchFrameworkTasks = true).forkedWorkerFolders shouldBe Seq(os.sub / "samples.A1", os.sub / "samples.B1")
+      }
+    }
+
+    "the module sets testBatchFrameworkTasks, `scalatest/test` halts on failure, and the launch of each worker fails" should {
+      "give each worker's test class the reason could not start" in {
+        val testClassesNotRun = run(testBatchFrameworkTasks = true, haltOnFailure = true).state.testClassesNotRun
+        testClassesNotRun.map(testClass => (testClass.className.value, testClass.reason)) shouldBe
+          Seq(("samples.A1", NotRunReason.CouldNotStart), ("samples.B1", NotRunReason.CouldNotStart))
       }
     }
 
     "the module does not set testBatchFrameworkTasks" should {
       "launch every worker from Mill's test queue" in {
-        forkedWorkerFolders(testBatchFrameworkTasks = false, new DiscoveringJvmWorker(getTestTasks = _ => forkGroupPerClass.flatten)) shouldBe
+        run(testBatchFrameworkTasks = false, new DiscoveringJvmWorker(getTestTasks = _ => forkGroupPerClass.flatten)).forkedWorkerFolders shouldBe
           Seq(os.sub / "samples.A1" / "worker-0", os.sub / "samples.B1" / "worker-0")
       }
     }
@@ -94,7 +112,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           discoveryArguments :+= discovery.args
           Nil
         })
-        forkedWorkerFolders(testBatchFrameworkTasks = false, jvmWorker, haltOnFailure = true)
+        run(testBatchFrameworkTasks = false, jvmWorker, haltOnFailure = true)
         discoveryArguments shouldBe Seq(testArguments.args)
       }
     }
@@ -125,7 +143,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           work => Seq(if (work == forkGroupAt(0)) earlierWorker else _ => laterExit.future),
           beforeWait = () => laterExit.trySuccess(WorkerExit.WithoutResult),
           // The earlier worker does not exit until `scalatest/test` halts, so `run` returns only if it halts first.
-          haltOnFirstFailure = SampleHaltOnFirstFailure.enabled(onHalt = () => earlierExit.trySuccess(WorkerExit.WithResult))
+          haltOnFirstFailure = SampleHaltOnFirstFailure.enabled(onHalt = () => earlierExit.trySuccess(WorkerExit.WithResult(Vector.empty)))
         )
         failuresOnceRun(module) shouldBe Seq("Worker 0 of fork group 1 ended before its run started")
       }
@@ -183,7 +201,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     "it fails because two fork groups share a folder" should {
       "attach why to the module, without naming the module" in {
         val sharedFolder = SharedFolder(Seq(forkGroupAt(0).forkGroup, forkGroupAt(1).forkGroup), os.sub / "samples.Alpha")
-        failuresOnceRun(new InMemoryJvmTestModule(Left(new ForkGroupsShareFolders(Seq(sharedFolder))), _ => Nil)) shouldBe
+        failuresOnceRun(new InMemoryJvmTestModule(Left(new ForkGroupsShareFolders(Seq(sharedFolder), testClasses = Set.empty)), _ => Nil)) shouldBe
           Seq("Could not run the tests: fork groups 0 and 1 share the folder samples.Alpha")
       }
     }
@@ -247,6 +265,25 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "`scalatest/test` does not start one of the module's test classes because it has halted, and the command's arguments filter which tests run" should {
+      "not have the outcome no tests matched" in {
+        val haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
+        val haltingWorker: Launch = { file =>
+          haltOnFirstFailure.halt()
+          completedRunWithNoSuite(file)
+        }
+        val waitingWork = forkGroupAt(1).copy(testClasses = Seq(TestClassName("samples.Alpha1")))
+        val module = new InMemoryJvmTestModule(
+          Right(WorkPlan(Seq(forkGroupAt(0), waitingWork))),
+          _ => Seq(haltingWorker),
+          InMemoryJvmTestModule.filteredByCommand,
+          haltOnFirstFailure = haltOnFirstFailure
+        )
+        module.run()
+        module.state.outcome shouldBe None
+      }
+    }
+
     "its workers ran and reported no test, and no argument filters which tests run" should {
       "fail, saying so" in {
         failuresOnceRun(moduleWhoseWorkersReportNoTest(InMemoryJvmTestModule.unfiltered)) shouldBe Seq("no tests returned")
@@ -283,7 +320,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
     "a line of a worker's event log cannot be decoded" should {
       "have only the failure to read the event log, on the worker's run" in {
-        val module = withWorkerPerForkGroup(Launch.writing(EventLogs.runWithUndecodableLine, WorkerExit.WithResult))
+        val module = withWorkerPerForkGroup(Launch.writing(EventLogs.runWithUndecodableLine, WorkerExit.WithResult(Vector.empty)))
         failuresOnceRun(module) shouldBe empty
         module.state.runs.map(_.failures) shouldBe Seq(
           Seq("Could not read the event log of worker 0 of fork group 0: org.scalatest.events.MalformedTestEventLogException: no value starts at offset 0, in not an event")
@@ -309,9 +346,21 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
   }
 
+  "A module whose workers ended normally without taking two of its test classes" should {
+    "have one failure, which names both test classes in alphabetical order" in {
+      val notTaken = forkGroupAt(1).copy(testClasses = Seq(TestClassName("samples.Beta1"), TestClassName("samples.Alpha1")))
+      val module = new InMemoryJvmTestModule(
+        Right(WorkPlan(Seq(forkGroupAt(0), notTaken))),
+        work => if (work == notTaken) Nil else Seq(completedRunWithNoSuite)
+      )
+      failuresOnceRun(module) shouldBe
+        Seq("These test classes did not run, because no test worker took them from Mill's test queue: samples.Alpha1, samples.Beta1")
+    }
+  }
+
   "A module whose only suite aborted" should {
     "have no failure for giving no test result" in {
-      failuresOnceRun(withWorkerPerForkGroup(Launch.writing(runWithAbortedSuite, WorkerExit.WithResult))) shouldBe empty
+      failuresOnceRun(withWorkerPerForkGroup(Launch.writing(runWithAbortedSuite, WorkerExit.WithResult(Vector.empty)))) shouldBe empty
     }
   }
 
@@ -337,7 +386,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           val eventLog = (EventLogs.runStarted +: lines :+ EventLogs.runEndedCompleted).map(_ + "\n").mkString
           val module = new InMemoryJvmTestModule(
             planOf(1),
-            _ => Seq(Launch.writing(eventLog, WorkerExit.WithResult)),
+            _ => Seq(Launch.writing(eventLog, WorkerExit.WithResult(Vector.empty))),
             runArguments = InMemoryJvmTestModule.filteredByCommand,
             haltOnFirstFailure = haltOnFirstFailure
           )
@@ -375,6 +424,24 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         a[StackOverflowError] should be thrownBy module.run()
         module.awaitEventLogReaders()
         (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((true, false))
+      }
+    }
+
+    "a fatal error ends the reading of a worker's event log at its last event" should {
+      "halt" in {
+        val haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
+        val module = new InMemoryJvmTestModule(
+          planOf(1),
+          _ => Seq(completedRunWithNoSuite),
+          runArguments = InMemoryJvmTestModule.filteredByCommand,
+          haltOnFirstFailure = haltOnFirstFailure,
+          afterEventAdded = { event =>
+            // In this log, only `runEnded` has no process. After an earlier error, the run would not finish, which also fails the module.
+            if (event.process.isEmpty) throw new OutOfMemoryError("Java heap space")
+          }
+        )
+        module.run()
+        (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((true, true))
       }
     }
   }

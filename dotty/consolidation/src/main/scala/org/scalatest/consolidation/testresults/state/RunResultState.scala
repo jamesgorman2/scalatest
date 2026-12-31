@@ -1,7 +1,7 @@
 package org.scalatest.consolidation.testresults.state
 
 import org.scalatest.consolidation.Worker
-import org.scalatest.events.{ Summary, TestClassName }
+import org.scalatest.events.Summary
 
 import java.time.Duration
 
@@ -22,17 +22,18 @@ import java.time.Duration
  * @param reportedDuration                the duration in the run's closing event. It can differ from the time between
  *                                        the start and end times in `duration`.
  * @param summary                         the summary in the run's closing event
- * @param suites                          the run's top-level suites, ordered by name and then by start order
+ * @param suites                          the run's top-level suites, and a suite for each test class that the run ran and
+ *                                        did not build a top-level suite from. If the run's test event log is lost, the
+ *                                        run also ran each test class that the worker's result names. The suites are
+ *                                        ordered by name and then by start order.
  * @param output                          the captured output of the run's processes, and the run's messages that do not
  *                                        belong to a suite, scope or test, in the order in which they arrived
  * @param hasTestResult                   true if an event reported a test as succeeded, failed, ignored, pending or
  *                                        canceled, or a suite as aborted, even a suite that is not in the run's tree,
  *                                        such as a `DiscoverySuite`. An ignored test that is only in the run's
  *                                        structure does not count.
- * @param ranNoneOfItsAssignedTestClasses true if the run has assigned test classes, but its event stream does not
- *                                        contain a suite of any of them
- * @param testClassesNotRun               the test classes that the run did not start because it had halted on a
- *                                        failure, ordered by class name. Another run of the module can have run them.
+ * @param ranNoneOfItsAssignedTestClasses true if the run has assigned test classes, but did not run any of them, and
+ *                                        none of its suites is one of them or was built from one of them
  * @param complete                        true after the run has ended, even if it has no closing event
  */
 final case class RunResultState private[consolidation](
@@ -49,7 +50,6 @@ final case class RunResultState private[consolidation](
   output:                          Vector[RunOutput],
   hasTestResult:                   Boolean,
   ranNoneOfItsAssignedTestClasses: Boolean,
-  testClassesNotRun:               Vector[TestClassName],
   complete:                        Boolean
 ) extends Node with Completable {
 

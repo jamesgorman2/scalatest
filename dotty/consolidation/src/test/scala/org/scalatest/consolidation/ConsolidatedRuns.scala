@@ -10,7 +10,6 @@ import org.scalatest.consolidation.testresults.state.ExecutionNode
 import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.RunOutcome
-import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.MatchResult
 import org.scalatest.matchers.Matcher
@@ -66,7 +65,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   extension (run: RunResultStateBuilder) {
 
     def addAll(parts: TestRunPart*): Unit =
-      TestRunBuilder.build(parts*).items.foreach {
+      RunWithStartReports.build(parts*).items.foreach {
         case BuiltRunItem.Event(built) => run.add(RunEvent.of(built.event))
         case BuiltRunItem.CapturedLine(stream, line) => run.add(BuiltRun.capturedLineOf(stream, line))
       }
@@ -161,7 +160,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     }
   }
 
-  def runEventsFrom(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(built => RunEvent.of(built.event))
+  def runEventsFrom(parts: TestRunPart*): Vector[RunEvent] =
+    RunWithStartReports.build(parts*).events.map(built => RunEvent.of(built.event))
 
   final class HumanReadableLines extends Writer {
 
@@ -407,6 +407,7 @@ private[consolidation] object ConsolidatedRuns {
     "\u001b[31m" -> "{red}",
     "\u001b[32m" -> "{green}",
     "\u001b[33m" -> "{yellow}",
+    "\u001b[38;5;208m" -> "{orange}",
     "\u001b[36m" -> "{cyan}"
   )
 

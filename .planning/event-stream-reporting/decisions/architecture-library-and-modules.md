@@ -55,7 +55,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 **Alternatives**
 
 - Keeping `org.scalatest` gives a fork release the coordinates of upstream's release of that version, such as `org.scalatest:scalatest` 3.2.20, so a build cannot tell which of the two it resolved, and, against any other upstream version, conflict resolution silently evicts one of the two.
-- Renaming the artifacts under `org.scalatest` also separates the coordinates, but publishes under a group this fork does not own, which Maven Central refuses.
+- Renaming the artifacts under `org.scalatest` also separates the coordinates, but publishes under a group this fork does not own, which Maven Central does not accept.
 
 **Reasoning** A test module must test with this fork's release for `scalatest/test` to run it (`../SPECIFICATION.md` R-167). Under a group of its own, the fork's artifacts stay on a module's resolved classpath whatever else the module resolves, and their coordinates alone tell them from upstream's.
 
@@ -163,5 +163,20 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 - [When does a node fail?](https://github.com/jamesgorman2/scalatest/issues/358).
 - [`--halt-on-failure` - Record in the state builders, without a second model](https://github.com/jamesgorman2/scalatest/issues/485).
 - per conversation
+
+---
+
+## The consolidation library, not the Mill plugin, decides what became of each test class that no run reported as a suite.
+
+**Alternatives**
+
+- If the plugin decided, and gave the library each such class with its reason, the plugin would have to read back from the library what each run recorded, and to repeat the rules by which the library decides what ran and how each run ended.
+- The library reading Mill's claim files itself ties it to a layout that Scala.js and Native modules do not have.
+
+**Reasoning** What became of a class depends on facts from both sides: only the plugin knows which workers the class was assigned to, and the library already decides, from each run's event stream, what those workers' runs started on and how the runs ended. The plugin gives its facts without interpreting them, so one rule in one place gives every reason for *not run*, `--halt-on-failure` included (`../SPECIFICATION.md` R-186). A Scala.js or Native module gives the same facts from its one process, and needs no rule of its own.
+
+**Costs** The plugin must give the library every worker's assigned test classes even where every class ran. It must also say when a module's last worker has ended, because until then a class that is waiting looks the same as one that could not start.
+
+**Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 
 ---

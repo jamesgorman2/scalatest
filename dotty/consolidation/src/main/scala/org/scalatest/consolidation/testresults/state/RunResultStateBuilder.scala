@@ -1,7 +1,7 @@
 package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
-import org.scalatest.consolidation.{ CapturedIO, RunEvent, Worker }
+import org.scalatest.consolidation.{ CapturedIO, RunEvent, Worker, WorkerResultEntry }
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.{ RunOutcome, TestClassName, TestEvent, TestEventLogEvent }
 
@@ -38,11 +38,12 @@ trait RunResultStateBuilder extends AddIO {
   /**
    * Records that the run's test worker has ended.
    *
-   * @param wroteResult true if the worker wrote its result before it ended
+   * @param result the entries of the worker's result, or `None` if the worker did not write one. The entries have an
+   *               effect only if the run then ends and none of its events says how it ended.
    * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended, or if an earlier
-   *                                         call had the other value
+   *                                         call had another value
    */
-  def workerEnded(wroteResult: Boolean): Unit
+  def workerEnded(result: Option[Vector[WorkerResultEntry]]): Unit
 
   /**
    * Adds test classes that are assigned to the run.
@@ -62,21 +63,24 @@ object RunResultStateBuilder {
     private var number = RunNumber(1)
     private var failures = Vector.empty[String]
     private var output = Vector.empty[RunOutput]
-    private var workerEnd = Option.empty[WorkerEnd]
     private var assigned = Vector.empty[TestClassName]
     private var closed = false
 
-    // Emptied when the run closes, to free memory. `lastState` then contains the run's final state.
+    // These two are emptied when the run closes, to free memory. `lastState` then contains the run's final state.
     private var events = RunEventState.empty
+    private var workerEnd = Option.empty[WorkerEnd]
 
     private var suitesOfOpenRun = Option.empty[RunSuites]
     private var lastState = Option.empty[RunResultState]
+    private var testClassesWhenClosed = Option.empty[RunTestClasses]
+
+    private[state] def testClasses: RunTestClasses = testClassesWhenClosed.getOrElse(testClassesOfOpenRun)
 
     private[state] def state: RunResultState = {
       val current = lastState.getOrElse {
-        val suites = suitesOfOpenRun.getOrElse(RunSuites.of(events, RunStatus.Open))
+        val suites = suitesOfOpenRun.getOrElse(RunSuites.of(events, RunStatus.Open, WorkerResultTests.none))
         suitesOfOpenRun = Some(suites)
-        stateWith(RunStatus.Open, suites)
+        stateWith(RunStatus.Open, suites, testClassesOfOpenRun)
       }
       lastState = Some(current)
       current
@@ -100,11 +104,11 @@ object RunResultStateBuilder {
 
     def addFailure(message: String): Unit = updateStateWith { failures = failures :+ message }
 
-    def end(): Unit = updateStateWith(close(finalState(RunStatus.Ended)))
+    def end(): Unit = updateStateWith(close(closedAs(RunStatus.Ended)))
 
-    def workerEnded(wroteResult: Boolean): Unit =
+    def workerEnded(result: Option[Vector[WorkerResultEntry]]): Unit =
       updateStateWith {
-        val end = WorkerEnd.from(wroteResult)
+        val end = WorkerEnd.from(result)
         workerEnd.filter(_ != end).foreach { earlier =>
           throw new IllegalStateException(s"the run's worker has already ended ${earlier.description}")
         }
@@ -124,16 +128,28 @@ object RunResultStateBuilder {
 
     private[state] def isOpen: Boolean = !closed
 
-    private[state] def finalState(status: RunStatus): RunResultState = stateWith(status, RunSuites.of(events, status))
-
-    private[state] def close(finalState: RunResultState): Unit = {
-      closed = true
-      events = RunEventState.empty
-      suitesOfOpenRun = None
-      lastState = Some(finalState)
+    private[state] def closedAs(status: RunStatus): ClosedRun = {
+      val workerResult = entriesOfLostLog(status).fold(WorkerResultTests.none)(WorkerResultTests.of(events.structure, events.executions, _))
+      val testClasses = testClassesAt(status, workerResult)
+      ClosedRun(stateWith(status, RunSuites.of(events, status, workerResult), testClasses), testClasses)
     }
 
-    private def stateWith(status: RunStatus, suites: RunSuites): RunResultState =
+    private def entriesOfLostLog(status: RunStatus): Option[Vector[WorkerResultEntry]] =
+      (status, events.ending, workerEnd) match {
+        case (RunStatus.Ended, None, Some(WorkerEnd.WithResult(entries))) => Some(entries)
+        case _                                                            => None
+      }
+
+    private[state] def close(closedRun: ClosedRun): Unit = {
+      closed = true
+      events = RunEventState.empty
+      workerEnd = None
+      suitesOfOpenRun = None
+      lastState = Some(closedRun.state)
+      testClassesWhenClosed = Some(closedRun.testClasses)
+    }
+
+    private def stateWith(status: RunStatus, suites: RunSuites, testClasses: RunTestClasses): RunResultState =
       RunResultState(
         TimeRange(events.startedAt, events.closing.map(_.at)),
         outcomeOf(status, suites),
@@ -147,8 +163,7 @@ object RunResultStateBuilder {
         failures,
         output,
         events.reportedTestResult,
-        ranNoneOfItsAssignedTestClasses,
-        events.testClassesNotRun.toVector.sortBy(_.value),
+        testClasses.ranNoneOfAssigned,
         complete = status == RunStatus.Ended
       )
 
@@ -157,11 +172,17 @@ object RunResultStateBuilder {
         TimeRange(Some(Instant.ofEpochMilli(starting.timeStamp)), events.discoveryCompleted.map(completed => Instant.ofEpochMilli(completed.timeStamp)))
       }
 
-    private def ranNoneOfItsAssignedTestClasses: Boolean =
-      assigned.nonEmpty && {
-        val suiteClasses = events.suiteClasses
-        !assigned.exists(suiteClasses.contains)
-      }
+    private def testClassesOfOpenRun: RunTestClasses = testClassesAt(RunStatus.Open, WorkerResultTests.none)
+
+    private def testClassesAt(status: RunStatus, workerResult: WorkerResultTests): RunTestClasses =
+      RunTestClasses(
+        assigned.toSet,
+        events.testClassesThatRanGiven(workerResult),
+        events.testClassesReportedAsSuites,
+        events.testClassesNotRun,
+        if (status == RunStatus.Ended) events.ending else None,
+        workerWroteResult = workerEnd.exists(_.wroteResult)
+      )
 
     private def outcomeOf(status: RunStatus, suites: RunSuites): Option[NodeResultState] =
       outcomeWithoutFailures(status, suites)
@@ -174,11 +195,8 @@ object RunResultStateBuilder {
         case RunStatus.Ended    => reportedAbnormalOutcome.orElse(abortCauseOfEndedRun(suites).map(NodeResultState.Aborted(_)))
       }
 
-    // A hand-written event stream can contain a `RunEnded` event without the closing event that a run writes before it.
-    private def ending: Option[RunOutcome] = events.closing.map(_.outcome).orElse(events.outcome)
-
     private def reportedAbnormalOutcome: Option[NodeResultState] =
-      ending.flatMap {
+      events.ending.flatMap {
         case RunOutcome.Completed => None
         case RunOutcome.Stopped   => Some(NodeResultState.Stopped)
         case RunOutcome.Aborted   => Some(NodeResultState.Aborted(reportedAbort))
@@ -188,7 +206,7 @@ object RunResultStateBuilder {
       events.abort.fold(AbortCause.Reported(None, None))(aborted => AbortCause.Reported(Some(aborted.message), aborted.throwable))
 
     private def abortCauseOfEndedRun(suites: RunSuites): Option[AbortCause] =
-      ending match {
+      events.ending match {
         case None                                                                      => Some(AbortCause.RunNotEnded)
         case Some(RunOutcome.Completed) if workerEnd.contains(WorkerEnd.WithoutResult) => Some(AbortCause.NoWorkerResult)
         case Some(RunOutcome.Completed) if suites.containsUnclosedNode                 => Some(AbortCause.NodeNotClosed)
@@ -198,7 +216,10 @@ object RunResultStateBuilder {
 
   /** Builds every final state before it closes a run, so that an error cannot leave only some of the runs closed. */
   private[state] def closeAsNotEnded(openRuns: Seq[Impl]): Unit =
-    openRuns.map(run => run -> run.finalState(RunStatus.NotEnded)).foreach((run, finalState) => run.close(finalState))
+    openRuns.map(run => run -> run.closedAs(RunStatus.NotEnded)).foreach((run, closedRun) => run.close(closedRun))
+
+  /** What remains of a run after it drops its events. */
+  private[state] final case class ClosedRun(state: RunResultState, testClasses: RunTestClasses)
 
   private def outputOf(event: TestEventLogEvent): Option[RunOutput] =
     event match {

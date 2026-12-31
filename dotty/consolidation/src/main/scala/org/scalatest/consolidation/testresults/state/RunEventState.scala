@@ -19,7 +19,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param latestScopesAndTests     the IDs of each suite's scopes and tests, from the latest structure that lists them
  * @param firstScopeOrTestPosition the declared position of each suite's first scope or test
  * @param executions               the executions of each node
- * @param nextStartOrder           the start order of the next execution to start
+ * @param nextStartOrder           the start order of the next execution or test class to start
  * @param starting                 the run's first `RunStarting` event
  * @param discoveryStarting        the run's first `DiscoveryStarting` event
  * @param discoveryCompleted       the run's first `DiscoveryCompleted` event
@@ -27,6 +27,8 @@ import org.scalatest.events.TestEventLogEvent
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
  * @param reportedTestResult       true if an event reported a test result
+ * @param testClassesStarted       the test classes that the run started on, in the order of its events. A class that it
+ *                                 started on more than once is in the list each time.
  */
 private[state] final case class RunEventState(
   structure: VectorMap[NodeId, StructureNode],
@@ -43,6 +45,7 @@ private[state] final case class RunEventState(
   outcome: Option[RunOutcome],
   reportedTestResult: Boolean,
   progressWhenHalted: Option[ProgressWhenHalted],
+  testClassesStarted: Vector[StartedTestClass],
   testClassesNotRun: Set[TestClassName]
 ) {
 
@@ -51,7 +54,14 @@ private[state] final case class RunEventState(
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
 
-  def suiteClasses: Set[TestClassName] = structure.values.collect { case suite: StructureNode.Suite => suite.className }.toSet
+  // A hand-written event stream can contain a `RunEnded` event without the closing event that a run writes before it.
+  def ending: Option[RunOutcome] = closing.map(_.outcome).orElse(outcome)
+
+  /** The class of each suite, and the test class that each top-level suite was built from, which differs for a wrapper suite. */
+  def testClassesReportedAsSuites: Set[TestClassName] =
+    structure.values.collect { case suite: StructureNode.Suite => suite.testClass.toSet + suite.className }.flatten.toSet
+
+  def testClassesThatRanGiven(workerResult: WorkerResultTests): Set[TestClassName] = testClassesStarted.map(_.className).toSet ++ workerResult.testClasses
 
   private def withEvent(event: TestEventLogEvent): RunEventState =
     event match {
@@ -68,6 +78,8 @@ private[state] final case class RunEventState(
         copy(progressWhenHalted = progressWhenHalted.orElse(Some(ProgressWhenHalted(endedTopLevelSuites, nextStartOrder))))
       case TestEventLogEvent.TestClassNotRun(className) =>
         copy(testClassesNotRun = testClassesNotRun + className)
+      case TestEventLogEvent.TestClassStarting(className) =>
+        copy(testClassesStarted = testClassesStarted :+ StartedTestClass(className, nextStartOrder), nextStartOrder = nextStartOrder.next)
       case _: TestEventLogEvent.RunStarted =>
         this
     }
@@ -185,6 +197,7 @@ private[state] object RunEventState {
       None,
       reportedTestResult = false,
       progressWhenHalted = None,
+      testClassesStarted = Vector.empty,
       testClassesNotRun = Set.empty
     )
 
@@ -200,6 +213,9 @@ private[state] object RunEventState {
       case scopeOrTest => scopeOrTest.parentId.flatMap(suiteOfNode.get).fold(suiteOfNode)(suiteOfNode.updated(scopeOrTest.id, _))
     }
 }
+
+/** @param startOrder the test class's place in the order in which the run's test classes and executions started */
+private[state] final case class StartedTestClass(className: TestClassName, startOrder: StartOrder)
 
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)
 

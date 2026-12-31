@@ -51,7 +51,7 @@ A test event log's format, the consolidation library's API, the runner arguments
 - Consolidated output for Scala.js runs in a JS environment other than `NodeJs` and `JsDom`: `ExoegoJsDomNodeJs`, `Phantom`, and the browsers that `Selenium` and `Playwright` drive; browsers are a possible later feature.
 - A `--local` option on `scalatest/test`, running each module as `testLocal` does, in Mill's JVM.
 - A `--cached` option on `scalatest/test`, returning cached test results, each flagged as cached (newer than the last edit) or missing.
-- Any effect of `--halt-on-failure` on a fatal error in Mill's own JVM, such as an `OutOfMemoryError` in a compile, which behaves as it does without `--halt-on-failure`.
+- Any effect of `--halt-on-failure` on a fatal error in Mill's own JVM that does not stop the reading of a run's test event log, such as an `OutOfMemoryError` in a compile. Such an error behaves as it does without `--halt-on-failure`.
 - A dry-run option on `scalatest/test`, listing each module selector's test structure without running tests; a possible later feature.
 
 ## Constraints
@@ -84,6 +84,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 - R-063 Neither the emitter nor the Mill plugin changes its output based on any ScalaTest reporter configuration.
 - R-011 The test event log and the consolidated output carry each captured value verbatim.
+- R-194 Each run that `scalatest/test` starts reports each test class in its test event log just before it builds the class's suite.
 
 ## Test structure
 
@@ -97,9 +98,10 @@ A throwable is compared on its class, its message and its chain of causes, and, 
   - scope
   - test
 - R-135 Every run is a run node under its module.
-- R-130c The node tree contains each selected test module, each node that was registered and/or executed, and a suite for each test class that is *not run* (§ Outcomes and durations).
+- R-130c The node tree contains each selected test module, each node that was registered and/or executed, and a suite for each test class that a run ran or that is *not run* (§ Outcomes and durations).
 - R-130d The node tree is organised by the registration and execution hierarchy.
 - R-188 The suite of a test class that is *not run* (§ Outcomes and durations) is directly under its module.
+- R-195 The suite of a test class that a run ran (§ Outcomes and durations) is directly under that run.
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
 - R-104 All nodes are identified by their position in the node tree
 - R-105 The node tree is ordered by declaration order, when known, otherwise alphanumeric by label, then execution order where two siblings have identical labels
@@ -115,17 +117,32 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 The requirements below use these terms:
 
-- A suite, scope or test *ran* where an event that ScalaTest sends to its reporters, the emitter included, reports it or a node below it. Where a suite did not start because its run had halted on a failure, the suite ran only where one of its own tests ran. A test of a suite nested in it does not count. ScalaTest can run a suite's tests before the suite starts, as it does for its path traits.
+- A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
+- A run's test event log is *lost* where the run's worker gives Mill its result, but no event read from the log says how the run ended.
+- Nothing is read from a run's test event log after the first error in reading it, as where the log cannot be opened or one of its lines cannot be decoded. To decide what the consolidated output shows, an event that is not read counts as one that the run did not send.
+- A run *ran* a test class where the run started on the class, or where the run's test event log is lost and the worker's result for Mill names the class.
+- A suite, scope or test *ran* where any of these hold, except that only the next item applies to a suite that did not start because its run had halted on a failure:
+  - an event that ScalaTest sends to its reporters, the emitter included, reports it;
+  - it is the suite of a test class that its run ran;
+  - it is a test that is not ignored and that the worker's result for Mill names, and its run's test event log is lost;
+  - a node below it ran.
+- A suite that did not start because its run had halted on a failure *ran* only where one of its own tests ran. A test of a suite nested in it does not count. ScalaTest can run a suite's tests before the suite starts, as it does for its path traits.
 - A run *has had a failure* once it has reported a failed or canceled test, or an aborted suite, or once its test event log has ended although the run has not.
 - A run *halts on a failure* where `--halt-on-failure` is given and the run's test event log records that the run stopped at its first failure. A run that a suite had stopped before then does not halt on a failure.
+- Where a suite asked its run to stop, the run *stopped* during that suite's test class, even where the test class then ended.
 - A test is *ignored* where its suite marks it as ignored, whether or not the run reaches the test. An ignored test has the outcome ignored.
-- A run *passes over* a test class where the class's turn to start in the run comes and the run does not start it.
-- A module, or a test class of a module that started, is *not run* where it did not start because of `--halt-on-failure`, other than a test class that a run passed over after the run's test event log had ended. The suite of a test class that is *not run* is *not run* too.
-- A suite, scope or test of a test class that started is *not run* where all of these hold:
-  - it never ran, and is neither attributed nor ignored;
-  - its run halted on a failure before its test class ended;
-  - no suite above it reported that it aborted.
-- The outcome *not run* is not the reason *not run*. A suite, scope or test that never ran for a reason other than `--halt-on-failure` is aborted with the reason *not run*.
+- A run *passes over* a test class where the class's turn to start in the run comes and the run does not start on it.
+- A module is *not run*, with reason *halt on failure*, where it did not start because of `--halt-on-failure`.
+- A test class that a module was to run, where the module is not itself *not run*, and that no run ran or reported as a suite, is *not run* where one of these reasons applies. Its reason is the first that applies:
+  - *halt on failure*, where the class did not start because of `--halt-on-failure`, other than where a run passed over it and no event read from the run's test event log says so;
+  - *could not start*, where the class was not assigned to any process, or was assigned to a process that died, that did not have a run, or whose run either has not ended or ended without reporting that it completed or stopped;
+  - *run stopped*, where the class was assigned to a process whose run stopped.
+- The suite of a test class that is *not run* is *not run* too, with the same reason.
+- A suite, scope or test that is recorded in its run's test structure, never ran, and is neither attributed nor ignored is *not run* with the first of these reasons that applies:
+  - *halt on failure*, where its run halted on a failure before its test class ended, and no suite above it reported that it aborted;
+  - *could not start*, where a suite above it reported that it aborted, or where its test class had not ended and its run either has not ended or ended without reporting that it completed or stopped;
+  - *run stopped*, where its run stopped during its test class or before its test class ended.
+- The outcome *not run* is not the reason *not run*, which is a reason for the outcome aborted.
 - A node's *closing event* is the event that reports how that node ended.
 - A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
@@ -141,12 +158,10 @@ Requirements:
   - it is a module that has not ended when the consolidation ends;
   - it is a module that is *not run*; or
   - it is a module that has the outcome *no tests matched*, because the module gives no test result (§ Running the tests), a filter argument is given and the module has not failed for another reason.
-- R-095a A suite, scope or test that never ran, and is neither attributed, ignored nor *not run*, is reported as aborted with reason *not run* where it is:
-  - the suite of an assigned test class that no run ran; or
-  - recorded in its run's test structure.
-- R-186 A module, test class, suite, scope or test that is *not run* has the outcome *not run* with reason *halt on failure*.
-- R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
-- R-183 A module that has not ended when the consolidation ends, or a run that has not ended when its module or the consolidation ends, is aborted with reason *not ended*, whatever outcome it reported and whatever failures are attached to it. In such a run, a suite, scope or test that ran and has no closing event is aborted with reason *not ended*.
+- R-095a A suite, scope or test that is recorded in its run's test structure, never ran, and is neither attributed, ignored nor *not run* is reported as aborted with reason *not run*.
+- R-186 A module, test class, suite, scope or test that is *not run* has the outcome *not run*, with the reason that applies to it.
+- R-095b A suite, scope or test that ran and has no closing event is reported as aborted with reason *incomplete*.
+- R-183 A module that has not ended when the consolidation ends, or a run that has not ended when its module or the consolidation ends, is aborted with reason *not ended*, whatever outcome it reported and whatever failures are attached to it.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
 
 ### Failed nodes
@@ -223,6 +238,7 @@ Requirements:
 
 - R-137 `scalatest/test` fails if any node has failed.
 - R-178 Where a selected test module gives no test result, no filter argument is given and the module has not failed for another reason, a failure is attached to the module.
+- R-197 Where a selected test module has not failed for another reason, and a test class of the module is *not run* with the reason *could not start*, a failure that names each such test class is attached to the module.
 - R-175 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` fails, naming the filter arguments.
 - R-176 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` does not write any human-readable or JSON output.
 - R-177 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` writes the output it captured, including its runs' output, to Mill's console.
@@ -287,6 +303,7 @@ Requirements:
 - R-143 Human-readable output shows the root only where a failure or output is attached to the root.
 - R-144 Human-readable output shows a run only where the run has output attached, the run aborted or stopped, or the run was assigned test classes and ran none of them.
 - R-149 Where human-readable output prints in colour, it shows each failed node as failed.
+- R-196 Where human-readable output prints in colour, a node that is *not run* and has not failed does not have the colour of a failed node.
 - R-140 Human-readable output starts after the last progress output, if human-readable and progress output are enabled together
 - R-141 Human-readable output ends with a summary line that is identical to the last progress output, regardless of whether progress output was enabled.
 

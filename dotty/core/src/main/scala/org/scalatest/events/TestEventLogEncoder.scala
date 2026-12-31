@@ -17,6 +17,9 @@ private[scalatest] object TestEventLogEncoder {
   def runStarted(pid: Long, startTime: String): String =
     line(text("item", "runStarted"), integer("pid", pid), text("startTime", startTime))
 
+  def testClassStarting(className: TestClassName): String =
+    line(text("item", "testClassStarting"), text("className", className.value))
+
   def structure(nodes: Seq[StructureNode]): String =
     line(text("item", "structure"), array("nodes", nodes.map(node)))
 
@@ -71,7 +74,7 @@ private[scalatest] object TestEventLogEncoder {
 
   private def node(node: StructureNode): JsonValue = {
     node match {
-      case StructureNode.Suite(id, parent, position, name, suiteId, className) =>
+      case StructureNode.Suite(id, parent, position, name, suiteId, className, testClass) =>
         record(
           nested("id", Some(nodePath(id))),
           text("kind", "suite"),
@@ -79,7 +82,8 @@ private[scalatest] object TestEventLogEncoder {
           optionalInteger("position", position.map(_.toLong)),
           text("name", name),
           text("suiteId", suiteId.value),
-          text("className", className.value)
+          text("className", className.value),
+          optionalText("testClass", testClass.filter(_ != className).map(_.value))
         )
       case StructureNode.Scope(id, parent, position, name, label) =>
         scopeOrTest("scope", id, parent, position, name, label, ignored = false)

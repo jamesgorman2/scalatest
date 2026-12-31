@@ -41,9 +41,9 @@ final class HumanReadableCollapseSpec extends AnyFeatureSpec with GivenWhenThen 
       When("the library consolidates it")
       val output = outputOfRunHolding(suite)
 
-      Then("the suite's count line is `(1 suite, 2 scopes, 1 test not run)`, in red, after the suite's abort lines")
+      Then("the suite's count line is `(1 suite, 2 scopes, 1 test not run)`, in orange, after the suite's abort lines")
       output.plainSubtreeAt("BrokenCacheSpec:").linesIterator.toVector.last shouldBe "  (1 suite, 2 scopes, 1 test not run)"
-      output.unindentedTreeLines should contain("{red}(1 suite, 2 scopes, 1 test not run){reset}")
+      output.unindentedTreeLines should contain("{orange}(1 suite, 2 scopes, 1 test not run){reset}")
     }
 
     Scenario("A collapsed root with nothing below it shows no count line") {
@@ -73,8 +73,8 @@ final class HumanReadableCollapseSpec extends AnyFeatureSpec with GivenWhenThen 
       val output = outputOfRunHolding(suite)
 
       Then("the scope shows its line, its message, then its count line, and no line of its test")
-      output.plainSubtreeAt("A repo *** ABORTED ***") shouldBe
-        """A repo *** ABORTED ***
+      output.plainSubtreeAt("A repo *** ABORTED *** (incomplete)") shouldBe
+        """A repo *** ABORTED *** (incomplete)
           |  [info] connecting
           |  (1 test not run)""".stripExpectedMargin
     }
@@ -93,9 +93,9 @@ final class HumanReadableCollapseSpec extends AnyFeatureSpec with GivenWhenThen 
 
       Then("the scope and both tests show their own lines")
       output should showLines(
-        """A repo *** ABORTED ***
-          |  - should read *** ABORTED ***
-          |  - should write *** NOT RUN ***""".stripExpectedMargin
+        """A repo *** ABORTED *** (incomplete)
+          |  - should read *** ABORTED *** (incomplete)
+          |  - should write *** NOT RUN *** (could not start)""".stripExpectedMargin
       )
     }
   }

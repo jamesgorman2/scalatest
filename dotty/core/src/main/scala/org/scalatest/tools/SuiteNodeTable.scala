@@ -75,6 +75,7 @@ private[scalatest] final class SuiteNodeTable(
   val name: String,
   val suiteId: SuiteId,
   val className: TestClassName,
+  testClass: Option[TestClassName],
   val parentSuite: Option[SuiteNodeTable],
   val parent: Option[NodeId],
   val position: Option[Int],
@@ -124,7 +125,7 @@ private[scalatest] final class SuiteNodeTable(
   }
 
   def addSuite(id: NodeId, parentNode: NodeId, name: String, suiteId: SuiteId, className: TestClassName): SuiteNodeTable = {
-    val added = new SuiteNodeTable(emitter, id, name, suiteId, className, Some(this), Some(parentNode), None, 0, Nil, ScopeAndTestIds.none, Map.empty)
+    val added = new SuiteNodeTable(emitter, id, name, suiteId, className, None, Some(this), Some(parentNode), None, 0, Nil, ScopeAndTestIds.none, Map.empty)
     nestedSuitesAdded.set(nestedSuitesAdded.get :+ added)
     added
   }
@@ -149,7 +150,7 @@ private[scalatest] final class SuiteNodeTable(
 
   def replaceLatestStructure(scopesAndTests: List[ScopeOrTest]): Vector[StructureNode] = {
     val nodes = Vector.newBuilder[StructureNode]
-    nodes += StructureNode.Suite(node, parent, position, name, suiteId, className)
+    nodes += StructureNode.Suite(node, parent, position, name, suiteId, className, testClass)
     val added = new SuiteNodeTable.ScopesAndTests(ids.get, node, nodes)
     // Numbered from where the first structure put its first scope or test, so that the scopes and tests keep their
     // place beside the nested suites a further structure leaves out.
@@ -212,9 +213,14 @@ private[scalatest] object SuiteNodeTable {
   private def nestedSuitePath(parent: NodeId, suiteId: SuiteId, suiteIdsBefore: Vector[SuiteId]): NodeId =
     NodeId.nestedSuite(parent, suiteId, suiteIdsBefore.count(_ == suiteId))
 
-  def ofTopLevelSuite(emitter: TestEventLogEmitter, structure: SuiteStructure, index: Int): (SuiteNodeTable, Vector[StructureNode]) = {
+  def ofTopLevelSuite(
+    emitter: TestEventLogEmitter,
+    structure: SuiteStructure,
+    index: Int,
+    testClass: TestClassName
+  ): (SuiteNodeTable, Vector[StructureNode]) = {
     val nodes = Vector.newBuilder[StructureNode]
-    val table = suite(emitter, structure, NodeId.topLevelSuite(structure.suiteId, index), None, None, nodes)
+    val table = suite(emitter, structure, NodeId.topLevelSuite(structure.suiteId, index), Some(testClass), None, None, nodes)
     (table, nodes.result())
   }
 
@@ -222,11 +228,12 @@ private[scalatest] object SuiteNodeTable {
     emitter: TestEventLogEmitter,
     structure: SuiteStructure,
     id: NodeId,
+    testClass: Option[TestClassName],
     parentSuite: Option[SuiteNodeTable],
     position: Option[Int],
     nodes: mutable.Builder[StructureNode, Vector[StructureNode]]
   ): SuiteNodeTable = {
-    nodes += StructureNode.Suite(id, parentSuite.map(_.node), position, structure.name, structure.suiteId, structure.className)
+    nodes += StructureNode.Suite(id, parentSuite.map(_.node), position, structure.name, structure.suiteId, structure.className, testClass)
     val nodesOfScopesAndTests = Vector.newBuilder[StructureNode]
     val scopesAndTests = new ScopesAndTests(ScopeAndTestIds.none, id, nodesOfScopesAndTests)
     val (firstPositionOfScopesAndTests, firstPositionOfNestedSuites) =
@@ -241,6 +248,7 @@ private[scalatest] object SuiteNodeTable {
       structure.name,
       structure.suiteId,
       structure.className,
+      testClass,
       parentSuite,
       parentSuite.map(_.node),
       position,
@@ -253,7 +261,7 @@ private[scalatest] object SuiteNodeTable {
     table.holdNestedSuites(nested.zipWithIndex.map { (nestedSuite, offset) =>
       val nestedId = nestedSuitePath(id, nestedSuite.suiteId, nested.take(offset).map(_.suiteId))
       // Recurses no deeper than reading the structure did.
-      suite(emitter, nestedSuite, nestedId, Some(table), Some(firstPositionOfNestedSuites + offset), nodes)
+      suite(emitter, nestedSuite, nestedId, None, Some(table), Some(firstPositionOfNestedSuites + offset), nodes)
     })
     if (!structure.testsBeforeNestedSuites) {
       nodes ++= nodesOfScopesAndTests.result()

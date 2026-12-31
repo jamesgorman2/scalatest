@@ -276,8 +276,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val consolidation = started()
         val halted = consolidation.module(module)
         halted.start()
-        halted.addTestClassesNotRun(Vector(TestClassName("samples.QueueSuite")))
+        halted.addTestClasses(Vector(TestClassName("samples.QueueSuite")))
         consolidation.addRun(module)(_.addAll(runOfSuites("Alpha" -> Vector.empty)*))
+        halted.workersEnded(halted = true)
         halted.end()
         consolidation.end()
         val contents = jsonOutputOf(consolidation.state).schemaValidModule(module)("contents").items
@@ -387,7 +388,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "its worker ended without writing its result, though its runEnded event recorded it as completed" should {
       "contain the reason processFailed" in {
-        runNodeOf(builtRun(ending = Some(RunOutcome.Completed), workerEnded = Some(false)))("reason") shouldBe text("processFailed")
+        runNodeOf(builtRun(ending = Some(RunOutcome.Completed), workerWroteResult = Some(false)))("reason") shouldBe text("processFailed")
       }
     }
 
@@ -437,7 +438,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "given a failure, its worker having written no result" should {
       "contain the reason processFailed, then the failure" in {
-        val runNode = schemaValidRunNodeOf(builtRun(workerEnded = Some(false), failures = Vector("claim log unreadable")))
+        val runNode = schemaValidRunNodeOf(builtRun(workerWroteResult = Some(false), failures = Vector("claim log unreadable")))
         runNode.keys.dropWhile(_ != "reason").take(2) shouldBe Vector("reason", "failures")
         runNode("reason") shouldBe text("processFailed")
         runNode("failures") shouldBe arrayOf(objectOf("message" -> text("claim log unreadable")))
@@ -501,6 +502,15 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       "contain its values in a fixed order, its outcome before its reason" in {
         val abortedRowSuite = suiteNode("RowSuite", endedByFailure("""SuiteAborted(message: "no fixture")"""))(testNode("adds", BuiltExecution.notRun))
         jsonOutputOfRunHolding(abortedRowSuite).node(NodeKind.Test, "adds").keys shouldBe Vector("kind", "name", "label", "failed", "outcome", "reason", "contents")
+      }
+    }
+
+    "it never started in a suite that completed" should {
+      "have the outcome aborted and the reason notRun, which the schema accepts" in {
+        val json = jsonOutputOfEndedState(builtModule(Vector(runHolding(suiteNode("RowSuite")(testNode("adds", BuiltExecution.notRun))))))
+        json.schemaValidRoot
+        val adds = json.node(NodeKind.Test, "adds")
+        (adds("outcome"), adds("reason")) shouldBe ((text("aborted"), text("notRun")))
       }
     }
 
@@ -627,6 +637,22 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           )
         )
         suite("location") shouldBe objectOf("className" -> text("samples.RowSuite"))
+      }
+    }
+
+    "it is a test class that its run started on, and did not build a suite from" should {
+      "contain the test class's fully qualified class name and the reason incomplete, which the schema accepts" in {
+        val run = jsonOutputOf(stateAfterRunOf("""test class "samples.RowSuite" starting""")).schemaValidModule(module)("contents").only
+        run("contents").only shouldBe objectOf(
+          "kind" -> text("suite"),
+          "name" -> text("samples.RowSuite"),
+          "suiteId" -> text("samples.RowSuite"),
+          "location" -> objectOf("className" -> text("samples.RowSuite")),
+          "failed" -> bool(true),
+          "outcome" -> text("aborted"),
+          "reason" -> text("incomplete"),
+          "contents" -> arrayOf()
+        )
       }
     }
   }

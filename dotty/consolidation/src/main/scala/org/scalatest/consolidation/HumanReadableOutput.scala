@@ -25,6 +25,7 @@ import org.scalatest.events.IndentedText
 import org.scalatest.tools.AnsiColor
 import org.scalatest.tools.AnsiCyan
 import org.scalatest.tools.AnsiGreen
+import org.scalatest.tools.AnsiOrange
 import org.scalatest.tools.AnsiRed
 import org.scalatest.tools.AnsiYellow
 import org.scalatest.tools.StringReporter
@@ -62,6 +63,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
   private val rootAbortedLine = "*** CONSOLIDATED TESTS ABORTED ***"
 
   private val moduleAbortedLine = "*** MODULE ABORTED ***"
+
+  private val notRunNote = "*** NOT RUN ***"
 
   private val nodeTreeFilter = new NodeTreeFilter(outputFilters)
 
@@ -102,9 +105,19 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     linesOf(notRunText(notRun.className.value, notRun.reason), depth, notRunColour(notRun.reason))
 
   private def notRunText(text: String, reason: NotRunReason): String = {
-    val note = reason match {
-      case NotRunReason.HaltOnFailure => "*** NOT RUN *** (halt on failure)"
-      case NotRunReason.Other => "*** NOT RUN ***"
+    val reasonText = reason match {
+      case NotRunReason.HaltOnFailure => "halt on failure"
+      case NotRunReason.CouldNotStart => "could not start"
+      case NotRunReason.RunStopped => "run stopped"
+    }
+    Resources.specTextAndNote(text, s"$notRunNote ($reasonText)")
+  }
+
+  private def abortedText(text: String, cause: AbortCause): String = {
+    val note = cause match {
+      case AbortCause.Incomplete => s"${Resources.abortedNote} (incomplete)"
+      case AbortCause.NotRun => notRunNote
+      case _ => Resources.abortedNote
     }
     Resources.specTextAndNote(text, note)
   }
@@ -112,7 +125,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
   private def notRunColour(reason: NotRunReason): AnsiColor =
     reason match {
       case NotRunReason.HaltOnFailure => AnsiYellow
-      case NotRunReason.Other => AnsiRed
+      case NotRunReason.CouldNotStart | NotRunReason.RunStopped => AnsiOrange
     }
 
   private def headingLines(text: String, duration: Option[Duration], failed: Boolean, depth: Int, colour: AnsiColor = AnsiCyan): Vector[OutputLine] =
@@ -229,16 +242,20 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     }
 
   private def notRunCountLines(node: ExecutionNode, depth: Int): Vector[OutputLine] = {
-    val notRun = if (node.isCollapsed) node.descendants.filter(notRunReasonOf(_).nonEmpty) else Vector.empty
-    // No suite below a collapsed node started, so none of them aborted. All the nodes counted therefore have the same
-    // reason.
-    notRun.headOption.flatMap(notRunReasonOf) match {
-      case Some(reason) => linesOf(countLine(notRun), depth, notRunColour(reason))
+    val notRun = if (node.isCollapsed) node.descendants.filter(colourIfNotRun(_).nonEmpty) else Vector.empty
+    // No suite below a collapsed node started, so none of them reported that it aborted. All the nodes counted therefore
+    // have the same reason, and so the same colour.
+    notRun.headOption.flatMap(colourIfNotRun) match {
+      case Some(colour) => linesOf(countLine(notRun), depth, colour)
       case None => Vector.empty
     }
   }
 
-  private def notRunReasonOf(node: ExecutionNode): Option[NotRunReason] = node.outcome.flatMap(_.notRunReason)
+  private def colourIfNotRun(node: ExecutionNode): Option[AnsiColor] =
+    node.outcome.collect {
+      case NodeResultState.NotRun(reason) => notRunColour(reason)
+      case NodeResultState.Aborted(AbortCause.NotRun) => AnsiRed
+    }
 
   private def countLine(notRun: Vector[ExecutionNode]): String = {
     def counted(kind: String, count: Int): Option[String] = if (count == 0) None else Some(s"$count $kind" + (if (count == 1) "" else "s"))
@@ -255,8 +272,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
         linesOf(notRunText(suite.className.value, reason), depth, notRunColour(reason))
       case Some(NodeResultState.Aborted(AbortCause.Reported(Some(message), throwable))) =>
         failureLines(FailureEnding.SuiteAborted, message, throwable, formatterOf(suite.className.value), Some(suite.name), None, None, depth)
-      case Some(_: NodeResultState.Aborted) =>
-        linesOf(Resources.specTextAndNote(suite.className.value, Resources.abortedNote), depth, AnsiRed)
+      case Some(NodeResultState.Aborted(cause)) =>
+        linesOf(abortedText(suite.className.value, cause), depth, AnsiRed)
       case _ =>
         Vector.empty
     }
@@ -265,8 +282,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     scope.outcome match {
       case Some(NodeResultState.Pending) =>
         Segment(Resources.specTextAndNote(scope.label, Resources.pendingNote), AnsiYellow)
-      case Some(_: NodeResultState.Aborted) =>
-        Segment(scopeText(scope) + " " + Resources.abortedNote, AnsiRed)
+      case Some(NodeResultState.Aborted(cause)) =>
+        Segment(abortedText(scopeText(scope), cause), AnsiRed)
       case Some(NodeResultState.NotRun(reason)) =>
         Segment(notRunText(scopeText(scope), reason), notRunColour(reason))
       case _ =>
@@ -294,8 +311,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
         Segment(Resources.specTextAndNote(test.label, Resources.ignoredNote), AnsiYellow)
       case Some(NodeResultState.Pending) =>
         Segment(Resources.specTextAndNote(test.label, Resources.pendingNote), AnsiYellow)
-      case Some(_: NodeResultState.Aborted) =>
-        Segment(Resources.specTextAndNote(test.label, Resources.abortedNote), AnsiRed)
+      case Some(NodeResultState.Aborted(cause)) =>
+        Segment(abortedText(test.label, cause), AnsiRed)
       case Some(NodeResultState.NotRun(reason)) =>
         Segment(notRunText(test.label, reason), notRunColour(reason))
       case _ =>

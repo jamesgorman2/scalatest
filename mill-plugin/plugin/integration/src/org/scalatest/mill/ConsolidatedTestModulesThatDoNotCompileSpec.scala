@@ -5,22 +5,22 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.tags.ConsolidatedTest
 
 @ConsolidatedTest
-final class ConsolidatedTestModulesThatDoNotCompileSpec(refusedConsolidatedTestsCompile: => RefusedConsolidatedTestsCompile)
+final class ConsolidatedTestModulesThatDoNotCompileSpec(failedCompile: => FailedCompile)
     extends AnyFreeSpec
     with should.Matchers
-    with RefusedConsolidatedTestBuilds {
+    with NonCompilingConsolidatedTestBuilds {
 
   "A build fails to compile where" - {
     "a ConsolidatedTest module has a child module named consolidated" in {
-      shouldBeRefused(refusedConsolidatedTestsCompile, RefusedConsolidatedTestDefinition.ChildModuleNamedConsolidated)
+      shouldFailToCompile(failedCompile, NonCompilingConsolidatedTestDefinition.ChildModuleNamedConsolidated)
     }
 
     "a ConsolidatedTest module has a task named consolidated" in {
-      shouldBeRefused(refusedConsolidatedTestsCompile, RefusedConsolidatedTestDefinition.TaskNamedConsolidated)
+      shouldFailToCompile(failedCompile, NonCompilingConsolidatedTestDefinition.TaskNamedConsolidated)
     }
 
     "a ConsolidatedTest module mixes in a test module trait after ConsolidatedTest" in {
-      shouldBeRefused(refusedConsolidatedTestsCompile, RefusedConsolidatedTestDefinition.TestModuleTraitAfterTheConsolidatedTestTrait)
+      shouldFailToCompile(failedCompile, NonCompilingConsolidatedTestDefinition.TestModuleTraitAfterTheConsolidatedTestTrait)
     }
   }
 }

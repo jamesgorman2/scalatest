@@ -94,8 +94,8 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     )
 
   private val nodesNeverClosed = Vector(
-    NodeWithoutADuration("scope", "Calculator", "Calculator *** ABORTED ***"),
-    NodeWithoutADuration("test", "adds", "- adds *** ABORTED ***")
+    NodeWithoutADuration("scope", "Calculator", "Calculator *** ABORTED *** (incomplete)"),
+    NodeWithoutADuration("test", "adds", "- adds *** ABORTED *** (incomplete)")
   )
 
   private val moduleWithRunAbortedInsideATest: BuiltModule = {

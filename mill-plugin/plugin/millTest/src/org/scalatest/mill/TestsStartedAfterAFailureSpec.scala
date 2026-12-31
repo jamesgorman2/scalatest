@@ -37,7 +37,7 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
           val worker = build.launchTestWorkers(apiTest.name).head
           worker.start()
           build.failFirstTest(coreTest.name)
-          (worker.testClassesTaken, worker.testClassesStarted) shouldBe ((Set(orders), Nil))
+          (worker.assignedTestClasses, worker.testClassesStarted) shouldBe ((Set(orders), Nil))
           build.finish()
 
           build.jsonRoot(jsonReport).moduleNode(apiTest.name).suiteNodes(orders).map(_.hasCompleted) shouldBe Seq(true)

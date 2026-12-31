@@ -23,7 +23,7 @@ Settles:
 - The form of the progress summary (R-090a fixes what it reports, not its form), and whether it is debounced (R-090d). This feature may redefine the format of the summary line that feature 1 prints, and that summary line then follows this feature's (R-141). Feature 1's summary line, the unindented last line of the human-readable output, is:
   - text: `Suites: <completed> of <suites expected> completed, <aborted> aborted. Tests: <run> of <tests expected> run: succeeded <succeeded>, failed <failed>, canceled <canceled>, ignored <ignored>, pending <pending>`;
   - counts: each suite and test of the node tree, once per execution and once where it has none, leaving out attributed nodes. A suite not run counts only in `<suites expected>`; an ignored test only in `<ignored>`; an aborted or not-run test only in `<tests expected>`;
-  - counting a test class that did not start because `scalatest/test` had halted: its module holds it, and no run's tree does, so progress output must count it from the module, as the summary line does;
+  - counting a test class that is *not run*, whatever the reason: its module holds it, and no run's tree does, so progress output must count it from the module, as the summary line does;
   - colours: each part, a word and its count, has the colour of a line of its kind whatever the count, 0 included: `<aborted> aborted` and `failed <failed>` red, `succeeded <succeeded>` green, `canceled <canceled>`, `ignored <ignored>` and `pending <pending>` yellow. Every other character is cyan.
 - How progress output counts before a run's event stream ends, where attribution and the suites its end aborts are not yet decided. One function produces the summary line's counts, text and colours by counting over the assembled tree, so it needs every run's event stream to have ended. So that its last output equals the summary line (R-141), progress output counts events as they arrive, and keeps those counts separate from the changes that a run's end makes. A run's end removes the run's attributed suites and tests from the counts, and aborts each of the run's suites that is still open. This feature must show that, once every stream has ended, progress output's counts equal that function's.
 - What a progress file contains, where nothing can be redrawn in place (R-089).
@@ -66,7 +66,7 @@ Builds on feature 5, and on [JVM runs that do not complete](https://github.com/j
 
 Enables:
 
-- `SPECIFICATION.md` R-167 to R-169 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-185, R-186, R-188 to R-192, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` R-167 to R-169 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-185, R-186, R-188 to R-192, R-194 to R-196, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Scala.js), `ARCHITECTURE-MODULES.md` § Mill plugin (Scala.js launcher; launcher written once per evaluation of `scalatest/test` and swapped in; Event log reading and Process capture from launchers' files; Test manifest, on Scala.js), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument and the `runStarted` event under `NodeJs`; the module's one event log file under `NodeJs`; launcher folder created afresh; end of the event stream from the launcher's header; each pair tied to its run by PID), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (the test classes the process was assigned, on Scala.js), `ARCHITECTURE-DATA-FLOW.md` (Scala.js and Native bullet: `testOnly` or `testForked`, `jsEnvConfig` and `testReportXml`; the module's test classes, on Scala.js), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (Scala.js test adapter; `destroyForcibly()`)
 
 Settles:
@@ -76,7 +76,7 @@ Settles:
 - The names of each launcher's file pair in the launcher folder.
 - How a run on Scala.js and, in feature 13, Native is given a test matcher that applies to one suite only (`SPECIFICATION.md` R-179). Only the JVM `Framework` accepts the suite test argument (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
 - How a run on Scala.js and, in feature 13, Native is told to halt at its first failure (`SPECIFICATION.md` R-191, R-189). Only the JVM `Framework` accepts `--worker-halt-on-failure` (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
-- How `scalatest/test` learns a Scala.js module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Scala.js, and `SPECIFICATION.md` § Scope needs that exception.
+- How `scalatest/test` learns a Scala.js module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-130c and R-186 cannot be met on Scala.js for the test classes that no run ran, and `SPECIFICATION.md` § Scope needs that exception.
 
 Risks:
 
@@ -96,7 +96,7 @@ Risks:
 
 Enables:
 
-- `SPECIFICATION.md` R-167 to R-169 (`JsDom` accepted), and under `JsDom`: R-185, R-186, R-188 to R-192, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` R-167 to R-169 (`JsDom` accepted), and under `JsDom`: R-185, R-186, R-188 to R-192, R-194 to R-196, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § Mill plugin (Event log reading of launchers' stdout files), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Runner argument: prefix and nonce), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (`JsDom` window code does not have `require` or `process`)
 
 Settles:
@@ -122,13 +122,13 @@ Builds on feature 11, and on [JVM runs that do not complete](https://github.com/
 
 Enables:
 
-- `SPECIFICATION.md` § Scope (Scala 3 on Native), and on Native: R-185, R-186, R-188 to R-192, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-046c, R-137, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` § Scope (Scala 3 on Native), and on Native: R-185, R-186, R-188 to R-192, R-194 to R-196, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-046c, R-137, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Native), `ARCHITECTURE-MODULES.md` § Mill plugin (Native launcher; launcher written once per evaluation of `scalatest/test` and swapped in; Test manifest, on Native), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument and the `runStarted` event on Native; the module's one event log file on Native; header and the `runStarted` event carrying the same PID and start time), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (the test classes the process was assigned, on Native), `ARCHITECTURE-DATA-FLOW.md` (Scala.js and Native bullet: `testOnly` or `testForked`, `nativeLink` and `testReportXml`; the module's test classes, on Native), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (Native test adapter; `inheritIO()`)
 
 Settles:
 
 - Whether a module's compiled launcher is reused across evaluations of `scalatest/test` (`decisions/architecture-running-tests.md` "Every Native test binary starts through a launcher…" Costs). Any reuse still writes the launcher into the module's launcher folder, which `scalatest/test` creates afresh on each evaluation (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
-  - How `scalatest/test` learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Native, and `SPECIFICATION.md` § Scope needs that exception.
+  - How `scalatest/test` learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-130c and R-186 cannot be met on Native for the test classes that no run ran, and `SPECIFICATION.md` § Scope needs that exception.
 
 Risks:
 

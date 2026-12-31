@@ -27,8 +27,9 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
-        module.addTestClassesNotRun(Vector(TestClassName("samples.QueueSuite")))
+        module.addTestClasses(Vector(TestClassName("samples.QueueSuite")))
         runEndedAs(RunOutcome.Stopped)(suiteNode("StackSuite")()).addedTo(module)
+        module.workersEnded(halted = true)
         linesWithEveryOutputFilter(consolidation.state) shouldBe Vector(
           "{red}[core.test]{reset}",
           "  {red}Run 1:{reset}",
@@ -74,8 +75,15 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
+    "a suite completed without running a suite nested in it" should {
+      "show the count of the tests in the nested suite in red" in {
+        val mathsSuites = suiteNode("MathsSuites")(suiteNode("RoundingSuite", BuiltExecution.notRun)(testNode("rounds", BuiltExecution.notRun)))
+        linesWithEveryOutputFilter(stateOfRuns(runHolding(mathsSuites))) should contain("      {red}(1 test not run){reset}")
+      }
+    }
+
     "a run halted on a failure, and its worker died before an open scope started its tests" should {
-      "show the scope in red as aborted, and the count of the tests in it in yellow" in {
+      "show the scope in red as incomplete, and the count of the tests in it in yellow" in {
         val haltedRun = runEndingWith(
           Vector.empty,
           eventLogOfStartedSuite(
@@ -92,7 +100,7 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
           )
         )
         linesWithEveryOutputFilter(stateOfRunFrom(TestRunPart.Events(haltedRun))) should contain inOrder (
-          "      {red}A memory *** ABORTED ***{reset}",
+          "      {red}A memory *** ABORTED *** (incomplete){reset}",
           "        {yellow}(1 test not run){reset}"
         )
       }

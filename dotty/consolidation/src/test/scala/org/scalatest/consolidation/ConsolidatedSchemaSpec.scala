@@ -2,12 +2,10 @@ package org.scalatest.consolidation
 
 import org.scalatest.compatible.Assertion
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
-import org.scalatest.consolidation.testresults.state.NodeKind
-import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
+final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers {
 
   private def jsonOutputWithModule(moduleNode: String): String =
     s"""{"kind":"root","scalaTestVersion":"${ConsolidatedTestResultState.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
@@ -38,15 +36,25 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with
     }
 
     for (
-      (outcome, detail, reason) <- Vector(
+      (outcome, detail, fields) <- Vector(
+        ("aborted", "no reason and no message", ""),
+        ("aborted", "a reason and a message", """"reason":"incomplete","message":"boom","""),
+        ("aborted", "the reason notRun and an end time", """"reason":"notRun","endedAt":1500,"""),
+        ("notRun", "the reason haltOnFailure and an end time", """"reason":"haltOnFailure","endedAt":1500,"""),
+        ("notRun", "the reason couldNotStart and an end time", """"reason":"couldNotStart","endedAt":1500,"""),
+        ("notRun", "the reason runStopped and an end time", """"reason":"runStopped","endedAt":1500,"""),
         ("aborted", "the reason haltOnFailure", """"reason":"haltOnFailure","""),
         ("notRun", "no reason", ""),
         ("notRun", "the reason notRun", """"reason":"notRun","""),
+        ("notRun", "the reason incomplete", """"reason":"incomplete","""),
+        ("aborted", "the reason couldNotStart", """"reason":"couldNotStart","""),
+        ("aborted", "the reason runStopped", """"reason":"runStopped","""),
+        ("aborted", "the reason notEnded", """"reason":"notEnded","""),
         ("succeeded", "the reason haltOnFailure", """"reason":"haltOnFailure",""")
       )
     ) {
       s"be invalid if a test has the outcome $outcome with $detail" in {
-        val testNode = s"""{"kind":"test","name":"adds","label":"- adds","failed":${outcome == "aborted"},"outcome":"$outcome",$reason"contents":[]}"""
+        val testNode = s"""{"kind":"test","name":"adds","label":"- adds","failed":${outcome == "aborted"},"outcome":"$outcome",$fields"contents":[]}"""
         shouldBeInvalid(jsonOutputWithModuleContaining(s"""{"kind":"run","number":1,"failed":false,"contents":[$testNode]}"""))
       }
     }
@@ -75,27 +83,6 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with
           )
         )
       }
-    }
-
-    "be valid if the consolidation ended while a test was running" in {
-      val json = new RecordingJsonWriter
-      val consolidation = startedWithModuleSelected()
-      consolidation.module(module).start()
-      val run = consolidation.module(module).addRun(None)
-      runEventsFrom(TestRunPart.Events(
-        """
-        run started
-        structure
-          suite "RowSuite", class "samples.RowSuite"
-            test "adds", label "- adds"
-        suite "RowSuite": SuiteStarting
-        test "adds": TestStarting
-        """
-      )).foreach(run.add)
-      consolidation.endInto(json)
-      val written = JsonOutputRoot(json.root)
-      Vector(written.module, written.runNode, json.node(NodeKind.Test, "adds")).map(_.get("reason")) shouldBe Vector.fill(3)(Some(text("notEnded")))
-      MillPluginDocuments.schemaViolationsOf(json.text) shouldBe empty
     }
   }
 }

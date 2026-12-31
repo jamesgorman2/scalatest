@@ -75,7 +75,10 @@ private[mill] trait ScalatestCommandInvocationSteps extends ScalatestTestSteps {
     failureMessageOf(run) should not include "root"
   }
 
-  /** The failure is that of a consolidation with failures, not a refusal or an exception that escapes `scalatest/test`. */
+  /**
+   * The failure is that of a consolidation with failures, not an error in the arguments or the selected modules, or an
+   * exception that escapes `scalatest/test`.
+   */
   private def failureShouldBeOfTheTests(run: CommandRun): Unit =
     failureMessageOf(run) should (startWith("scalatest/test: The ") and endWith("failed"))
 

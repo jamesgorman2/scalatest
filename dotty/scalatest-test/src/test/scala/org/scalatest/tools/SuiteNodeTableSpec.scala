@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import org.scalatest.ScopePlace
 import org.scalatest.Suite
 import org.scalatest.events.NodeId
+import org.scalatest.events.StructureNode
 import org.scalatest.events.SuiteId
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestName
@@ -14,6 +15,7 @@ final class SuiteNodeTableSpec extends AnyWordSpec with Matchers {
 
   private val outerId = SuiteId("samples.Outer")
   private val innerId = SuiteId("samples.Inner")
+  private val outerTestClass = TestClassName("samples.Ledger")
   private val outerNode = NodeId.topLevelSuite(outerId, 0)
   private val scopeNode = NodeId.scope(outerNode, "s", 0)
   private val testInScope = NodeId.test(outerNode, TestName("s t"))
@@ -37,7 +39,7 @@ final class SuiteNodeTableSpec extends AnyWordSpec with Matchers {
 
   private final class TablesOfOuterSuite {
     val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(new ByteArrayOutputStream)
-    val outer: SuiteNodeTable = emitter.synchronized(SuiteNodeTable.ofTopLevelSuite(emitter, outerWithScopeAndNestedSuite, 0)._1)
+    val outer: SuiteNodeTable = emitter.synchronized(SuiteNodeTable.ofTopLevelSuite(emitter, outerWithScopeAndNestedSuite, 0, outerTestClass)._1)
 
     def inner: SuiteNodeTable = outer.nestedSuites(0)
 
@@ -195,6 +197,16 @@ final class SuiteNodeTableSpec extends AnyWordSpec with Matchers {
         tables.outer.keepForNextRun(kept)
         tables.outer.forgetUnrunExecution(tables.newExecution())
         tables.outer.takeExecutionForStartingRun() should be theSameInstanceAs kept
+      }
+    }
+  }
+
+  "A further structure of a top-level suite" should {
+    "repeat the suite's test class" in {
+      val tables = new TablesOfOuterSuite
+      tables.underLock {
+        val further = tables.outer.replaceLatestStructure(List(ScopeOrTest.Test("added", TestName("added"), "- added")))
+        further.collect { case suite: StructureNode.Suite => suite.testClass } shouldBe Vector(Some(outerTestClass))
       }
     }
   }

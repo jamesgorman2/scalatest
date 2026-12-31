@@ -15,10 +15,12 @@ final case class TestClassNotRun private[consolidation](className: TestClassName
  * The result of one module at one moment.
  *
  * @param duration          when the module started, and when it ended. A module that did not start has no start time.
- * @param attachments       the captured output and the failures that belong to the module but not to one of its runs
+ * @param attachments       the captured output and the failures that belong to the module but not to one of its runs. If
+ *                          a failure names test classes that may not have run, because an assignment is unknown, it is last.
  * @param runs              the module's runs, ordered by fork group and then by worker index. Runs without a worker come
  *                          first. Runs in the same position keep the order in which they were added.
- * @param testClassesNotRun the module's test classes that did not run, ordered by class name
+ * @param testClassesNotRun the module's planned test classes whose outcome is not run, ordered by class name. Empty until
+ *                          the module's test workers, the module or the consolidation have ended.
  * @param endedAsNotRun     true if the module ended without starting, because of a failure elsewhere
  * @param noTestsMatched    true if the filter arguments left the module without a test result
  */

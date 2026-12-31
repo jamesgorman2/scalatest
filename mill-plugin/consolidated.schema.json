@@ -226,7 +226,7 @@
       ]
     },
     "testClassNotRun": {
-      "description": "A test class that did not start because `scalatest/test` had halted on a failure. It is a suite node in the `contents` of its module. The module itself did start.",
+      "description": "A test class that its module was to run, but that no run ran or reported as a suite. `run` defines when a run ran a test class, and when its test event log is lost. Such a test class has at most one node, however many test workers it was assigned to: a suite node directly in the `contents` of its module, after the module's runs. It can have none. A test worker is a JVM process in which Mill runs test classes.",
       "type": "object",
       "properties": {
         "kind": {
@@ -262,8 +262,8 @@
           "const": "notRun"
         },
         "reason": {
-          "description": "Why the test class is not run, always `haltOnFailure`.",
-          "const": "haltOnFailure"
+          "description": "Why the test class is not run, the first of these that applies. Its test workers are those that it was assigned to. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it had no test worker, or every one of its test workers recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process ended the module early. `couldNotStart` if the test class had no test worker, or if one of its test workers could not start, had no run, died, was still running when the module ended, or had a run that did not report that it completed or stopped, such as a run whose test event log is lost. `runStopped` if the run of one of its test workers stopped before starting on the test class.",
+          "enum": ["haltOnFailure", "couldNotStart", "runStopped"]
         },
         "contents": {
           "description": "Always empty, because the test class did not start.",
@@ -275,7 +275,7 @@
       "additionalProperties": false
     },
     "run": {
-      "description": "A run node: one run's own state, including how the run ended, and its top-level suites. A key is absent where the run never reported the event that supplies it. The run's closing event is its first `RunCompleted`, `RunStopped` or `RunAborted`. Its event stream records how it ended by that event or, where there is none, by the `runEnded` item of its test event log.",
+      "description": "A run node: one run's own state, including how the run ended, and its top-level suites. A key is absent where the run never reported the event that supplies it. The run's closing event is its first `RunCompleted`, `RunStopped` or `RunAborted`. Its event stream records how it ended by that event or, where there is none, by the `runEnded` item of its test event log, the file in which the run records what happens in it. A test worker's result is the record of its tests that it writes for Mill as it ends normally. It identifies each test that reported an outcome by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where the details that identify a test fit several tests, the result names all of them. Nothing is read from a run's test event log after the first error in reading it, as where the log cannot be opened or one of its lines cannot be decoded. To decide what the output shows, an event or other item that is not read counts as one that the run did not report. A run's test event log is lost if the run's test worker writes its result, but nothing read from the log says how the run ended. A run ran a test class if its test event log reports that it started on the class, or if that log is lost and the test worker's result names the class.",
       "type": "object",
       "properties": {
         "kind": {
@@ -313,7 +313,7 @@
           "enum": ["aborted", "stopped"]
         },
         "reason": {
-          "description": "Why the run aborted, `notEnded` or `processFailed`. A run aborts with `notEnded` where its module or the consolidation ended before the run did, whatever its event stream records. Otherwise, it aborts with `processFailed` where the run ended and its event stream does not record how it ended; where its event stream records that it completed and its test worker then ended without writing its result; or where its event stream records that it completed while a suite, scope or test that ran in it has no closing event, other than a suite that was never opened or a node below a suite whose closing event is `SuiteAborted`. A worker's result is the record of its tests that it writes for Mill as it ends normally. `testNode` defines ran, opened and closing event for a suite, scope or test. Its `outcome` is `aborted`.",
+          "description": "Why the run aborted, `notEnded` or `processFailed`. A run aborts with `notEnded` where its module or the consolidation ended before the run did, whatever its event stream records. Otherwise, it aborts with `processFailed` where the run ended and its event stream does not record how it ended; where its event stream records that it completed and its test worker then ended without writing its result; or where its event stream records that it completed while a suite, scope or test that ran in it has no closing event, other than a suite that was never opened or a node below a suite whose closing event is `SuiteAborted`. `testNode` defines ran, opened and closing event for a suite, scope or test. Its `outcome` is `aborted`.",
           "enum": ["notEnded", "processFailed"]
         },
         "failures": {
@@ -347,7 +347,7 @@
           "$ref": "#/$defs/summary"
         },
         "contents": {
-          "description": "The run's top-level suites. Empty where it has none.",
+          "description": "The run's top-level suites, and a suite for each test class that the run ran but did not report as a top-level suite. Examples are a test class whose JVM died as its suite was built, and a test class that only the test worker's result names, because the run's test event log was lost. A test class that runs in a wrapper suite is reported as the wrapper suite. Empty where the run has neither.",
           "type": "array",
           "items": { "$ref": "#/$defs/testNode" }
         },
@@ -449,7 +449,7 @@
       "additionalProperties": false
     },
     "testNode": {
-      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where an event that ScalaTest sends reports it or a node below it. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
+      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where any of these is true: an event that ScalaTest sends reports it; it is the suite of a test class that its run ran; it is a test that is not declared ignored, its run's test event log is lost, and the test worker's result names it; or a node below it ran. A suite that did not start because its run had halted on a failure ran only if one of its own tests ran, whatever the tests of its nested suites did. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
       "type": "object",
       "properties": {
         "kind": {
@@ -457,7 +457,7 @@
           "enum": ["suite", "scope", "test"]
         },
         "name": {
-          "description": "The node's name: a suite's suite name, or a scope's or test's own text without that of the scopes around it. It is never ScalaTest's joined test name.",
+          "description": "The node's name: a suite's suite name, or a scope's or test's own text without that of the scopes around it. It is never ScalaTest's joined test name. The suite of a test class that its run did not report as a top-level suite has the test class's fully qualified class name.",
           "type": "string"
         },
         "label": {
@@ -465,7 +465,7 @@
           "type": "string"
         },
         "suiteId": {
-          "description": "A suite's suite ID. Present on every suite, and absent on a scope or test.",
+          "description": "A suite's suite ID. The suite of a test class that its run did not report as a top-level suite has the test class's fully qualified class name instead. Present on every suite, and absent on a scope or test.",
           "type": "string"
         },
         "location": {
@@ -477,12 +477,12 @@
           "type": "boolean"
         },
         "outcome": {
-          "description": "How the node ended, in ScalaTest's spelling. A test can have any of these outcomes. A scope can have `pending`, `aborted` or `notRun`. A suite can have `aborted` or `notRun`. If the node never ran, it is `ignored` if it is a test that is declared ignored, `notRun` if its `reason` is `haltOnFailure`, and otherwise `aborted`. If the node ran but has no closing event, opened or not, it is `aborted` after its run's event stream has ended, whatever its run's outcome, or after its module or the consolidation has ended before its run did. Absent if the node has none, such as a suite that completed.",
+          "description": "How the node ended, in ScalaTest's spelling. A test can have any of these outcomes. A scope can have `pending`, `aborted` or `notRun`. A suite can have `aborted` or `notRun`. If the node never ran, it is `ignored` if it is a test that is declared ignored, `notRun` if its `reason` is `haltOnFailure`, `couldNotStart` or `runStopped`, and otherwise `aborted`. If the node ran but has no closing event, opened or not, it is `aborted`, whatever its run's outcome. Absent if the node has none, such as a suite that completed.",
           "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted", "notRun"]
         },
         "reason": {
-          "description": "Why the node aborted or did not run. `haltOnFailure` if the node never ran because its run had halted on a failure. The `outcome` is then `notRun`. `notRun` if the node never ran for any other reason. The `outcome` is then `aborted`. `notEnded` if the node ran but has no closing event, and its module or the consolidation ended before its run did. The `outcome` is then `aborted`. A node never ran if no event reports it or any node below it. A suite that did not start because its run had halted on a failure also never ran if none of its own tests ran, even if the tests of its nested suites did.",
-          "enum": ["haltOnFailure", "notRun", "notEnded"]
+          "description": "Why the node aborted or did not run: the first of these that applies. The `outcome` is `aborted` for `incomplete` and `notRun`, and `notRun` for the others. The node's top-level suite is the suite directly in the run's `contents` that contains it, or that it is. `incomplete` if the node ran and has no closing event. The other reasons apply only to a node that never ran. `haltOnFailure` if its run had halted on a failure before its top-level suite ended, and no suite above it has the closing event `SuiteAborted`. `couldNotStart` if a suite above it has the closing event `SuiteAborted`. `couldNotStart` also if its top-level suite has no closing event, and either its module or the consolidation ended before its run did, or its run's event stream does not record that the run completed or stopped. `runStopped` if its run's event stream records that the run stopped, and its top-level suite either has no closing event or is the suite of the last test class that the run started on. `notRun` for any other reason, such as a test that its own suite skipped. Absent if the node has any other outcome, or if it aborted with the closing event `SuiteAborted`.",
+          "enum": ["incomplete", "haltOnFailure", "couldNotStart", "runStopped", "notRun"]
         },
         "message": {
           "description": "The message of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it.",
@@ -497,7 +497,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time of the node's closing event or, for an aborted node with no closing event of its own, of the `SuiteAborted` or `RunAborted` that aborted it. Absent where there is none of these, and where `reason` is `notEnded`.",
+          "description": "The time of the node's closing event. For a node whose `reason` is `incomplete`, it is the time of the `SuiteAborted` of the nearest suite above it that has one, else of the run's `RunAborted`. Absent where there is none of these, and on a node that never ran.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -535,13 +535,17 @@
         "outcome": {
           "if": { "properties": { "outcome": { "const": "notRun" } } },
           "then": {
-            "properties": { "reason": { "const": "haltOnFailure" } },
+            "properties": { "reason": { "enum": ["haltOnFailure", "couldNotStart", "runStopped"] } },
             "required": ["reason"]
           },
           "else": {
             "if": { "properties": { "outcome": { "const": "aborted" } } },
             "then": {
-              "properties": { "reason": { "enum": ["notRun", "notEnded"] } }
+              "properties": { "reason": { "enum": ["incomplete", "notRun"] } },
+              "oneOf": [
+                { "required": ["reason"] },
+                { "required": ["message"] }
+              ]
             },
             "else": {
               "properties": { "reason": false }
@@ -550,6 +554,15 @@
         }
       },
       "allOf": [
+        {
+          "if": {
+            "properties": { "reason": { "enum": ["haltOnFailure", "couldNotStart", "runStopped", "notRun"] } },
+            "required": ["reason"]
+          },
+          "then": {
+            "not": { "required": ["endedAt"] }
+          }
+        },
         {
           "if": { "properties": { "kind": { "const": "suite" } }, "required": ["kind"] },
           "then": {
@@ -568,12 +581,6 @@
           "if": { "properties": { "kind": { "const": "scope" } }, "required": ["kind"] },
           "then": {
             "not": { "required": ["threadName"] }
-          }
-        },
-        {
-          "if": { "properties": { "reason": { "const": "notEnded" } }, "required": ["reason"] },
-          "then": {
-            "not": { "required": ["endedAt"] }
           }
         }
       ]

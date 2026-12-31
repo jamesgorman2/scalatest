@@ -173,19 +173,19 @@ object JsonOutput {
       case _                 => eventLocationOf(node).flatMap(_.someJson)
     }
 
-  // A suite's or test's closing event carries its duration. A scope's carries none, and a node without a closing event
-  // has its duration measured up to when it was aborted.
+  // A suite's or test's closing event carries its duration. A scope's carries none, and an incomplete node has its
+  // duration measured up to when it was aborted.
   private def durationOf(node: ExecutionNode): Option[Duration] =
     node match {
-      case _: ScopeState                                          => node.duration.duration
-      case _ if node.outcome.exists(isAbortedWithoutClosingEvent) => node.duration.duration
-      case _                                                      => node.reportedDuration
+      case _: ScopeState                          => node.duration.duration
+      case _ if node.outcome.exists(isIncomplete) => node.duration.duration
+      case _                                      => node.reportedDuration
     }
 
-  private def isAbortedWithoutClosingEvent(outcome: NodeResultState): Boolean =
+  private def isIncomplete(outcome: NodeResultState): Boolean =
     outcome match {
-      case NodeResultState.Aborted(cause) => cause.hasNoClosingEvent
-      case _                              => false
+      case NodeResultState.Aborted(AbortCause.Incomplete) => true
+      case _                                              => false
     }
 
   /** The message and throwable of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed a node. */
@@ -200,23 +200,25 @@ object JsonOutput {
   private def outcomeValue(outcome: NodeResultState): JsonValue =
     JsonValue.Text(
       outcome match {
-        case NodeResultState.Succeeded                          => "succeeded"
-        case _: NodeResultState.Failed                          => "failed"
-        case NodeResultState.Ignored                            => "ignored"
-        case NodeResultState.Pending                            => "pending"
-        case _: NodeResultState.Canceled                        => "canceled"
-        case _: NodeResultState.Aborted                         => "aborted"
-        case NodeResultState.NotRun(NotRunReason.HaltOnFailure) => "notRun"
-        case NodeResultState.NotRun(NotRunReason.Other)         => "aborted"
-        case NodeResultState.Stopped                            => "stopped"
-        case NodeResultState.NoTestsMatched                     => "noTestsMatched"
+        case NodeResultState.Succeeded      => "succeeded"
+        case _: NodeResultState.Failed      => "failed"
+        case NodeResultState.Ignored        => "ignored"
+        case NodeResultState.Pending        => "pending"
+        case _: NodeResultState.Canceled    => "canceled"
+        case _: NodeResultState.Aborted     => "aborted"
+        case _: NodeResultState.NotRun      => "notRun"
+        case NodeResultState.Stopped        => "stopped"
+        case NodeResultState.NoTestsMatched => "noTestsMatched"
       }
     )
 
   private def reasonOf(outcome: NodeResultState): Option[JsonValue] =
     outcome match {
       case NodeResultState.NotRun(NotRunReason.HaltOnFailure) => Some(JsonValue.Text("haltOnFailure"))
-      case NodeResultState.NotRun(NotRunReason.Other)         => Some(JsonValue.Text("notRun"))
+      case NodeResultState.NotRun(NotRunReason.CouldNotStart) => Some(JsonValue.Text("couldNotStart"))
+      case NodeResultState.NotRun(NotRunReason.RunStopped)    => Some(JsonValue.Text("runStopped"))
+      case NodeResultState.Aborted(AbortCause.Incomplete)     => Some(JsonValue.Text("incomplete"))
+      case NodeResultState.Aborted(AbortCause.NotRun)         => Some(JsonValue.Text("notRun"))
       case NodeResultState.Aborted(AbortCause.NotEnded)       => Some(JsonValue.Text("notEnded"))
       case _                                                  => None
     }

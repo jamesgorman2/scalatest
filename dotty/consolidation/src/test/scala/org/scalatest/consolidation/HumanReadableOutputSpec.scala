@@ -24,7 +24,7 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
 
     "its scope has an outcome" should {
       "carry the outcome's suffix on its last line" in {
-        lines.map(_.trim) should contain("in base 2 *** ABORTED ***")
+        lines.map(_.trim) should contain("in base 2 *** ABORTED *** (incomplete)")
       }
     }
 
@@ -98,7 +98,7 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
 
   "A suite that did not run" should {
     "show its not-run line in red" in {
-      outputOfRunHolding(suiteNode("CalculatorSuite", BuiltExecution.notRun)()).unindentedTreeLines should
+      outputOfRunHolding(suiteNode("MathsSuites")(suiteNode("CalculatorSuite", BuiltExecution.notRun)())).unindentedTreeLines should
         contain("{red}samples.CalculatorSuite *** NOT RUN ***{reset}")
     }
   }

@@ -1,15 +1,22 @@
 package org.scalatest.mill.workers
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.ExecutionException
+import mill.api.Result
 import mill.javalib.testrunner.TestArgs
+import mill.javalib.testrunner.TestResult
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunnerArgument
 import org.scalatest.consolidation.Worker
+import org.scalatest.consolidation.WorkerResultEntry
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
+import org.scalatest.mill.ForkedJob
 import org.scalatest.mill.RecordingFork
 import org.scalatest.mill.SampleJvmTestModuleInputs
+import org.scalatest.mill.SampleSuite
 import org.scalatest.mill.SampleTaskCtx
+import org.scalatest.mill.SampleTest
 import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.Workers.workerOf
@@ -18,6 +25,7 @@ import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.wordspec.AnyWordSpec
 import scala.concurrent.Await
 import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.duration.DurationInt
 import scala.util.Failure
 import scala.util.Success
@@ -30,27 +38,32 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
       .plan(SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test")))
       .fold(failure => fail(failure.message), identity)
 
-  private final class WorkersUnderTest(moduleDirectory: os.Path, forkGroups: Seq[Seq[String]], testParallelism: Boolean, jobs: Int, shouldRunForks: Boolean, haltOnFailure: Boolean) {
+  private final class WorkersUnderTest(
+      moduleDirectory: os.Path,
+      inputs: JvmTestModuleInputs,
+      jobs: Int = 1,
+      forkedJob: ForkedJob = ForkedJob.Fails,
+      haltOnFailure: Boolean = false,
+      toEntry: TestResult => WorkerResultEntry = WorkerProvider.entryOf
+  ) {
 
-    private val plan: WorkPlan = planOf(forkGroups)
+    private val plan: WorkPlan = planOf(inputs.forkGroups)
 
-    private val inputs: JvmTestModuleInputs = SampleJvmTestModuleInputs.of(forkGroups, testParallelism)
-
-    private val fork: RecordingFork = new RecordingFork(shouldRunForks)
+    private val fork: RecordingFork = new RecordingFork(forkedJob)
 
     private val arguments: Seq[String] = Seq("-z", "refund")
 
     private val ctx: SampleTaskCtx = new SampleTaskCtx(moduleDirectory, fork, jobs)
 
-    def ofQueue: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Queue(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx).workersFor)
+    def ofQueue: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Queue(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx, toEntry).workersFor)
 
-    def ofBatches: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Batch(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx).workersFor)
+    def ofBatches: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Batch(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx, toEntry).workersFor)
 
     def forkedDirectories: Seq[os.Path] = fork.forkedDirectories
 
     def argumentsWithEventLogOf(launcher: WorkerLauncher): Seq[String] = arguments ++ RunnerArgument.forEventLogFile(eventLogFileOf(launcher).toNIO)
 
-    /** Launch the worker. Where it does not fork, its JVM exits without a result, because its classpath is empty. */
+    /** Launch the worker. If its classpath is empty, any JVM that the launch starts exits without writing a result. */
     def launch(launcher: WorkerLauncher, requestStart: () => Boolean = () => true): Future[WorkerExit] =
       launcher.launch(eventLogFileOf(launcher), new RunnerOutputCapture(StandardCharsets.UTF_8), requestStart)
 
@@ -78,14 +91,32 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
       forkGroups: Seq[Seq[String]],
       testParallelism: Boolean = false,
       jobs: Int = 4,
-      shouldRunForks: Boolean = false,
-      haltOnFailure: Boolean = false
+      forkedJob: ForkedJob = ForkedJob.Fails,
+      haltOnFailure: Boolean = false,
+      toEntry: TestResult => WorkerResultEntry = WorkerProvider.entryOf
   )(test: (WorkersUnderTest, os.Path) => A): A =
     TemporaryFolder.within("worker-provider") { moduleDirectory =>
-      test(new WorkersUnderTest(moduleDirectory, forkGroups, testParallelism, jobs, shouldRunForks, haltOnFailure), moduleDirectory)
+      val inputs = SampleJvmTestModuleInputs.of(forkGroups, testParallelism)
+      test(new WorkersUnderTest(moduleDirectory, inputs, jobs, forkedJob, haltOnFailure, toEntry), moduleDirectory)
     }
 
   private val twoForkGroups: Seq[Seq[String]] = Seq(Seq("samples.B1", "samples.B2"), Seq("samples.A1", "samples.A2"))
+
+  private val result: Result[(String, Seq[TestResult])] = Result.Success(("", Seq(TestResult("samples.A1", "refunds a payment", duration = 0, "Success"))))
+
+  /**
+   * The job ends after the launch returns, so that the conversion runs on another thread. An uncaught `LinkageError`
+   * there leaves the worker's `Future` incomplete for ever.
+   */
+  private def failureOfConversion(error: LinkageError, forkGroups: Seq[Seq[String]], jobResult: Any)(launchersOf: WorkersUnderTest => Seq[WorkerLauncher]): Throwable = {
+    val job = Promise[Any]()
+    withWorkers(forkGroups, testParallelism = true, forkedJob = ForkedJob.EndsWith(job.future), toEntry = _ => throw error) { (workers, _) =>
+      val exit = workers.launch(launchersOf(workers).head)
+      job.success(jobResult)
+      // A `Future` boxes an `Error` in an `ExecutionException`.
+      (the[ExecutionException] thrownBy Await.result(exit, 5.seconds)).getCause
+    }
+  }
 
   private def testArgsOf(launcher: WorkerLauncher): TestArgs = upickle.read[TestArgs](os.read(launcher.directory / "testargs"))
 
@@ -214,16 +245,36 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
         }
       }
     }
+
+    "the worker runs in a forked job, and converting its result throws a `LinkageError`" should {
+      "fail the worker with that error" in {
+        val error = new NoSuchMethodError("TestResult.selector")
+        // Mill's queue gives the number of classes that the worker took and the name of its fork group, then the result.
+        failureOfConversion(error, Seq(Seq("samples.A1", "samples.A2")), jobResult = (1, "core", Some(result)))(_.ofQueue) shouldBe error
+      }
+    }
+
+    "the worker's process writes its result" should {
+      "give an exit that has the test class and the name of each test in the result" in {
+        TemporaryFolder.within("worker-provider") { workspace =>
+          val refunds = SampleSuite("RefundSuite", Seq(SampleTest("refunds a payment"), SampleTest("refuses a second refund", failureMessage = Some("refunded twice"))))
+          val workers = new WorkersUnderTest(workspace / "module", SampleJvmTestModuleInputs.running(Seq(refunds), workspace))
+          Await.result(workers.launch(workers.ofQueue.head), 30.seconds) shouldBe WorkerExit.WithResult(
+            refunds.tests.map(test => WorkerResultEntry(TestClassName(refunds.className), test.name)).toVector
+          )
+        }
+      }
+    }
   }
 
   "A worker of a module's queue that is not allowed to start" when {
     Seq("it would run on this thread" -> false, "it would run in a forked job" -> true).foreach { case (whereItWouldRun, testParallelism) =>
       whereItWouldRun should {
         "not start, and leave every class in the queue" in {
-          withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism, shouldRunForks = true) { (workers, moduleDirectory) =>
+          withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism, forkedJob = ForkedJob.RunsItsBody) { (workers, moduleDirectory) =>
             val launcher = workers.ofQueue.head
             workers.exitIfNotAllowedToStart(launcher) shouldBe WorkerExit.NotStarted
-            launcher.testClassesTaken shouldBe empty
+            launcher.assignedTestClasses shouldBe empty
             os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.A1", "samples.A2")
           }
         }
@@ -231,14 +282,14 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
     }
   }
 
-  "The test classes that a worker of a module's queue took" should {
+  "The test classes assigned to a worker of a module's queue" should {
     "be the classes that are no longer in the queue" in {
       withWorkers(Seq(Seq("samples.A1", "samples.A2"))) { (workers, moduleDirectory) =>
         val launcher = workers.ofQueue.head
         workers.launch(launcher)
         val stillQueued = os.list(moduleDirectory / "test-classes").map(_.last)
         stillQueued should have size 1
-        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.A1", "samples.A2") -- stillQueued
+        launcher.assignedTestClasses.map(_.value) shouldBe Set("samples.A1", "samples.A2") -- stillQueued
       }
     }
   }
@@ -259,23 +310,19 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
   "A module's batch worker that is not allowed to start" when {
     Seq("it would run on this thread" -> Seq(Seq("samples.A1", "samples.A2")), "it would run in a forked job" -> twoForkGroups).foreach { case (whereItWouldRun, forkGroups) =>
       whereItWouldRun should {
-        "not start, and not take a class" in {
-          withWorkers(forkGroups, shouldRunForks = true) { (workers, _) =>
-            val launcher = workers.ofBatches.head
-            workers.exitIfNotAllowedToStart(launcher) shouldBe WorkerExit.NotStarted
-            launcher.testClassesTaken shouldBe empty
+        "not start" in {
+          withWorkers(forkGroups, forkedJob = ForkedJob.RunsItsBody) { (workers, _) =>
+            workers.exitIfNotAllowedToStart(workers.ofBatches.head) shouldBe WorkerExit.NotStarted
           }
         }
       }
     }
   }
 
-  "The test classes that a module's batch worker took" should {
-    "be every class of its fork group, after the worker has started" in {
-      withWorkers(Seq(Seq("samples.A1", "samples.A2"))) { (workers, _) =>
-        val launcher = workers.ofBatches.head
-        workers.launch(launcher)
-        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.A1", "samples.A2")
+  "The test classes assigned to a module's batch worker" should {
+    "be every class of its fork group" in {
+      withWorkers(twoForkGroups) { (workers, _) =>
+        workers.ofBatches.head.assignedTestClasses.map(_.value) shouldBe Set("samples.B1", "samples.B2")
       }
     }
   }
@@ -322,6 +369,13 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
           workers.launch(launcher)
           testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher) ++ RunnerArgument.forHaltOnFailure
         }
+      }
+    }
+
+    "the worker runs in a forked job, and converting its result throws a `LinkageError`" should {
+      "fail the worker with that error" in {
+        val error = new NoSuchMethodError("TestResult.selector")
+        failureOfConversion(error, twoForkGroups, jobResult = result)(_.ofBatches) shouldBe error
       }
     }
 

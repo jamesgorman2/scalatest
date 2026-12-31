@@ -7,7 +7,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
+final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with ConsolidatedRuns {
 
   private def classes(names: String*): Vector[TestClassName] = names.toVector.map(TestClassName(_))
 
@@ -34,6 +34,18 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     test "t": TestSucceeded
     suite "Inner": SuiteCompleted
     suite "Outer": SuiteCompleted
+    """
+  )
+
+  private val wrapperOfLedgerSuiteCompletes: TestRunPart = TestRunPart.Events(
+    """
+    structure
+      suite "RetryingSuite", class "samples.RetryingSuite", test class "samples.LedgerSuite"
+        test "opens", label "- opens"
+    suite "RetryingSuite": SuiteStarting
+    test "opens": TestStarting
+    test "opens": TestSucceeded
+    suite "RetryingSuite": SuiteCompleted
     """
   )
 
@@ -173,6 +185,43 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           |    Last:
           |      - t
           |    [stdout] ten""".stripExpectedMargin
+    }
+
+    Scenario("A completed run whose only test class ran in a wrapper suite does not show its line") {
+      val samples = ModuleName("samples")
+      val consolidation = started()
+      consolidation.addRun(samples) { run =>
+        Given("a run of `samples` was assigned only `LedgerSuite`, which has the annotation `@WrapWith`")
+        run.addAssigned(classes("samples.LedgerSuite"))
+        And("the run completed the wrapper suite of `LedgerSuite`, `RetryingSuite`")
+        run.addAll(runStarts, wrapperOfLedgerSuiteCompletes, runEndsCompleted)
+      }
+
+      When("the consolidation writes the human-readable output")
+      val lines = humanReadableOutputOf(consolidation.state).plainTreeLines
+
+      Then("the human-readable output should show `RetryingSuite` directly under `samples`")
+      lines.take(2) shouldBe Vector("[samples]", "  RetryingSuite:")
+      But("the human-readable output should not show the line of the run")
+      lines.map(_.trim) should not contain "Run 1:"
+    }
+
+    Scenario("A run that ended before it reported a suite is shown with the test class that it started on") {
+      val consolidation = started()
+      consolidation.addRun(ModuleName("samples")) { run =>
+        Given("a run of `samples` started on `LedgerSuite`, without reporting a suite of it")
+        run.addAll(runStarts, TestRunPart.Events("""test class "samples.LedgerSuite" starting"""))
+        And("the process of the run died")
+        run.workerEnded(result = None)
+      }
+
+      When("the consolidation writes the human-readable output")
+      val runTree = humanReadableOutputOf(consolidation.state).plainSubtreeAt("Run 1:")
+
+      Then("the human-readable output should show the run as aborted")
+      runTree should include("*** RUN ABORTED ***")
+      And("the human-readable output should show `LedgerSuite` inside the run as aborted")
+      runTree should include("samples.LedgerSuite *** ABORTED ***")
     }
   }
 

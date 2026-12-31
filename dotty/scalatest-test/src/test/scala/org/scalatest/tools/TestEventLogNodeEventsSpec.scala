@@ -533,6 +533,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       """
       run started
       run: RunStarting
+      test class "samples.SetupFailsSpec" starting
       structure
         suite "SetupFailsSpec", class "samples.SetupFailsSpec"
           scope "A repo", label "A repo"
@@ -544,6 +545,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       run ended completed
       """,
       frameworkRunOf(
+        TestEventLogLine.testClassStarting("samples.SetupFailsSpec"),
         TestEventLogLine.structure(
           TestEventLogLine.topLevelSuite("SetupFailsSpec", "samples.SetupFailsSpec"),
           TestEventLogLine.scope(aRepo, 0, "A repo", "A repo"),
@@ -581,6 +583,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       """
       run started
       run: RunStarting
+      test class "samples.OuterSuites" starting
       structure
         suite "OuterSuites", class "samples.OuterSuites"
           suite "Inner1Suite", class "samples.Inner1Suite"
@@ -601,7 +604,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       run ended completed
       """,
       frameworkRunOf(
-        (TestEventLogLine.structure(
+        (TestEventLogLine.testClassStarting("samples.OuterSuites") :: TestEventLogLine.structure(
           TestEventLogLine.topLevelSuite("OuterSuites", "samples.OuterSuites"),
           TestEventLogLine.nestedSuite(inner1, 0, "Inner1Suite", "samples.Inner1Suite"),
           TestEventLogLine.test(innerOne, inner1, 0, "inner one", "- inner one"),
@@ -862,6 +865,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       """
       run started
       run: RunStarting
+      test class "samples.ThrowingConstructorSpec" starting
       structure
         suite "ThrowingConstructorSpec", class "samples.ThrowingConstructorSpec"
       suite "ThrowingConstructorSpec": SuiteStarting
@@ -870,6 +874,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       run ended completed
       """,
       frameworkRunOf(
+        TestEventLogLine.testClassStarting("samples.ThrowingConstructorSpec"),
         TestEventLogLine.structure(TestEventLogLine.topLevelSuite("ThrowingConstructorSpec", "samples.ThrowingConstructorSpec")),
         suiteStarting(top),
         nodeEvent(top, List(1), "SuiteAborted", """"message":"no config",""" + thrown("java.lang.IllegalStateException", "no config"))
@@ -1086,6 +1091,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       """
       run started
       run: RunStarting
+      test class "samples.BothStreamsSuite" starting
       structure
         suite "BothStreamsSuite", class "samples.BothStreamsSuite"
           test "writes", label "- writes"
@@ -1097,7 +1103,7 @@ private[tools] object TestEventLogNodeEventsSpec {
       run ended completed
       """,
       frameworkRunOf(
-        (TestEventLogLine.structure(
+        (TestEventLogLine.testClassStarting("samples.BothStreamsSuite") :: TestEventLogLine.structure(
           TestEventLogLine.topLevelSuite("BothStreamsSuite", "samples.BothStreamsSuite"),
           TestEventLogLine.test(writes, top, 0, "writes", "- writes")
         ) :: suiteStarting(top) :: startingAndSucceeded(writes, List(1, 1))) ::: List(suiteCompleted(top))*
@@ -1713,6 +1719,7 @@ private[tools] object TestEventLogNodeEventsSpec {
     """
     run started
     run: RunStarting
+    test class "samples.SlowSuite" starting
     structure
       suite "SlowSuite", class "samples.SlowSuite"
         test "sleeps", label "- sleeps"

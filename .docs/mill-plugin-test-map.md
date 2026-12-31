@@ -36,7 +36,7 @@ Paths are from `mill-plugin/plugin/src/org/scalatest/mill/`, except that a path 
 
 For a change to an integration spec in `mill-plugin/plugin/integration/src/`, such as `ScalatestTestOutputFilesSpec`, run its own tags.
 
-`ConsolidatedTestSpec` and `ConsolidatedTestModulesThatDoNotCompileSpec` run only as nested suites of `SuitesSharingTheRefusalBuildSpec`, which shares one build between their refusal tests. To run either with `plugin.integration.testOnly`, name `SuitesSharingTheRefusalBuildSpec`.
+`ConsolidatedTestSpec` and `ConsolidatedTestModulesThatDoNotCompileSpec` run only as nested suites of `SuitesSharingTheNonCompilingBuildSpec`, which shares one build between their tests of definitions that do not compile. To run either with `plugin.integration.testOnly`, name `SuitesSharingTheNonCompilingBuildSpec`.
 
 For a change to one of these, run the tags of every suite that uses it, directly or through a helper:
 

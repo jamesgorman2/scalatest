@@ -555,6 +555,22 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
       }
     }
 
+    "told that the run starts on a test class" should {
+      "write nothing after the event log has closed" in {
+        val eventLog = new RecordingEventLog
+        val emitter = TestEventLogEmitter.appendingTo(eventLog)
+        emitter.endWithoutRunEnded()
+        emitter.recordStartOnTestClass(TestClassName("samples.Ledger"))
+        eventLog.writes shouldBe Vector.empty
+      }
+
+      "close the event log, and not throw, where the event log rejects the write" in {
+        val eventLog = new RejectsWrites
+        TestEventLogEmitter.appendingTo(eventLog).recordStartOnTestClass(TestClassName("samples.Ledger"))
+        eventLog.isClosed shouldBe true
+      }
+    }
+
     "asked how a top-level suite starts" should {
       "have written the suite's structure, as the suite and the filter give it, when it returns" in {
         val eventLog = new RecordingEventLog

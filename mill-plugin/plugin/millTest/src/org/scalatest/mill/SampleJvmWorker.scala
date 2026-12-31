@@ -16,12 +16,7 @@ private[mill] object SampleJvmWorker extends ExternalModule, JvmWorkerModule {
 
   override def scalalibClasspath: T[Seq[PathRef]] = Task { Seq.empty[PathRef] }
 
-  override def testrunnerEntrypointClasspath: T[Seq[PathRef]] = Task {
-    // Mill's own `MillTestRunnerMain` is also on the class path of these tests, so the folder of this one goes first.
-    val sampleMain = os.Path(new File(MillTestRunnerMain.getClass.getProtectionDomain.getCodeSource.getLocation.toURI))
-    val classpath = System.getProperty("java.class.path").split(File.pathSeparator).toSeq.map(os.Path(_, os.pwd))
-    (sampleMain +: classpath).map(PathRef(_, quick = true))
-  }
+  override def testrunnerEntrypointClasspath: T[Seq[PathRef]] = Task { SampleTestRunner.classpath }
 
   override def internalWorker: Worker[InternalJvmWorkerApi] = Task.Worker {
     new DiscoveringJvmWorker(discoverTests = SampleSuite.classNamesIn, getTestTasks = discovery => testTasksIn(discovery.testCp))
@@ -33,6 +28,17 @@ private[mill] object SampleJvmWorker extends ExternalModule, JvmWorkerModule {
   }
 
   lazy val millDiscover: Discover = Discover[this.type]
+}
+
+/** The `MillTestRunnerMain` of these tests, which runs sample suites in a test worker's process. */
+private[mill] object SampleTestRunner {
+
+  def classpath: Seq[PathRef] = {
+    // Mill's own `MillTestRunnerMain` is also on the class path of these tests, so the folder of this one goes first.
+    val sampleMain = os.Path(new File(MillTestRunnerMain.getClass.getProtectionDomain.getCodeSource.getLocation.toURI))
+    val classpath = System.getProperty("java.class.path").split(File.pathSeparator).toSeq.map(os.Path(_, os.pwd))
+    (sampleMain +: classpath).map(PathRef(_, quick = true))
+  }
 }
 
 /** The failure of a module's test discovery, which the compile of the module's tests writes to their classes. */

@@ -422,7 +422,8 @@ class Framework extends SbtFramework {
     startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart,
     stopper: Stopper,
     stopRunIfEventLogHasClosed: () => Unit,
-    recordAsNotRun: () => Unit
+    recordAsNotRun: () => Unit,
+    recordStart: () => Unit
   ) extends Task {
 
     def this(
@@ -482,6 +483,7 @@ class Framework extends SbtFramework {
         TestEventLogHandOff.startWithoutEventLog,
         Stopper.default,
         () => (),
+        () => (),
         () => ()
       )
 
@@ -525,6 +527,7 @@ class Framework extends SbtFramework {
         Array.empty[Task]
       }
       else if (accessible || runnable) {
+        recordStart()
         val suite =
           try {
             if (runnable) { // When it is runnable WrapWith is available, this will take precedence and this behavior will be consistent with Runner and the old ScalaTestFramework.
@@ -794,7 +797,6 @@ class Framework extends SbtFramework {
     shouldHaltOnFailure: Boolean
   ) extends sbt.testing.Runner {
     private val handOffToTestEventLog = TestEventLogEmitter.handOffTo(testEventLogEmitter)
-    private val startOfTopLevelSuite = TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter)
     val isDone = new AtomicBoolean(false)
     val serverThread = new AtomicReference[Option[Thread]](None)
     val statusList = new LinkedBlockingQueue[Status]()
@@ -856,7 +858,8 @@ class Framework extends SbtFramework {
       else
         Executors.newCachedThreadPool(threadFactory)
 
-    private def createTask(td: TaskDef): ScalaTestTask =
+    private def createTask(td: TaskDef): ScalaTestTask = {
+      val testClass = TestClassName(td.fullyQualifiedName)
       new ScalaTestTask(
           td,
           loader,
@@ -883,11 +886,13 @@ class Framework extends SbtFramework {
           presentJson,
           configSet,
           execSvc,
-          startOfTopLevelSuite,
+          TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter, Some(testClass)),
           runStopper.getOrElse(Stopper.default),
           () => testEventLogEmitter.foreach(_.stopRunIfEventLogHasClosed()),
-          () => testEventLogEmitter.foreach(_.recordTestClassNotRun(TestClassName(td.fullyQualifiedName)))
+          () => testEventLogEmitter.foreach(_.recordTestClassNotRun(testClass)),
+          () => testEventLogEmitter.foreach(_.recordStartOnTestClass(testClass))
         )
+    }
 
     private def filterWildcard(paths: List[String], taskDefs: Array[TaskDef]): Array[TaskDef] =
       taskDefs.filter(td => paths.exists(td.fullyQualifiedName.startsWith(_)))

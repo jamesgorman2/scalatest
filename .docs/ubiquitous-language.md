@@ -40,9 +40,18 @@ _Avoid_: Mill result, test report
 One of the sets of test classes a Mill module's `testForkGrouping` divides its tests into. Only the workers of a fork group run that group's classes.
 _Avoid_: Test group, partition
 
+**Planned test classes**:
+The test classes that a module's test manifest names. A planned test class need not be assigned to a worker. A test class that the suite matchers or Mill's test discovery leave out is not planned.
+_Avoid_: Expected classes
+
 **Assigned test classes**:
-The test classes a process running tests was to run: on the JVM, those its worker claimed from its fork group's queue or, where the module sets `testBatchFrameworkTasks`, the whole class list its worker was given; on Scala.js and Native, every test class of the module. A run *ran* an assigned test class where it reported a suite of that class.
+The test classes a process running tests was to run: on the JVM, those its worker claimed from its fork group's queue or, where the module sets `testBatchFrameworkTasks`, the whole class list its worker was given; on Scala.js and Native, every test class of the module. A run *ran* an assigned test class where it started on that class or, where the run's test event log is lost, where the worker's result names that class.
 _Avoid_: Claimed classes, scheduled classes
+
+**Starts on**:
+A run starts on a test class when it reports, in its test event log, that it is about to build that class's suite. The report exists even where building the suite ends the process.
+_Avoid_: Claims, opens
+_Context_: A run and a test class; a suite *starts* later, when ScalaTest reports that it started
 
 ## Test structure
 
@@ -78,12 +87,17 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of a module, test class, suite, scope or test that did not start because `scalatest/test` had halted on a failure. A test class has this outcome only if its module started. A suite, scope or test has it only if its test class started. If a run's test event log has already ended, the test classes that the run does not start do not have this outcome. The reason is always *halt on failure*. This outcome is never a failure.
+The outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop elsewhere. The reason is the first of these that applies: *halt on failure* if `--halt-on-failure` kept it from starting, and neither the abort of a suite above it nor the end of the event stream read from its run's test event log came first; *could not start* if a failure of its module, worker or run, or the abort of a suite above it, kept it from starting, or if it is a planned test class that was not assigned to a worker; *run stopped* if a stop of its run kept it from starting. A module can have only the reason *halt on failure*. This outcome is never a failure.
 _Avoid_: Skipped, withheld, ignored
-_Context_: A module, test class, suite, scope or test of the consolidated output. If a suite, scope or test never ran for a reason other than `--halt-on-failure`, its outcome is aborted, with the reason *not run*. An ignored test stays ignored even if the run did not reach it.
+_Context_: A module, test class, suite, scope or test of the consolidated output. If none of these reasons applies to a suite, scope or test that never ran, as where its suite ended without running it, its outcome is aborted, with the reason *not run*. An ignored test stays ignored even if the run did not reach it.
+
+**Incomplete**:
+The reason for the outcome aborted of a suite, scope or test that ran, but whose closing event is not in the event stream read from its run's test event log. The node can still have ended, as where the log could not be read as far as that event.
+_Avoid_: Not ended, unclosed
+_Context_: A suite, scope or test of the consolidated output; not a run that does not finish
 
 **Ran**:
-A suite, scope or test ran if an event that ScalaTest sends to its reporters, including the emitter, reports it or a node below it. If a suite did not start because its run had halted on a failure, the suite ran only if one of its own tests ran. The tests of its nested suites do not count. A suite's tests can run before the suite starts, because ScalaTest runs the tests of a path trait early.
+A suite, scope or test ran if an event that ScalaTest sends to its reporters, including the emitter, reports it, if it is the suite of a test class that its run ran, or if a node below it ran. If the run's test event log is lost, a test that is not ignored and that the worker's result names also ran. These rules do not apply to a suite that did not start because its run had halted on a failure: such a suite ran only if one of its own tests ran, and the tests of its nested suites do not count. A suite's tests can run before the suite starts, because ScalaTest runs the tests of a path trait early.
 _Avoid_: Executed, reported
 _Context_: A node of the test structure; not a run that *ran* an assigned test class
 
@@ -172,7 +186,7 @@ A failure that `scalatest/test` attaches to the root. It is one of:
 _Avoid_: Global failure, unowned failure, failure that belongs to no module
 
 **Event stream**:
-One run's events, test structure and the output it captures, in the order the run produced them, independent of how they are carried.
+One run's events, test structure and the output it captures, in the order the run produced them, independent of how they are carried. The event stream read from a test event log ends at the first error in reading the log, as where one of its lines cannot be decoded. To decide what the consolidated output shows, an event that is not in that stream counts as one that the run did not send.
 _Avoid_: Event log, event feed
 
 **Test event log**:
@@ -181,6 +195,11 @@ _Avoid_: Channel, event stream, event file
 
 **Does not finish**:
 Said of a run whose event stream ends without recording how the run ended, completed, aborted or stopped, as when its process dies. The run's first `RunCompleted`, `RunAborted` or `RunStopped` records it or, where the run has none of them, its `runEnded` event.
+
+**Lost**:
+Said of a run's test event log where the run's worker gives Mill the worker's result, but no event read from the log says how the run ended.
+_Avoid_: Truncated, missing
+_Context_: A test event log. If the worker dies, the log is not lost.
 
 **Test manifest**:
 The test classes one evaluation of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.

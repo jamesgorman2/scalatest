@@ -1,6 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.events.JsonValue
@@ -9,7 +10,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs {
+final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with LedgerRunsThatDidNotComplete with JsonOutputs {
 
   private def rowSuiteRunning(eventLinesBetweenSuiteStartAndCompletion: String*): String =
     completedRunOf("run: RunStarting", eventLogOfSuite("RowSuite", addsTest, eventLinesBetweenSuiteStartAndCompletion*), "run: RunCompleted")
@@ -19,6 +20,11 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
   private def jsonOutputOfRowSuiteHolding(children: BuiltNode*): JsonOutputRoot = jsonOutputOfRunHolding(rowSuiteHolding(children*))
 
   private def namesOf(nodes: JsonValue): Vector[JsonValue] = nodes.items.map(_("name"))
+
+  private def inCamelCase(words: String): String = {
+    val split = words.split(' ').toVector
+    (split.head +: split.tail.map(_.capitalize)).mkString
+  }
 
   private def withoutStackTraces(throwable: JsonValue): JsonValue =
     throwable match {
@@ -153,30 +159,30 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       scope("outcome") shouldBe text("pending")
     }
 
-    Scenario("A suite that aborts before its tests run is aborted, and its test is aborted with reason notRun") {
-      Given("a run of suite RowSuite, whose beforeAll throws `no fixture` before its one test adds starts")
-      val abortedRowSuite = suiteNode(
-        "RowSuite",
-        endedByFailure(
-          """SuiteAborted(message: "no fixture", throwable: java.lang.IllegalStateException "no fixture" frames ["samples.RowSuite.beforeAll(RowSuite.scala:5)"])"""
-        )
-      )(testNode("adds", BuiltExecution.notRun))
+    Seq[(String, String, String, ConsolidatedTestResultState, JsonOutputRoot => JsonValue)](
+      ("the test \"exits\" of `LedgerSuite`", "aborted", "incomplete", stateAfterTheProcessDied, _.node(NodeKind.Test, "exits")),
+      ("the test \"closes\" of `LedgerSuite`", "not run", "could not start", stateAfterTheProcessDied, _.node(NodeKind.Test, "closes")),
+      ("the test \"closes\" of `LedgerSuite`", "not run", "run stopped", stateAfterTheRunStopped, _.node(NodeKind.Test, "closes")),
+      ("the test class `InvoiceSuite`", "not run", "could not start", stateAfterTheProcessDied, _.node(NodeKind.Suite, "samples.InvoiceSuite")),
+      ("the test class `InvoiceSuite`", "not run", "run stopped", stateAfterTheRunStopped, _.node(NodeKind.Suite, "samples.InvoiceSuite")),
+      ("the run of `LedgerSuite`", "aborted", "not ended", stateWhereTheConsolidationEndedFirst, _.runNode),
+      ("the module `samples`", "aborted", "not ended", stateWhereTheConsolidationEndedFirst, _.module)
+    ).foreach { (node, outcome, reason, state, nodeIn) =>
+      Scenario(s"The JSON output gives the reason of what did not complete: $node, $reason") {
+        Given(s"$node is $outcome, with the reason $reason")
 
-      When("the library writes the JSON output")
-      val json = jsonOutputOfRunHolding(abortedRowSuite)
+        When("the consolidation writes the JSON output")
+        val json = jsonOutputOf(state)
 
-      Then("suite RowSuite holds the outcome aborted, and the IllegalStateException with its message and stack trace")
-      val rowSuite = json.node(NodeKind.Suite, "RowSuite")
-      rowSuite("outcome") shouldBe text("aborted")
-      rowSuite("throwable")("className") shouldBe text("java.lang.IllegalStateException")
-      rowSuite("throwable")("message") shouldBe text("no fixture")
-      rowSuite("throwable")("stackTrace").items should not be empty
+        Then(s"the JSON output should give $node the outcome $outcome")
+        nodeIn(json)("outcome") shouldBe text(inCamelCase(outcome))
 
-      And("test adds holds the outcome aborted and the reason notRun, with no startedAt, message or throwable")
-      val adds = json.node(NodeKind.Test, "adds")
-      adds("outcome") shouldBe text("aborted")
-      adds("reason") shouldBe text("notRun")
-      adds.keys should contain noneOf ("startedAt", "message", "throwable")
+        And(s"the JSON output should give $node the reason $reason")
+        nodeIn(json)("reason") shouldBe text(inCamelCase(reason))
+
+        And("the JSON output should be valid against its published schema")
+        json.schemaValidRoot
+      }
     }
 
     Scenario("A test's info, note, alert and markup are its output, in the order sent, each without the thread it shares with the test") {

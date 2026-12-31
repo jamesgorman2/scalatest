@@ -209,7 +209,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           And("the test worker of `api.test` received the test classes `api.OrdersSpec` and `api.RefundsSpec`")
           build.startTestClassInEachWorker(apiTest.name)
-          build.selectedModule(apiTest.name).testClassesTaken shouldBe Set(orders, refunds)
+          build.selectedModule(apiTest.name).assignedTestClasses shouldBe Set(orders, refunds)
 
           And("the test worker is running `api.OrdersSpec`")
           testClassesRunningIn(build, apiTest) shouldBe Set(orders)
@@ -273,7 +273,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
             Given(s"the test worker that is running `core.LedgerSpec` $howItGetsClasses")
             val worker = build.startFirstTestClass(coreTest.name)
-            (worker.testClassRunning, worker.testClassesTaken.contains(statement)) shouldBe ((Some(ledger), isBatch))
+            (worker.testClassRunning, worker.assignedTestClasses.contains(statement)) shouldBe ((Some(ledger), isBatch))
 
             And("`core.StatementSpec` is the next test class of that test worker")
 
@@ -293,12 +293,43 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
+      Seq[(String, InMemoryTestWorker => Unit, InMemoryTestWorker => Unit)](
+        ("the test worker dies before its run starts on `core.StatementSpec`", _ => (), _.die()),
+        (
+          "the run does not start on `core.StatementSpec`, as its test event log ends early during `core.LedgerSpec`",
+          _.stopRecording(),
+          _.startNextTestClass()
+        )
+      ).foreach { (failure, duringTheLedger, afterTheStatementIsTaken) =>
+        Scenario(s"A test class that its own test worker's failure kept from starting is shown with the reason could not start: $failure") {
+          InMemoryBuild.within(coreTestRunning(testClasses(ledger, statement)*), apiTest, webTest) { build =>
+            givenTheBackground(build)
+
+            // A test worker takes a test class only after it has finished the one before, so a log that ends early during
+            // `core.LedgerSpec` ends before this step.
+            Given("the test worker of `core.test` has taken the test class `core.StatementSpec`")
+            val worker = build.startFirstTestClass(coreTest.name)
+            duringTheLedger(worker)
+            worker.finishTestClass()
+            worker.takeNextTestClass()
+
+            When(failure)
+            afterTheStatementIsTaken(worker)
+
+            Then("the consolidated output should show `core.StatementSpec` directly under `core.test` as not run, with the reason could not start")
+            build.finish()
+            build.jsonRoot(jsonReport).moduleNode(coreTest.name).suiteNodesDirectlyBelow(statement).map(node => (node.outcome, node.reason)) shouldBe
+              Seq((Some("notRun"), Some("couldNotStart")))
+          }
+        }
+      }
+
       Scenario("The failure of `scalatest/test` names only the modules that failed") {
         InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds))), webTest) { build =>
           givenTheBackground(build)
 
           Given("the test class `api.RefundsSpec` of `api.test` is waiting")
-          build.startFirstTestClass(apiTest.name).testClassesTaken should not contain refunds
+          build.startFirstTestClass(apiTest.name).assignedTestClasses should not contain refunds
 
           theTestsHaveNotStarted(And, build, webTest)
 
@@ -317,7 +348,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           build.launchTestWorkers(apiTest.name) should not be empty
 
           And("every test class of `api.test` is waiting")
-          build.selectedModule(apiTest.name).testClassesTaken shouldBe empty
+          build.selectedModule(apiTest.name).assignedTestClasses shouldBe empty
 
           whenATestFails(build, coreTest)
 
@@ -343,7 +374,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           build.startFirstTestClass(apiTest.name).testClassRunning shouldBe Some(orders)
 
           And("3 more test classes of `api.test` are waiting")
-          build.selectedModule(apiTest.name).testClassesTaken shouldBe Set(orders)
+          build.selectedModule(apiTest.name).assignedTestClasses shouldBe Set(orders)
 
           whenATestOfTheLedgerFails(build)
 
@@ -420,18 +451,28 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("In a test class that aborted, a test that did not run is shown as aborted") {
-        InMemoryBuild.within(coreTestRunning(ledgerClass), apiTest, webTest) { build =>
-          givenTheBackground(build)
+      Seq[(String, InMemoryTestWorker => Unit)](
+        "before any of its tests has failed" -> (_ => ()),
+        "after one of its tests has failed" -> (worker => worker.fail(worker.startNextTest()))
+      ).foreach { (moment, untilThen) =>
+        Scenario(s"In a test class that aborted, a test that did not run is shown with the reason could not start: $moment") {
+          InMemoryBuild.within(coreTestRunning(ledgerClass), apiTest, webTest) { build =>
+            givenTheBackground(build)
 
-          givenTheLedgerIsRunning(build)
+            givenTheLedgerIsRunning(build)
 
-          And("the test `closes the ledger` of `core.LedgerSpec` has not started")
+            And("the test `closes the ledger` of `core.LedgerSpec` has not started")
 
-          When("`core.LedgerSpec` aborts")
-          build.selectedModule(coreTest.name).workerRunning(ledger).abortTestClass()
+            When(s"`core.LedgerSpec` aborts $moment")
+            val worker = build.selectedModule(coreTest.name).workerRunning(ledger)
+            untilThen(worker)
+            worker.abortTestClass()
 
-          theTestShouldBeShownAsAborted(build, "closes the ledger")
+            Then("the consolidated output should show `closes the ledger` as not run, with the reason could not start")
+            build.finish()
+            val shownNode = build.jsonRoot(jsonReport).testNode("closes the ledger")
+            (shownNode.outcome, shownNode.reason) shouldBe ((Some("notRun"), Some("couldNotStart")))
+          }
         }
       }
 
@@ -478,7 +519,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         build.startScalatestTest("api.test", "tool.test", "--halt-on-failure", "-oH", "-fJ", jsonReport.toString)
       }
 
-      Scenario("A module that `scalatest/test` cannot run is refused even if another check has failed") {
+      Scenario("`scalatest/test` fails without consolidated output where it cannot run a module, even if another check has failed") {
         InMemoryBuild.within(apiTest, toolTestWithAnotherScalaTestVersion) { build =>
           givenTheBackground(build)
 
@@ -490,10 +531,10 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           When("the check of `tool.test` finds that `scalatest/test` cannot run it")
           build.run(build.selectedModule(toolTest.name).check)
 
-          Then("`scalatest/test` should refuse `tool.test`, also naming `api.test` as a module whose check failed")
+          Then("`scalatest/test` should fail, naming `tool.test` as a module that it cannot run and `api.test` as a module whose check failed")
           val run = build.finish()
-          val (refused, cannotStart) = run.result.left.getOrElse("").linesIterator.toSeq.span(!_.endsWith("selected test modules cannot start:"))
-          refused.mkString("\n") should include("tool.test depends on")
+          val (cannotRun, cannotStart) = run.result.left.getOrElse("").linesIterator.toSeq.span(!_.endsWith("selected test modules cannot start:"))
+          cannotRun.mkString("\n") should include("tool.test depends on")
           cannotStart should contain("  api.test:")
 
           But("`scalatest/test` should not produce any consolidated output")
@@ -581,14 +622,14 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     build.fail(build.selectedModule(module.name).check, "Resolution failed")
   }
 
-  private def testClasses(names: TestClassName*): Seq[InMemoryTestClass] = names.map(InMemoryTestClass(_, tests = Seq(TestName("the only test"))))
+  private def testClasses(names: TestClassName*): Seq[InMemoryTestClass] = names.map(InMemoryTestClass.withOneTest(_))
 
   private def testClassesRunningIn(build: InMemoryBuild, module: InMemoryTestModule): Set[TestClassName] =
     build.selectedModule(module.name).testWorkers.flatMap(_.testClassRunning).toSet
 
   private def theTestClassIsWaiting(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Unit = {
     And(s"the test class `${ testClass.value }` is waiting")
-    build.selectedModule(module.name).testClassesTaken should not contain testClass
+    build.selectedModule(module.name).assignedTestClasses should not contain testClass
   }
 
   private def whenATestOfTheLedgerFails(build: InMemoryBuild): Unit = {
