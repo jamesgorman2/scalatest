@@ -114,7 +114,9 @@ Stdout gets the human-readable output if the `-o` has the reporter `H`, or if no
 
 ### Output files
 
-Each `-f` writes its output to the file at its path once every run has ended, whatever the tests' outcomes. A relative path resolves against the workspace root, the folder that contains `build.mill`, and missing parent folders are created. Once the arguments are accepted, any file already at such a path is deleted, in argument order. If one of the paths is a folder, has a parent folder that is a file, or has a file that cannot be deleted (below), `scalatest/test` fails. It has then deleted the files at earlier paths, and leaves those at later paths as they were.
+Each `-f` writes its output to the file at its path once every run has ended, whatever the tests' outcomes. A relative path resolves against the workspace root, the folder that contains `build.mill`, and missing parent folders are created.
+
+Once the arguments are accepted, `scalatest/test` deletes any file already at each `-f` path, in argument order. It fails at the first path that is a folder, that has a file as a parent folder, or whose file it cannot delete (**Errors**, below). Files at later paths are then left as they were.
 
 - `-fJ <path>` writes the JSON output (§ JSON output).
 - `-fH <path>` writes what an `-oH` with the same characters writes to stdout, without Mill's line prefix, such as `1] `. Colour is written as ANSI escape codes, and lines end with the platform's line separator.
@@ -433,7 +435,7 @@ An `-fJ` file contains the JSON output, in the format [JSON.md](JSON.md) gives.
 
 Each captured line is the text the task wrote, without Mill's prefix. Except in what Mill's test discovery writes, colour codes are removed, and a line is captured only if Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task `scalatest/test` runs, is neither captured nor shown.
 
-Output is captured from when `scalatest/test` starts resolving its module selectors until every run has ended. Captured output goes to Mill's console, not to a node, if a module selector resolves to no test module, if `scalatest/test` cannot run a selected module, or if filter arguments leave every selected module without a test result and nothing has failed. Once `scalatest/test` stops capturing, whatever the tasks it runs go on writing, such as the output of a process that a task left running in the background, is dropped: it is neither captured nor shown. The output of other goals on the same `mill` command line goes to Mill's console.
+Output is captured from when `scalatest/test` starts resolving its module selectors until every run has ended. Captured output goes to Mill's console, not to a node, if a module selector resolves to no test module, if a check finds that a selected module cannot run (§ Module selectors), or if filter arguments leave every selected module without a test result and nothing has failed. Once `scalatest/test` stops capturing, whatever the tasks it runs go on writing, such as the output of a process that a task left running in the background, is dropped: it is neither captured nor shown. The output of other goals on the same `mill` command line goes to Mill's console.
 
 **Errors.** If a test worker runs outside `scalatest/test`'s capture, its output goes to Mill's console and its module fails. The failure is attached to the worker's run or, if the worker had no run, to the module.
 
@@ -550,7 +552,15 @@ A chain fails to compile, with the compiler's own error, where it gives:
 - a failure is attached to it, which only the root, modules and runs can have;
 - one of its child nodes has failed.
 
-It also fails on each error in § Running `scalatest/test`. It fails before any test starts on an error in its arguments, a module selector that resolves to no test module, a selected module that it cannot run, or an `-f` path that has a file as a parent folder, or that is a folder or a file it cannot delete. It fails once every selected module has ended on filter arguments that leave all of them without a test result, and once every run has ended on an output file it cannot write.
+It also fails on each error in § Running `scalatest/test`:
+
+- before any test starts, if:
+  - its arguments have an error;
+  - a module selector resolves to no test module;
+  - a check finds that a selected module cannot run;
+  - an `-f` path is a folder, has a file as a parent folder, or has a file that `scalatest/test` cannot delete;
+- once every selected module has ended, if filter arguments leave all of them without a test result;
+- once every run has ended, if it cannot write an output file.
 
 *Not run* is the outcome of a module, test class, suite, scope or test that never ran, because of a failure or a stop elsewhere. It is not a failure, so a module does not fail because it, or something in it, is not run. The one exception is a test class that no test worker took from Mill's test queue, although `scalatest/test` had not halted. Its module fails (§ How each module runs). § What did not finish or did not run gives the reasons. It also gives two cases that are failures, because their outcome is aborted: *incomplete*, and `*** NOT RUN ***` with no reason in parentheses.
 

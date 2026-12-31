@@ -10,7 +10,7 @@ final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with C
   "Output that scalatest/test does not capture" - {
     "reaches Mill's console outside any consolidated output, when the check wrote it and then found that scalatest/test cannot run the module" in {
       val result = withCapturedOutputFixture { fixture =>
-        fixture.checkWritesTheLineThenFindsThatScalatestTestCannotRunTheModule("resolving core.test")
+        fixture.checkWritesTheLineThenFindsThatTheModuleCannotRun("resolving core.test")
         fixture.runScalatestTestOn("core.test")
       }
 

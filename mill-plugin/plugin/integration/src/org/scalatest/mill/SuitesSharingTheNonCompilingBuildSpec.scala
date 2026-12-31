@@ -11,8 +11,8 @@ final class SuitesSharingTheNonCompilingBuildSpec extends Suite with should.Matc
 
   private val nonCompilingBuild: SharedFixtureBuild = sharedFixtureBuild(FixtureName.consolidatedTest, WorkspaceReset.onlyTheBuildFile)(_ => ())
 
-  private lazy val compileOfNonCompilingDefinitions: CompileOfNonCompilingDefinitions = nonCompilingBuild.use(compileWithEveryNonCompilingDefinition)
+  private lazy val failedCompile: FailedCompile = nonCompilingBuild.use(compileWithEveryNonCompilingDefinition)
 
   override val nestedSuites: IndexedSeq[Suite] =
-    Vector(new ConsolidatedTestSpec(compileOfNonCompilingDefinitions), new ConsolidatedTestModulesThatDoNotCompileSpec(compileOfNonCompilingDefinitions))
+    Vector(new ConsolidatedTestSpec(failedCompile), new ConsolidatedTestModulesThatDoNotCompileSpec(failedCompile))
 }

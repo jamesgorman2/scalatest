@@ -8,7 +8,7 @@ import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.ConsolidatedTest
 
 @ConsolidatedTest
-final class ConsolidatedTestSpec(compileOfNonCompilingDefinitions: => CompileOfNonCompilingDefinitions)
+final class ConsolidatedTestSpec(failedCompile: => FailedCompile)
     extends AnyFeatureSpec
     with GivenWhenThen
     with GherkinKeywords
@@ -144,14 +144,14 @@ final class ConsolidatedTestSpec(compileOfNonCompilingDefinitions: => CompileOfN
       }
     }
 
-    Rule("A `ConsolidatedTest` module that the plugin does not take fails to compile, or fails before any test runs") {
+    Rule("A `ConsolidatedTest` module with an invalid definition or argument fails to compile, or fails before any test runs") {
 
       nonCompilingConsolidatedTests.foreach { example =>
-        Scenario(s"A build defining a `ConsolidatedTest` module that the plugin does not take fails to compile: ${example.description}") {
+        Scenario(s"A build defining a `ConsolidatedTest` module with an invalid definition or argument fails to compile: ${example.description}") {
           Given(s"the build defines ${example.description}")
 
           When("Priya compiles the build")
-          val compile = compileOfNonCompilingDefinitions
+          val compile = failedCompile
 
           Then("the build should fail to compile")
           shouldFailToCompile(compile, example.definition)

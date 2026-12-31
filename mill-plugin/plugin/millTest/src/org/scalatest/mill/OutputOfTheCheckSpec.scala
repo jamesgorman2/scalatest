@@ -17,12 +17,12 @@ final class OutputOfTheCheckSpec
     with ScalatestTestSteps
     with MillsConsoleSteps {
 
-  private def checkingWroteTheLine(keyword: String => Unit, world: ModuleScalatestTestCannotRunWorld, module: String, line: String): Unit = {
+  private def checkingWroteTheLine(keyword: String => Unit, world: OutputOfTheCheckWorld, module: String, line: String): Unit = {
     keyword(s"checking `$module` wrote the line `$line`")
     world.checkingWrites(module, line)
   }
 
-  private def whenScalatestTestFindsThatItCannotRun(world: ModuleScalatestTestCannotRunWorld, module: String): Unit = {
+  private def whenTheCheckFindsThatTheModuleCannotRun(world: OutputOfTheCheckWorld, module: String): Unit = {
     When(s"`scalatest/test` finds that it cannot run `$module`, which does not depend on the release of this fork that the Mill plugin belongs to")
     world.finishScalatestTest()
   }
@@ -30,12 +30,12 @@ final class OutputOfTheCheckSpec
   Feature("Output of the check") {
     Scenario("Output of the check reaches Mill's console where `scalatest/test` cannot run a module") {
       SampleBuild.within(new BuildWithAModuleScalatestTestCannotRun(_)) { build =>
-        val world = new ModuleScalatestTestCannotRunWorld(build)
+        val world = new OutputOfTheCheckWorld(build)
         theBuildHasTheJvmTestModules(Given, world.addJvmTestModules, "app.test", "lib.test")
         priyaIsRunningScalatestTestOn(And, world, "app.test")
         checkingWroteTheLine(And, world, "app.test", "resolving app.test")
 
-        whenScalatestTestFindsThatItCannotRun(world, "app.test")
+        whenTheCheckFindsThatTheModuleCannotRun(world, "app.test")
 
         millsConsoleShouldShowTheLine(Then, world, "resolving app.test")
       }
@@ -43,7 +43,7 @@ final class OutputOfTheCheckSpec
   }
 }
 
-private final class ModuleScalatestTestCannotRunWorld(build: BuildWithAModuleScalatestTestCannotRun)
+private final class OutputOfTheCheckWorld(build: BuildWithAModuleScalatestTestCannotRun)
     extends JvmTestModulesDriver
     with ScalatestTestDriver
     with MillsConsoleDriver {

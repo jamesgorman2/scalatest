@@ -85,13 +85,13 @@ enum NonCompilingConsolidatedTestDefinition(val code: NonCompilingConsolidatedTe
 }
 
 /** The one compile that every test of a non-compiling definition reads. */
-final case class CompileOfNonCompilingDefinitions(result: MillCommandResult, linesOfEachDefinition: Map[NonCompilingConsolidatedTestDefinition, Range]) {
+final case class FailedCompile(result: MillCommandResult, linesOfEachDefinition: Map[NonCompilingConsolidatedTestDefinition, Range]) {
 
   def buildFileLinesWithAnError: Set[Int] =
-    CompileOfNonCompilingDefinitions.errorPosition.findAllMatchIn(result.consoleText).map(_.group(1).toInt).toSet
+    FailedCompile.errorPosition.findAllMatchIn(result.consoleText).map(_.group(1).toInt).toSet
 }
 
-object CompileOfNonCompilingDefinitions {
+object FailedCompile {
 
   // Matches the build file line and column that Mill gives for each compile error, not the compiler's message.
   private val errorPosition: Regex = """\[error\] build\.mill:(\d+):\d+""".r
@@ -102,7 +102,7 @@ trait NonCompilingConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: 
   // The compiler's override checks report every non-compiling definition in one compile. The rest of the build does not
   // use a definition's names. So the near-copies compiling shows that each non-compiling definition fails only because
   // of its reserved name or its test module trait.
-  protected def compileWithEveryNonCompilingDefinition(build: FixtureBuild): CompileOfNonCompilingDefinitions = {
+  protected def compileWithEveryNonCompilingDefinition(build: FixtureBuild): FailedCompile = {
     val definitions = NonCompilingConsolidatedTestDefinition.values.toSeq
     val unchanged = build.buildText
     definitions.foreach(definition => build.appendToBuild(definition.code.nearCopy))
@@ -110,7 +110,7 @@ trait NonCompilingConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: 
     build.editBuild(_ => unchanged)
     definitions.foreach(definition => build.appendToBuild(definition.code.nonCompiling))
     val buildText = build.buildText
-    CompileOfNonCompilingDefinitions(build.tryCompile(), definitions.map(definition => definition -> linesOf(buildText, definition.code.nonCompiling)).toMap)
+    FailedCompile(build.tryCompile(), definitions.map(definition => definition -> linesOf(buildText, definition.code.nonCompiling)).toMap)
   }
 
   private def linesOf(buildText: String, code: String): Range = {
@@ -120,7 +120,7 @@ trait NonCompilingConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: 
     firstLine until firstLine + code.linesIterator.size
   }
 
-  protected def shouldFailToCompile(compile: CompileOfNonCompilingDefinitions, definition: NonCompilingConsolidatedTestDefinition): Unit =
+  protected def shouldFailToCompile(compile: FailedCompile, definition: NonCompilingConsolidatedTestDefinition): Unit =
     withClue(compile.result.debugString) {
       compile.result.succeeded shouldBe false
       compile.buildFileLinesWithAnError should contain atLeastOneElementOf compile.linesOfEachDefinition(definition)

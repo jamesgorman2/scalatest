@@ -198,10 +198,10 @@ final class ArgumentsSetByAModuleSpec
       }
     }
 
-    Rule("A `ConsolidatedTest` module that the plugin does not take fails to compile, or fails before any test runs") {
+    Rule("A `ConsolidatedTest` module with an invalid definition or argument fails to compile, or fails before any test runs") {
 
       nonCompilingConsolidatedTests.foreach { example =>
-        Scenario(s"A build defining a `ConsolidatedTest` module that the plugin does not take fails to compile: ${example.description}") {
+        Scenario(s"A build defining a `ConsolidatedTest` module with an invalid definition or argument fails to compile: ${example.description}") {
           Given(s"the build defines ${example.description}")
 
           val errors = whenPriyaCompilesTheBuild(example.compile())
