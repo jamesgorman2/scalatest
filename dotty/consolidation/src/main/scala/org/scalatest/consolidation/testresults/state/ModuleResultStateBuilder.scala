@@ -7,14 +7,14 @@ import org.scalatest.events.TestClassName
 /**
  * Records the result of one module.
  *
- * Once the module's test workers, the module or the consolidation have ended, the module's state contains:
+ * Once the module's test workers, the module or the consolidation have ended, the module's state lists each planned test
+ * class that is not run, with the reason.
  *
- *  - each planned test class that is not run, with the reason;
- *  - if the test classes assigned to a test worker are unknown, a failure that names each planned test class that no run
- *    ran or reported as a suite, and that is not known to be assigned to any test worker. The failure contains every
- *    message given to `addUnreadableAssignment`.
+ * If `addUnreadableAssignment` was called, it can be impossible to tell whether a planned test class ran. The state does
+ * not list such a test class. Instead, the module has one failure that names every such test class and contains every
+ * message given to `addUnreadableAssignment`.
  *
- * The state of a module that ends as not run contains neither.
+ * If the module ends as not run, the list is empty and there is no such failure.
  */
 trait ModuleResultStateBuilder extends AddIO {
 
@@ -73,8 +73,8 @@ trait ModuleResultStateBuilder extends AddIO {
   private[scalatest] def addUnreadableAssignment(message: String): Unit
 
   /**
-   * Records that the module's last test worker has ended. Before calling this, end every run of the module, and add the
-   * test classes assigned to every test worker.
+   * Records that the module's last test worker has ended. Before calling this, end every run of the module. For each test
+   * worker, also add the test classes assigned to it, or call `addUnreadableAssignment` if they are unknown.
    *
    * @param halted true if the build tool had halted on a failure by then
    * @throws java.lang.IllegalStateException if a run of the module has not ended, or if the workers, the module or the
@@ -148,7 +148,6 @@ object ModuleResultStateBuilder {
 
     private[state] def isEnded: Boolean = module.complete
 
-    /** Every run of the module must be closed. */
     private[state] def markConsolidationEnded(): Unit = module = module.copy(consolidationEndedFirst = true)
 
     // `now` must be called while the consolidation's lock is held, so that a later write cannot record an earlier time.

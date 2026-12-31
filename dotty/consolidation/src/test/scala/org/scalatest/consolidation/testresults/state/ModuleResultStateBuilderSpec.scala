@@ -370,7 +370,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.workersEnded(halted = true)
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
       }
-      "give the failure for a test class that cannot be accounted for after a failure that is added later" in {
+      "keep the failure for an unreadable assignment last if another failure is added later" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(classes("samples.StackSuite"))
