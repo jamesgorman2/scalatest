@@ -17,13 +17,6 @@ final class RunEventFoldingSpec extends AnyWordSpec with should.Matchers with Ru
 
   private val closingOfTheFirstEvent = (at(500L), Some(Duration.ofMillis(400L)), Some(summary))
 
-  private val rowSuiteWithAddsStarted: String =
-    """|structure
-       |  suite "RowSuite", class "samples.RowSuite"
-       |    test "adds", label "- adds"
-       |suite "RowSuite": SuiteStarting
-       |test "adds": TestStarting(timeStamp: 100)"""
-
   private def addRunEvents(run: RunResultStateBuilder, events: TestEvent*): Unit =
     events.foreach(event => run.add(RunEvent.of(TestEventLogEvent.ScalaTestEvent(None, event))))
 
@@ -132,13 +125,6 @@ final class RunEventFoldingSpec extends AnyWordSpec with should.Matchers with Ru
     "closed by a RunCompleted, then given a RunStopped and a RunAborted" should {
       "keep the RunCompleted's end time, reported duration and summary" in {
         closingOf(stateOfRunClosedBy(closedByARunCompletedThenARunStoppedAndARunAborted*)) shouldBe closingOfTheFirstEvent
-      }
-      "end a test left without a closing event at the RunAborted's time, once the run has ended" in {
-        val consolidation = started()
-        val run = runOfCoreGiven(consolidation, rowSuiteWithAddsStarted)
-        addRunEvents(run, closedByARunCompletedThenARunStoppedAndARunAborted*)
-        run.end()
-        consolidation.state.nodeNamed("adds").duration shouldBe TimeRange(at(100L), at(900L))
       }
     }
 

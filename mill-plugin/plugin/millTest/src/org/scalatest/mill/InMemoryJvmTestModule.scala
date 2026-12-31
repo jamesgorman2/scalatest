@@ -102,7 +102,7 @@ private[mill] final class InMemoryJvmTestModule(
       eventLogs.getOrElseUpdate(path, InMemoryEventLogFile()),
       addRun,
       (run, event) => addEvent(new RunWithEventCallback(run), event),
-      hasExited = _ => true,
+      hasExited = (_, _) => true,
       pollInterval = 1.millis
     )
     eventLogReaders :+= reader

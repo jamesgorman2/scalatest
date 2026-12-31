@@ -5,11 +5,7 @@ import org.scalatest.consolidation.{Pid, RunProcess}
 import java.time.Instant
 import scala.jdk.OptionConverters.RichOptional
 
-private[mill] final case class ProcessState(alive: Boolean, startTime: Option[Instant]) {
-
-  // A live process with a start time other than `startedAt` is a later process that the OS gave the same PID.
-  def isRunning(startedAt: Instant): Boolean = alive && startTime.contains(startedAt)
-}
+private[mill] final case class ProcessState(alive: Boolean, startTime: Option[Instant])
 
 private[mill] object ProcessExit {
 
@@ -21,6 +17,9 @@ private[mill] object ProcessExit {
   val processHandleLookup: ProcessLookup = pid =>
     ProcessHandle.of(pid.value).toScala.map(handle => ProcessState(handle.isAlive, handle.info.startInstant.toScala))
 
-  def hasExited(lookup: ProcessLookup)(process: RunProcess): Boolean =
-    lookup(process.pid).forall(!_.isRunning(process.startTime))
+  // On Linux, each JVM reads the boot time once and works out start times from it. A step of the system clock changes the
+  // boot time, so two JVMs can give different start times for one process. A different start time therefore counts only
+  // once the worker has ended, to detect a PID that the OS gave to a later process.
+  def hasExited(lookup: ProcessLookup)(process: RunProcess, workerHasEnded: Boolean): Boolean =
+    lookup(process.pid).forall(found => !found.alive || (workerHasEnded && !found.startTime.contains(process.startTime)))
 }

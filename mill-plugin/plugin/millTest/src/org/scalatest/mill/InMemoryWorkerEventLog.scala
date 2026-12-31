@@ -57,7 +57,7 @@ private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) 
           recordReaderEnded()
           throw thrown
       }
-    new EventLogReader(this, () => addRunOrRecordEnd(), addEvent, hasExited = _ => hasExited(), pollInterval = 1.millis)
+    new EventLogReader(this, () => addRunOrRecordEnd(), addEvent, hasExited = (_, _) => hasExited(), pollInterval = 1.millis)
   }
 
   def open(): EventLogInput = new Input(file.open())

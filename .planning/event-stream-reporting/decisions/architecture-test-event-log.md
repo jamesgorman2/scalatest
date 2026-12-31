@@ -164,3 +164,18 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 **Settled by** [Formatting, filtering and human-readable output to a file](https://github.com/jamesgorman2/scalatest/issues/269).
 
 ---
+
+## On the JVM, the plugin compares a live process's start time with the run's only once the worker's future has completed.
+
+**Alternatives**
+
+- Comparing the start times at every poll takes a live worker for one that has exited, on Linux after a step of the system clock.
+- Allowing the start times to differ by a fixed number of seconds fails once Mill's daemon has run for long enough. Under WSL 2 the boot time moved by 4 s in 3 minutes, always the same way.
+
+**Reasoning** On Linux a JVM works out start times from the boot time in `/proc/stat`, which it reads once, when it first uses `ProcessHandle`. Each step of the system clock changes that boot time, so Mill's daemon and a worker can read start times for one process that differ with no limit. A worker's future completes successfully only after the worker's process has exited, so a live process with that PID is then a later one.
+
+**Costs** Where the future fails while the worker still runs, and the clock has been stepped, the plugin stops reading the worker's event log early. Where the worker's PID is reused before the future completes, the plugin goes on reading until the future completes.
+
+**Settled by** [scalatest/test can show a live test worker as aborted on Linux when the system clock is stepped](https://github.com/jamesgorman2/scalatest/issues/479).
+
+---

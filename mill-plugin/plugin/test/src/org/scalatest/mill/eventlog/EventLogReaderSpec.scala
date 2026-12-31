@@ -22,7 +22,7 @@ import scala.concurrent.duration.FiniteDuration
 
 final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with TimeLimits {
 
-  private val firstWatchTimeout: FiniteDuration = 30.seconds
+  private val watchTimeout: FiniteDuration = 30.seconds
 
   private implicit val signaler: Signaler = ThreadSignaler
 
@@ -30,19 +30,26 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
     private val consolidationUnderTest = new ConsolidationUnderTest
     private val module = consolidationUnderTest.module(ModuleName("core.test"))
     val processExited: AtomicBoolean = new AtomicBoolean(false)
+    val exitedOnceWorkerHasEnded: AtomicBoolean = new AtomicBoolean(false)
     val processesWatched: mutable.Set[RunProcess] = mutable.Set.empty[RunProcess]
     private val firstWatch: CountDownLatch = new CountDownLatch(1)
+    private val secondWatch: CountDownLatch = new CountDownLatch(2)
 
     val reader: EventLogReader = new EventLogReader(eventLogFile, () => module.addRun(None), addEvent = _.add(_), watch, 1.millis)
 
-    private def watch(process: RunProcess): Boolean = {
+    private def watch(process: RunProcess, workerHasEnded: Boolean): Boolean = {
       processesWatched.synchronized(processesWatched += process)
       firstWatch.countDown()
-      processExited.get
+      secondWatch.countDown()
+      processExited.get || (exitedOnceWorkerHasEnded.get && workerHasEnded)
     }
 
     def awaitFirstWatch(): Unit =
-      if (!firstWatch.await(firstWatchTimeout.toMillis, TimeUnit.MILLISECONDS)) fail("the reader never watched the run's process")
+      if (!firstWatch.await(watchTimeout.toMillis, TimeUnit.MILLISECONDS)) fail("the reader never watched the run's process")
+
+    /** The reader watches a second time only if the first watch did not end its reading. */
+    def awaitSecondWatch(): Unit =
+      if (!secondWatch.await(watchTimeout.toMillis, TimeUnit.MILLISECONDS)) fail("the reader did not watch the run's process a second time")
 
     def runsAdded: Int = consolidationUnderTest.consolidation.state.modules.map(_.runs.size).sum
 
@@ -111,6 +118,18 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
         fixture.awaitFirstWatch()
         file.append(s"$runEndedCompleted\n")
         fixture.processExited.set(true)
+        fixture.stateAfterEnd().failed shouldBe false
+      }
+    }
+
+    "the run's process counts as exited only once its worker has ended" should {
+      "keep reading events the run appends until the worker ends" in {
+        val file = InMemoryEventLogFile.holding(s"$runStarted\n")
+        val fixture = new ReaderFixture(file)
+        fixture.exitedOnceWorkerHasEnded.set(true)
+        fixture.reader.start()
+        fixture.awaitSecondWatch()
+        file.append(s"$runEndedCompleted\n")
         fixture.stateAfterEnd().failed shouldBe false
       }
     }

@@ -162,7 +162,7 @@ Requirements:
 - R-186 A module, test class, suite, scope or test that is *not run* has the outcome *not run*, with the reason that applies to it.
 - R-095b A suite, scope or test that ran and has no closing event is reported as aborted with reason *incomplete*.
 - R-183 A module that has not ended when the consolidation ends, or a run that has not ended when its module or the consolidation ends, is aborted with reason *not ended*, whatever outcome it reported and whatever failures are attached to it.
-- R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
+- R-103 A node's duration is measured from that node's own start and end. A node has an end time only where its own end was reported, and a duration only where both its own start and its own end were.
 
 ### Failed nodes
 

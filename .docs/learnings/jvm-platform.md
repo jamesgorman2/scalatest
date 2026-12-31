@@ -45,12 +45,12 @@ On Windows, `test-all.ps1` cannot write `test-all-logs/summary.txt` while anothe
 </learning>
 
 <learning>
-date: 2026-12-27
+date: 2026-12-31
 ---
-On Linux, two JVMs can report different values of `ProcessHandle.info.startInstant` for the same process. A JVM calculates the value by adding the process's start, counted from boot, to the boot time in `/proc/stat` (`btime`). A step of the system clock changes `btime`, so a JVM that starts after the step calculates a different start time.
+On Linux, two JVMs can report different values of `ProcessHandle.info.startInstant` for the same process. A JVM calculates the value by adding the process's start, counted from boot, to the boot time in `/proc/stat` (`btime`). Each JVM reads `btime` once and keeps it. A step of the system clock changes `btime`, so a JVM that starts after the step calculates a different start time.
 
-A check that compares start times exactly, to find out if a PID still belongs to the same process, can therefore report a live process as dead. Mill 1.3.1's `PidLock` makes such a check too, so Mill's launcher can wait forever for a daemon that is alive. Under WSL 2, `btime` can change by a second or two every half minute.
+A check that compares start times exactly, to find out if a PID still belongs to the same process, can therefore report a live process as dead. Mill 1.3.1's `PidLock` makes such a check too, so Mill's launcher can wait forever for a daemon that is alive. Under WSL 2, `btime` can move by a second or more each minute, always in the same direction. The difference between a long-lived JVM, such as Mill's daemon, and a new one then has no limit.
 
-- Allow for a difference of a few seconds when you compare start times that two JVMs read.
+- Do not decide that a process has exited from start times that two JVMs read, and do not add a tolerance: the difference can exceed any fixed one. Treat a live PID as the process until another signal, such as the end of the call that started it, says that it has ended. Compare start times only then, to detect a reused PID.
 - If tests that watch processes fail on Linux because a process is reported as dead, read `btime` several times over a minute before you look for a fault in the change. If it changes, run the tests in their own mount namespace (`unshare -r -m`) with a copy of `/proc/stat` bound over `/proc/stat`. Say so in the test evidence.
 </learning>

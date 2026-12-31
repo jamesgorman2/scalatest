@@ -14,7 +14,7 @@ final class ProcessHandleLookupSpec extends AnyFreeSpec with should.Matchers {
   }
 
   private def hasExited(process: RunProcess): Boolean =
-    ProcessExit.hasExited(ProcessExit.processHandleLookup)(process)
+    ProcessExit.hasExited(ProcessExit.processHandleLookup)(process, workerHasEnded = true)
 
   "Whether a run's process has exited, looked up through the OS's process handles," - {
     "is no for this test's own process with its start time" in {

@@ -39,6 +39,9 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers {
       (outcome, detail, fields) <- Vector(
         ("aborted", "no reason and no message", ""),
         ("aborted", "a reason and a message", """"reason":"incomplete","message":"boom","""),
+        ("aborted", "the reason incomplete and an end time", """"reason":"incomplete","endedAt":1500,"""),
+        ("succeeded", "a duration and no start time", """"endedAt":1500,"duration":500,"""),
+        ("succeeded", "a duration and no end time", """"startedAt":1000,"duration":500,"""),
         ("aborted", "the reason notRun and an end time", """"reason":"notRun","endedAt":1500,"""),
         ("notRun", "the reason haltOnFailure and an end time", """"reason":"haltOnFailure","endedAt":1500,"""),
         ("notRun", "the reason couldNotStart and an end time", """"reason":"couldNotStart","endedAt":1500,"""),

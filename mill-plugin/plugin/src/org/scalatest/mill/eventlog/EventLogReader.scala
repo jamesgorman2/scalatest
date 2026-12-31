@@ -19,7 +19,7 @@ private[mill] final class EventLogReader(
   eventLogFile: EventLogFile,
   addRun:       () => RunResultStateBuilder,
   addEvent:     (RunResultStateBuilder, RunEvent) => Unit,
-  hasExited:    RunProcess => Boolean,
+  hasExited:    (process: RunProcess, workerHasEnded: Boolean) => Boolean,
   pollInterval: FiniteDuration,
 ) {
 
@@ -47,7 +47,10 @@ private[mill] final class EventLogReader(
       starts
     }
 
-  /** Stop waiting for the event log file to appear. A file that exists is still read to its end. */
+  /**
+   * Stop waiting for the event log file to appear, and let a live process with the run's PID count as exited if its start
+   * time is not the run's. A file that exists is still read to its end.
+   */
   def workerEnded(): Unit = workerHasEnded = true
 
   /** Stop a later `start` from starting this reader. */
@@ -108,7 +111,7 @@ private[mill] final class EventLogReader(
           addEvent(run, event)
           process = process.orElse(event.process)
         },
-        isClosed = () => process.exists(hasExited),
+        isClosed = () => process.exists(hasExited(_, workerHasEnded)),
         pollInterval = pollInterval,
       ).tail()
     } finally {

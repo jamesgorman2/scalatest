@@ -1,7 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
-import java.time.Instant
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.Location
 import org.scalatest.events.NodeId
@@ -45,13 +44,12 @@ private final case class BuiltNode[+A <: ExecutionNode](
   containsUnclosedNode: Boolean
 )
 
-/** @param aborted the `SuiteAborted` event of the nearest outer suite that has one */
-private final case class OuterSuites(aborted: Option[TestEvent.SuiteAborted], topLevelSuite: TopLevelSuiteInRun)
+/** @param aborted true if a suite above the node reported that it aborted */
+private final case class OuterSuites(aborted: Boolean, topLevelSuite: TopLevelSuiteInRun)
 
 private final case class ExecutedNode(
   execution: Option[RecordedExecution],
   outcome: Option[NodeResultState],
-  abortedAt: Option[Instant],
   isUnclosed: Boolean,
   children: Vector[BuiltNode[ExecutionNode]]
 ) {
@@ -60,7 +58,10 @@ private final case class ExecutedNode(
 
   def closing: Option[NodeEvent] = execution.flatMap(_.closing)
 
-  def duration: TimeRange = TimeRange(opening.map(_.at), closing.map(_.at).orElse(abortedAt))
+  def duration: TimeRange = TimeRange(opening.map(_.at), closing.map(_.at))
+
+  /** None if the node has no opening event, even if its closing event carries a duration. */
+  def reportedDuration: Option[Duration] = opening.flatMap(_ => closing).flatMap(_.duration)
 
   def startOrder: Option[StartOrder] = execution.map(_.startOrder)
 
@@ -101,7 +102,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
     val suiteId = SuiteId(className.value)
     val outcome = Option.when(status != RunStatus.Open)(NodeResultState.Aborted(AbortCause.Incomplete))
     val state = SuiteState(
-      TimeRange(None, outcome.flatMap(_ => runAbortedAt)),
+      TimeRange.unmeasured,
       outcome,
       NodeId.topLevelSuite(suiteId, index = 0),
       className.value,
@@ -118,7 +119,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
   }
 
   private def topLevelSuiteNode(suite: StructureNode.Suite, index: Option[ExecutionIndex]): BuiltNode[SuiteState] =
-    suiteNode(suite, index, OuterSuites(aborted = None, topLevelSuiteInRun(suite, index)))
+    suiteNode(suite, index, OuterSuites(aborted = false, topLevelSuiteInRun(suite, index)))
 
   private def topLevelSuiteInRun(suite: StructureNode.Suite, index: Option[ExecutionIndex]): TopLevelSuiteInRun =
     TopLevelSuiteInRun(
@@ -235,7 +236,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
       executed.outcome,
       suite.id,
       suite.name,
-      executed.closing.flatMap(_.duration),
+      executed.reportedDuration,
       executed.threadName,
       executed.messages,
       isReportedOrNamed(suite.id),
@@ -278,7 +279,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
       test.id,
       test.name,
       test.label,
-      executed.closing.flatMap(_.duration),
+      executed.reportedDuration,
       executed.threadName,
       executed.messages,
       isReportedOrNamed(test.id),
@@ -294,7 +295,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
     // Only a suite's own `SuiteAborted` applies to the nodes below it. A test's execution can hold the `SuiteAborted` of
     // the `DistributedTestRunnerSuite` that ran it, which applies only to that test.
     val outerSuitesOfChildren = node match {
-      case _: StructureNode.Suite => outerSuites.copy(aborted = execution.flatMap(_.suiteAborted).orElse(outerSuites.aborted))
+      case _: StructureNode.Suite => outerSuites.copy(aborted = outerSuites.aborted || execution.exists(_.suiteAborted.nonEmpty))
       case _                      => outerSuites
     }
     val latest = executionIndexesOf(id).last
@@ -307,14 +308,10 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
     val closingEvent = execution.flatMap(_.closingEvent)
     val outcome = closingEvent match {
       case Some(closing) => RunSuitesBuilder.outcomeCarriedBy(closing)
-      case None          => NodeWithoutClosingEvent(isIgnoredWithoutEvent(node, execution), ran, outerSuites.aborted.nonEmpty, outerSuites.topLevelSuite).outcome
+      case None          => NodeWithoutClosingEvent(isIgnoredWithoutEvent(node, execution), ran, outerSuites.aborted, outerSuites.topLevelSuite).outcome
     }
-    val abortedAt = outcome match {
-      case Some(NodeResultState.Aborted(AbortCause.Incomplete)) => abortTime(outerSuites)
-      case _                                                    => None
-    }
-    val isUnclosed = ran && closingEvent.isEmpty && outerSuites.aborted.isEmpty && !isUnopenedSuite(node, execution)
-    ExecutedNode(execution, outcome, abortedAt, isUnclosed, children)
+    val isUnclosed = ran && closingEvent.isEmpty && !outerSuites.aborted && !isUnopenedSuite(node, execution)
+    ExecutedNode(execution, outcome, isUnclosed, children)
   }
 
   private def isIgnoredWithoutEvent(node: StructureNode, execution: Option[RecordedExecution]): Boolean =
@@ -347,11 +344,6 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
     node.isInstanceOf[StructureNode.Suite] &&
       runHaltedBeforeSuiteStarted(execution) &&
       !children.map(_.node).exists(child => NodeKind.of(child).isScopeOrTest && child.started)
-
-  private def abortTime(outerSuites: OuterSuites): Option[Instant] =
-    outerSuites.aborted.map(aborted => Instant.ofEpochMilli(aborted.timeStamp)).orElse(runAbortedAt)
-
-  private def runAbortedAt: Option[Instant] = events.abort.map(aborted => Instant.ofEpochMilli(aborted.timeStamp))
 }
 
 private object RunSuitesBuilder {

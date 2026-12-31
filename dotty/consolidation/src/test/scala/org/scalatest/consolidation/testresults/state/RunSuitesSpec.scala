@@ -267,30 +267,9 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
     }
 
     "open with its suite when the run aborts, in a run that ended" should {
-      "end at the RunAborted's time" in {
+      "start at the TestStarting's time, with no end time" in {
         val state = stateOfEndedRunGiven(rowSuiteStarted, """test "adds": TestStarting(timeStamp: 120)""", runAbortedAt175)
-        state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), at(175L))
-      }
-    }
-
-    "open as its suite aborts, and the run aborts later, in a run that ended" should {
-      "end at the SuiteAborted's time" in {
-        val state = stateOfEndedRunGiven(
-          rowSuiteStarted,
-          """|test "adds": TestStarting(timeStamp: 120)
-             |suite "RowSuite": SuiteAborted(message: "boom", timeStamp: 150)""",
-          runAbortedAt175
-        )
-        state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), at(150L))
-      }
-    }
-
-    "open when the run aborts, in a run whose module ended before it" should {
-      "end at the RunAborted's time" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, rowSuiteStarted, """test "adds": TestStarting(timeStamp: 120)""", runAbortedAt175)
-        consolidation.module(core).end()
-        consolidation.state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), at(175L))
+        state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), None)
       }
     }
 
@@ -326,7 +305,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
 
   "A suite" when {
 
-    "started in a run that completed with neither its SuiteCompleted nor a RunAborted" should {
+    "started in a run that completed without its SuiteCompleted" should {
       "have no end time" in {
         stateOfEndedRunGiven(rowSuiteStarted, runCompletes).nodeNamed("RowSuite").duration shouldBe TimeRange(at(100L), None)
       }
@@ -488,8 +467,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
     "fail the module of a run that completed" in {
       stateOfEndedRunGiven(startOnLedgerSuite, runCompletes).coreTest.failed shouldBe true
     }
-    "end at the RunAborted's time, with no start time, in a run that aborted" in {
-      stateOfEndedRunGiven(startOnLedgerSuite, runAbortedAt175).nodeNamed("samples.LedgerSuite").duration shouldBe TimeRange(None, at(175L))
+    "have no start time and no end time in a run that aborted" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, runAbortedAt175).nodeNamed("samples.LedgerSuite").duration shouldBe TimeRange(None, None)
     }
     "come after a suite of the same name that started before the run started on the test class" in {
       classNamesOfTopLevelSuitesGiven(ledgerSuiteOfAnotherClass, startOnLedgerSuite) shouldBe

@@ -45,7 +45,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     @volatile var processHasExited: () => Boolean = () => true
     @volatile var assignedTestClasses: () => Set[TestClassName] = () => Set.empty
     val reader: EventLogReader =
-      new EventLogReader(eventLogFile, () => addCapturedRun(), addEvent = _.add(_), _ => processHasExited(), pollInterval = 1.millis)
+      new EventLogReader(eventLogFile, () => addCapturedRun(), addEvent = _.add(_), (_, _) => processHasExited(), pollInterval = 1.millis)
 
     /** Start the worker, whose process starts, then does what `launch` does. */
     def start(launch: => Future[WorkerExit]): ScalaTestWorker =

@@ -419,20 +419,20 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       namesOf(runNode("contents")) shouldBe Vector(text("RowSuite"))
     }
 
-    Scenario("A test aborted by its DistributedTestRunnerSuite before it started holds that SuiteAborted's message and end time") {
+    Scenario("A test aborted by its DistributedTestRunnerSuite before it started holds that SuiteAborted's message and end time, with no start time and no duration") {
       Given("a run of suite RowSuite whose test adds holds only a SuiteAborted, as when a ParallelTestExecution suite's beforeEach throws")
       val eventLog = rowSuiteRunning(
-        """test "adds": SuiteAborted(message: "Exception encountered when invoking run on a nested suite - no fixture", timeStamp: 140)"""
+        """test "adds": SuiteAborted(message: "Exception encountered when invoking run on a nested suite - no fixture", duration: 5, timeStamp: 140)"""
       )
 
       When("the library writes the JSON output")
       val adds = jsonOutputOfRunFrom(eventLog).node(NodeKind.Test, "adds")
 
-      Then("test adds holds the outcome aborted, the SuiteAborted's message and its time as endedAt, with no reason")
+      Then("test adds holds the outcome aborted, the SuiteAborted's message and its time as endedAt, with no reason, no startedAt and no duration")
       adds("outcome") shouldBe text("aborted")
       adds("message") shouldBe text("Exception encountered when invoking run on a nested suite - no fixture")
       adds("endedAt") shouldBe integer(140L)
-      adds.keys should not contain "reason"
+      adds.keys should contain noneOf ("reason", "startedAt", "duration")
     }
 
     Scenario("A test aborted by its DistributedTestRunnerSuite after it started holds that SuiteAborted's message and both times") {

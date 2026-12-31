@@ -497,11 +497,11 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time of the node's closing event. For a node whose `reason` is `incomplete`, it is the time of the `SuiteAborted` of the nearest suite above it that has one, else of the run's `RunAborted`. Absent where there is none of these, and on a node that never ran.",
+          "description": "The time of the node's closing event. Absent where the node has none, such as a node whose `reason` is `incomplete`.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
-          "description": "For a suite or test, the duration its closing event carries; for a scope, or a node with no closing event of its own, `endedAt` less `startedAt`. Absent where neither is known.",
+          "description": "For a suite or test, the duration its closing event carries; for a scope, `endedAt` less `startedAt`. Present only where both `startedAt` and `endedAt` are. Absent on a suite or test whose closing event carries no duration.",
           "$ref": "#/$defs/milliseconds"
         },
         "threadName": {
@@ -528,6 +528,7 @@
       "required": ["kind", "name", "failed", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
+        "duration": ["startedAt", "endedAt"],
         "reason": ["outcome"],
         "throwable": ["message"]
       },
@@ -555,12 +556,9 @@
       },
       "allOf": [
         {
-          "if": {
-            "properties": { "reason": { "enum": ["haltOnFailure", "couldNotStart", "runStopped", "notRun"] } },
-            "required": ["reason"]
-          },
+          "if": { "required": ["reason"] },
           "then": {
-            "not": { "required": ["endedAt"] }
+            "properties": { "endedAt": false }
           }
         },
         {

@@ -7,8 +7,6 @@ import org.scalatest.consolidation.testresults.state.*
 import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.*
 
-import java.time.Duration
-
 object JsonOutput {
   /** The root's JSON value, which records `outputFilters` under `filteringCharacters` and leaves out the nodes and messages they omit. */
   def rootNode(consolidation: ConsolidatedTestResultState, outputFilters: Set[OutputFilter]): JsonValue = {
@@ -139,7 +137,7 @@ object JsonOutput {
         "throwable" -> ending.flatMap((_, throwable) => throwable).map(throwableRecord),
         "startedAt" -> node.duration.startedAt.map(_.toJson),
         "endedAt" -> node.duration.endedAt.map(_.toJson),
-        "duration" -> durationOf(node).map(_.toJson),
+        "duration" -> node.reportedDuration.map(_.toJson),
         "threadName" -> threadName.map(JsonValue.Text(_)),
         "contents" -> Some(JsonValue.Array(kept.children.collect(toJsonValue))),
         "output" -> nonEmptyArray(kept.shownMessages.map(placed => messageItem(placed.message, threadName)))
@@ -171,21 +169,6 @@ object JsonOutput {
     node match {
       case suite: SuiteState => Some(suiteLocation(suite))
       case _                 => eventLocationOf(node).flatMap(_.someJson)
-    }
-
-  // A suite's or test's closing event carries its duration. A scope's carries none, and an incomplete node has its
-  // duration measured up to when it was aborted.
-  private def durationOf(node: ExecutionNode): Option[Duration] =
-    node match {
-      case _: ScopeState                          => node.duration.duration
-      case _ if node.outcome.exists(isIncomplete) => node.duration.duration
-      case _                                      => node.reportedDuration
-    }
-
-  private def isIncomplete(outcome: NodeResultState): Boolean =
-    outcome match {
-      case NodeResultState.Aborted(AbortCause.Incomplete) => true
-      case _                                              => false
     }
 
   /** The message and throwable of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed a node. */

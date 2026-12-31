@@ -39,7 +39,7 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       runNode("outcome") shouldBe text("aborted")
     }
 
-    Scenario("A test open when its suite aborts is aborted, ended by the suite's abort, with no message of its own") {
+    Scenario("A test open when its suite aborts is aborted, with no end time, duration or message of its own") {
       Given("a run fed directly to the library in which suite S aborts with message `boom` while its test t is running")
       val abortedSuite = suiteNode("S", endedByFailure("""SuiteAborted(message: "boom")""").closedAt(150L))(
         testNode("t", BuiltExecution.unclosed.openedAt(110L))
@@ -53,13 +53,11 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       suite("outcome") shouldBe text("aborted")
       suite("message") shouldBe text("boom")
 
-      And("test t is aborted with no message, has a startedAt, ends at the SuiteAborted's time, and has a duration of endedAt less startedAt")
+      And("test t is aborted and has a startedAt, with no endedAt, duration or message")
       val test = json.node(NodeKind.Test, "t")
       test("outcome") shouldBe text("aborted")
       test("startedAt") shouldBe integer(110L)
-      test("endedAt") shouldBe integer(150L)
-      test("duration") shouldBe integer(40L)
-      test.keys should not contain "message"
+      test.keys should contain noneOf ("endedAt", "duration", "message")
     }
 
     Scenario("The root node holds the root's outcome") {

@@ -95,7 +95,8 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
     - An unterminated last line of the launcher's stdout file that begins with the framing prefix is a torn event. Any other unterminated last line is the process's last line of output (`SPECIFICATION.md` R-097a).
   - **The end of a run's event stream** is the exit of the run's process (`decisions/architecture-test-event-log.md` "The plugin learns that a run's stream has ended when the run's process exits.").
     - The plugin watches the process with `ProcessHandle`, given its PID and start time. On the JVM and Native these come from the `runStarted` event. On Scala.js they come from the header of the run's launcher (`ARCHITECTURE-MODULES.md` § Mill plugin; below).
-    - A PID counts as exited if it is already gone, has no start time, or its process's start time differs from the one given.
+    - A PID that is gone counts as exited.
+    - On the JVM, a PID that is alive counts as exited only once the worker's future has completed, and then only if its process has no start time or one that differs from the one given (`decisions/architecture-test-event-log.md` "On the JVM, the plugin compares a live process's start time with the run's only once the worker's future has completed."). Where the future failed, that process can still be the worker, so the plugin can stop reading the event log before the worker exits.
     - After the exit the plugin reads the event log to its end, since the exit can be signalled before the reader has caught up.
     - Bytes then left after the last `\n` are a torn event, and do not yield an event.
 - **Each process's stdout and stderr** — carry everything the run's processes write that capture did not take against a node. The plugin captures them against the run. On Scala.js and Native they are the launcher's pair of files, without the header and, under `JsDom`, without the event log's events.
