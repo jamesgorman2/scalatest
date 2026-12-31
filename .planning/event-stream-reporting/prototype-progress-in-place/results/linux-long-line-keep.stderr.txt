@@ -1,0 +1,11 @@
+./mill.sh scalatest/test a.test b.test c.test
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+409/412+, 3+ left] ./mill.sh scalatest/test a.test b.test c.test 60s
+1] org.scalatest.mill.ConsolidatedScalatestModule/test 57s NTS#0305 Suites: 2...eded 305, failed 0
+1-409] Task.Anon@173511ff(org.scalatest.mill.modules.SelectedModule.Impl#Runnable#testRun) 57s
+1-409-0] 57s
+1-409-1] 57s
+1-411] Task.Anon@372954e1(org.scalatest.mill.modules.SelectedModule.Impl#Runnable#testRun) 57s
+1-411-0] 57s
+... and 4 more threads
+1/1, SUCCESS] ./mill.sh scalatest/test a.test b.test c.test 67s

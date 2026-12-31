@@ -1,0 +1,643 @@
+--- +0 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+--- +250 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succeeded 2, failed 0
+--- +500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succeeded 3, failed 0
+--- +750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succeeded 4, failed 0
+--- +1000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succeeded 5, failed 0
+--- +1250 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succeeded 7, failed 0
+--- +1500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succeeded 8, failed 0
+--- +1750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succeeded 9, failed 0
+--- +2000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succeeded 10, failed 0
+--- +2250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+--- +2500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succeeded 13, failed 0
+--- +2750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succeeded 14, failed 0
+--- +3000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succeeded 15, failed 0
+--- +3250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+--- +3500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succeeded 18, failed 0
+--- +3750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succeeded 19, failed 0
+--- +4000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succeeded 20, failed 0
+--- +4250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+--- +4500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succeeded 22, failed 0
+--- +4750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succeeded 24, failed 0
+--- +5000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succeeded 25, failed 0
+--- +5250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+--- +5500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succeeded 27, failed 0
+--- +5750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succeeded 28, failed 0
+--- +6000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succeeded 29, failed 0
+--- +6250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+--- +6500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succeeded 32, failed 0
+--- +6750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succeeded 33, failed 0
+--- +7000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succeeded 34, failed 0
+--- +7250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+--- +7500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succeeded 37, failed 0
+--- +7750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succeeded 38, failed 0
+--- +8000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succeeded 39, failed 0
+--- +8250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+--- +8500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succeeded 41, failed 0
+--- +8750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succeeded 43, failed 0
+--- +9000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succeeded 44, failed 0
+--- +9250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+--- +9500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succeeded 46, failed 0
+--- +9750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succeeded 47, failed 0
+--- +10000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succeeded 48, failed 0
+--- +10250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+--- +10500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succeeded 51, failed 0
+--- +10750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succeeded 52, failed 0
+--- +11000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succeeded 53, failed 0
+--- +11250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+--- +11500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succeeded 56, failed 0
+--- +11750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succeeded 57, failed 0
+--- +12000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succeeded 58, failed 0
+--- +12250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+--- +12500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succeeded 60, failed 0
+--- +12750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succeeded 62, failed 0
+--- +13000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succeeded 63, failed 0
+--- +13250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+--- +13500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succeeded 65, failed 0
+--- +13750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succeeded 66, failed 0
+--- +14000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succeeded 68, failed 0
+--- +14250 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+1] NTL 0014 a whole line through Task.log
+--- +14500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succeeded 70, failed 0
+--- +14750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+1] NTL 0014 a whole line through Task.log
+NTS#0071 Suites: 2 of 6 completed. Tests: 71 of 72 run: succeeded 71, failed 0
+--- +15000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+1] NTL 0014 a whole line through Task.log
+NTS#0072 Suites: 2 of 6 completed. Tests: 72 of 72 run: succeeded 72, failed 0
+--- +15250 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+1] NTL 0014 a whole line through Task.log
+1] NTL 0015 a whole line through Task.log
+NTS#0074 Suites: 2 of 6 completed. Tests: 74 of 72 run: succeeded 74, failed 0
+--- +15500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+1] NTL 0014 a whole line through Task.log
+1] NTL 0015 a whole line through Task.log
+NTS#0075 Suites: 2 of 6 completed. Tests: 75 of 72 run: succeeded 75, failed 0
+--- +15750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+1] NTL 0001 a whole line through Task.log
+1] NTL 0002 a whole line through Task.log
+1] NTL 0003 a whole line through Task.log
+1] NTL 0004 a whole line through Task.log
+1] NTL 0005 a whole line through Task.log
+1] NTL 0006 a whole line through Task.log
+1] NTL 0007 a whole line through Task.log
+1] NTL 0008 a whole line through Task.log
+1] NTL 0009 a whole line through Task.log
+1] NTL 0010 a whole line through Task.log
+1] NTL 0011 a whole line through Task.log
+1] NTL 0012 a whole line through Task.log
+1] NTL 0013 a whole line through Task.log
+1] NTL 0014 a whole line through Task.log
+1] NTL 0015 a whole line through Task.log
+NTS#0076 Suites: 2 of 6 completed. Tests: 76 of 72 run: succeeded 76, failed 0

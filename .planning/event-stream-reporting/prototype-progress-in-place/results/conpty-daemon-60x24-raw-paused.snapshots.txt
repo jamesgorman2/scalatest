@@ -1,0 +1,1433 @@
+--- +0 ms absent
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+--- +250 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+eded 2, failed 0
+--- +500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+eded 3, failed 0
+--- +750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+eded 4, failed 0
+--- +1000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+eded 5, failed 0
+--- +1250 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+eded 7, failed 0
+--- +1500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+eded 8, failed 0
+--- +1750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+eded 9, failed 0
+--- +2000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+eeded 10, failed 0
+--- +2250 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+--- +2500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+eeded 13, failed 0
+--- +2750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+eeded 14, failed 0
+--- +3000 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+eeded 15, failed 0
+--- +3250 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+--- +3500 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+eeded 18, failed 0
+--- +3750 ms current
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+eeded 19, failed 0
+--- +4000 ms current
+NTS#0001 Suites: 2 of 6 completed. Tests: 1 of 72 run: succe
+NTS#0002 Suites: 2 of 6 completed. Tests: 2 of 72 run: succe
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+eeded 20, failed 0
+--- +4250 ms current
+NTS#0003 Suites: 2 of 6 completed. Tests: 3 of 72 run: succe
+NTS#0004 Suites: 2 of 6 completed. Tests: 4 of 72 run: succe
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+--- +4500 ms current
+NTS#0005 Suites: 2 of 6 completed. Tests: 5 of 72 run: succe
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+eeded 23, failed 0
+--- +4750 ms current
+NTS#0006 Suites: 2 of 6 completed. Tests: 6 of 72 run: succe
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+eeded 24, failed 0
+--- +5000 ms current
+1] NTL 0001 a whole line through Task.log
+NTS#0007 Suites: 2 of 6 completed. Tests: 7 of 72 run: succe
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+eeded 25, failed 0
+--- +5250 ms current
+NTS#0008 Suites: 2 of 6 completed. Tests: 8 of 72 run: succe
+NTS#0009 Suites: 2 of 6 completed. Tests: 9 of 72 run: succe
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+--- +5500 ms current
+NTS#0010 Suites: 2 of 6 completed. Tests: 10 of 72 run: succ
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+eeded 28, failed 0
+--- +5750 ms current
+NTS#0011 Suites: 2 of 6 completed. Tests: 11 of 72 run: succ
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+eeded 29, failed 0
+--- +6000 ms current
+1] NTL 0002 a whole line through Task.log
+NTS#0012 Suites: 2 of 6 completed. Tests: 12 of 72 run: succ
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+eeded 30, failed 0
+--- +6250 ms current
+NTS#0013 Suites: 2 of 6 completed. Tests: 13 of 72 run: succ
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+--- +6500 ms current
+NTS#0014 Suites: 2 of 6 completed. Tests: 14 of 72 run: succ
+NTS#0015 Suites: 2 of 6 completed. Tests: 15 of 72 run: succ
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+eeded 32, failed 0
+--- +6750 ms current
+NTS#0016 Suites: 2 of 6 completed. Tests: 16 of 72 run: succ
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+eeded 34, failed 0
+--- +7000 ms current
+1] NTL 0003 a whole line through Task.log
+NTS#0017 Suites: 2 of 6 completed. Tests: 17 of 72 run: succ
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+eeded 35, failed 0
+--- +7250 ms current
+NTS#0018 Suites: 2 of 6 completed. Tests: 18 of 72 run: succ
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+--- +7500 ms current
+NTS#0019 Suites: 2 of 6 completed. Tests: 19 of 72 run: succ
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+eeded 37, failed 0
+--- +7750 ms current
+NTS#0020 Suites: 2 of 6 completed. Tests: 20 of 72 run: succ
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+eeded 38, failed 0
+--- +8000 ms current
+NTS#0021 Suites: 2 of 6 completed. Tests: 21 of 72 run: succ
+1] NTL 0004 a whole line through Task.log
+NTS#0022 Suites: 2 of 6 completed. Tests: 22 of 72 run: succ
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+eeded 39, failed 0
+--- +8250 ms current
+NTS#0023 Suites: 2 of 6 completed. Tests: 23 of 72 run: succ
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+--- +8500 ms current
+NTS#0024 Suites: 2 of 6 completed. Tests: 24 of 72 run: succ
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+eeded 42, failed 0
+--- +8750 ms current
+NTS#0025 Suites: 2 of 6 completed. Tests: 25 of 72 run: succ
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+eeded 43, failed 0
+--- +9000 ms current
+NTS#0026 Suites: 2 of 6 completed. Tests: 26 of 72 run: succ
+1] NTL 0005 a whole line through Task.log
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+eeded 44, failed 0
+--- +9250 ms current
+NTS#0027 Suites: 2 of 6 completed. Tests: 27 of 72 run: succ
+NTS#0028 Suites: 2 of 6 completed. Tests: 28 of 72 run: succ
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+--- +9500 ms current
+NTS#0029 Suites: 2 of 6 completed. Tests: 29 of 72 run: succ
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+eeded 47, failed 0
+--- +9750 ms current
+NTS#0030 Suites: 2 of 6 completed. Tests: 30 of 72 run: succ
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+eeded 48, failed 0
+--- +10000 ms current
+NTS#0031 Suites: 2 of 6 completed. Tests: 31 of 72 run: succ
+1] NTL 0006 a whole line through Task.log
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+eeded 49, failed 0
+--- +10250 ms current
+NTS#0032 Suites: 2 of 6 completed. Tests: 32 of 72 run: succ
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+--- +10500 ms current
+NTS#0033 Suites: 2 of 6 completed. Tests: 33 of 72 run: succ
+NTS#0034 Suites: 2 of 6 completed. Tests: 34 of 72 run: succ
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+eeded 51, failed 0
+--- +10750 ms current
+NTS#0035 Suites: 2 of 6 completed. Tests: 35 of 72 run: succ
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+eeded 53, failed 0
+--- +11000 ms current
+NTS#0036 Suites: 2 of 6 completed. Tests: 36 of 72 run: succ
+1] NTL 0007 a whole line through Task.log
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+eeded 54, failed 0
+--- +11250 ms current
+NTS#0037 Suites: 2 of 6 completed. Tests: 37 of 72 run: succ
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+--- +11500 ms current
+NTS#0038 Suites: 2 of 6 completed. Tests: 38 of 72 run: succ
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+eeded 56, failed 0
+--- +11750 ms current
+NTS#0039 Suites: 2 of 6 completed. Tests: 39 of 72 run: succ
+NTS#0040 Suites: 2 of 6 completed. Tests: 40 of 72 run: succ
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+eeded 57, failed 0
+--- +12000 ms current
+NTS#0041 Suites: 2 of 6 completed. Tests: 41 of 72 run: succ
+1] NTL 0008 a whole line through Task.log
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+eeded 59, failed 0
+--- +12250 ms current
+NTS#0042 Suites: 2 of 6 completed. Tests: 42 of 72 run: succ
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+--- +12500 ms current
+NTS#0043 Suites: 2 of 6 completed. Tests: 43 of 72 run: succ
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+eeded 61, failed 0
+--- +12750 ms current
+NTS#0044 Suites: 2 of 6 completed. Tests: 44 of 72 run: succ
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+eeded 62, failed 0
+--- +13000 ms current
+NTS#0045 Suites: 2 of 6 completed. Tests: 45 of 72 run: succ
+1] NTL 0009 a whole line through Task.log
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+eeded 63, failed 0
+--- +13250 ms current
+NTS#0046 Suites: 2 of 6 completed. Tests: 46 of 72 run: succ
+NTS#0047 Suites: 2 of 6 completed. Tests: 47 of 72 run: succ
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+--- +13500 ms current
+NTS#0048 Suites: 2 of 6 completed. Tests: 48 of 72 run: succ
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+eeded 66, failed 0
+--- +13750 ms current
+NTS#0049 Suites: 2 of 6 completed. Tests: 49 of 72 run: succ
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+eeded 67, failed 0
+--- +14000 ms current
+NTS#0050 Suites: 2 of 6 completed. Tests: 50 of 72 run: succ
+1] NTL 0010 a whole line through Task.log
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+eeded 68, failed 0
+--- +14250 ms current
+NTS#0051 Suites: 2 of 6 completed. Tests: 51 of 72 run: succ
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+--- +14500 ms current
+NTS#0052 Suites: 2 of 6 completed. Tests: 52 of 72 run: succ
+NTS#0053 Suites: 2 of 6 completed. Tests: 53 of 72 run: succ
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succ
+eeded 70, failed 0
+--- +14750 ms current
+NTS#0054 Suites: 2 of 6 completed. Tests: 54 of 72 run: succ
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succ
+NTS#0071 Suites: 2 of 6 completed. Tests: 71 of 72 run: succ
+NTS#0072 Suites: 2 of 6 completed. Tests: 72 of 72 run: succ
+eeded 72, failed 0
+--- +15000 ms current
+NTS#0055 Suites: 2 of 6 completed. Tests: 55 of 72 run: succ
+1] NTL 0011 a whole line through Task.log
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succ
+NTS#0071 Suites: 2 of 6 completed. Tests: 71 of 72 run: succ
+NTS#0072 Suites: 2 of 6 completed. Tests: 72 of 72 run: succ
+NTS#0073 Suites: 2 of 6 completed. Tests: 73 of 72 run: succ
+eeded 73, failed 0
+--- +15250 ms current
+NTS#0056 Suites: 2 of 6 completed. Tests: 56 of 72 run: succ
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succ
+NTS#0071 Suites: 2 of 6 completed. Tests: 71 of 72 run: succ
+NTS#0072 Suites: 2 of 6 completed. Tests: 72 of 72 run: succ
+NTS#0073 Suites: 2 of 6 completed. Tests: 73 of 72 run: succ
+NTS#0074 Suites: 2 of 6 completed. Tests: 74 of 72 run: succ
+1] NTL 0015 a whole line through Task.log
+--- +15500 ms current
+NTS#0057 Suites: 2 of 6 completed. Tests: 57 of 72 run: succ
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succ
+NTS#0071 Suites: 2 of 6 completed. Tests: 71 of 72 run: succ
+NTS#0072 Suites: 2 of 6 completed. Tests: 72 of 72 run: succ
+NTS#0073 Suites: 2 of 6 completed. Tests: 73 of 72 run: succ
+NTS#0074 Suites: 2 of 6 completed. Tests: 74 of 72 run: succ
+1] NTL 0015 a whole line through Task.log
+NTS#0075 Suites: 2 of 6 completed. Tests: 75 of 72 run: succ
+eeded 75, failed 0
+--- +15750 ms current
+NTS#0058 Suites: 2 of 6 completed. Tests: 58 of 72 run: succ
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succ
+NTS#0071 Suites: 2 of 6 completed. Tests: 71 of 72 run: succ
+NTS#0072 Suites: 2 of 6 completed. Tests: 72 of 72 run: succ
+NTS#0073 Suites: 2 of 6 completed. Tests: 73 of 72 run: succ
+NTS#0074 Suites: 2 of 6 completed. Tests: 74 of 72 run: succ
+1] NTL 0015 a whole line through Task.log
+NTS#0075 Suites: 2 of 6 completed. Tests: 75 of 72 run: succ
+NTS#0076 Suites: 2 of 6 completed. Tests: 76 of 72 run: succ
+eeded 76, failed 0
+--- +16000 ms current
+NTS#0059 Suites: 2 of 6 completed. Tests: 59 of 72 run: succ
+NTS#0060 Suites: 2 of 6 completed. Tests: 60 of 72 run: succ
+1] NTL 0012 a whole line through Task.log
+NTS#0061 Suites: 2 of 6 completed. Tests: 61 of 72 run: succ
+NTS#0062 Suites: 2 of 6 completed. Tests: 62 of 72 run: succ
+NTS#0063 Suites: 2 of 6 completed. Tests: 63 of 72 run: succ
+NTS#0064 Suites: 2 of 6 completed. Tests: 64 of 72 run: succ
+1] NTL 0013 a whole line through Task.log
+NTS#0065 Suites: 2 of 6 completed. Tests: 65 of 72 run: succ
+NTS#0066 Suites: 2 of 6 completed. Tests: 66 of 72 run: succ
+NTS#0067 Suites: 2 of 6 completed. Tests: 67 of 72 run: succ
+NTS#0068 Suites: 2 of 6 completed. Tests: 68 of 72 run: succ
+NTS#0069 Suites: 2 of 6 completed. Tests: 69 of 72 run: succ
+1] NTL 0014 a whole line through Task.log
+NTS#0070 Suites: 2 of 6 completed. Tests: 70 of 72 run: succ
+NTS#0071 Suites: 2 of 6 completed. Tests: 71 of 72 run: succ
+NTS#0072 Suites: 2 of 6 completed. Tests: 72 of 72 run: succ
+NTS#0073 Suites: 2 of 6 completed. Tests: 73 of 72 run: succ
+NTS#0074 Suites: 2 of 6 completed. Tests: 74 of 72 run: succ
+1] NTL 0015 a whole line through Task.log
+NTS#0075 Suites: 2 of 6 completed. Tests: 75 of 72 run: succ
+NTS#0076 Suites: 2 of 6 completed. Tests: 76 of 72 run: succ
+NTS#0077 Suites: 2 of 6 completed. Tests: 77 of 72 run: succ
+eeded 77, failed 0

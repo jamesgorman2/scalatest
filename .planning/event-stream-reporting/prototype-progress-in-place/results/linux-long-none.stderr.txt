@@ -1,0 +1,11 @@
+./mill.sh scalatest/test a.test b.test c.test
+1] org.scalatest.mill.ConsolidatedScalatestModule/test
+409/412+, 3+ left] ./mill.sh scalatest/test a.test b.test c.test 60s
+1-410] Task.Anon@2fbd390(org.scalatest.mill.modules.SelectedModule.Impl#Runnable#testRun) 57s
+1-410-0] 56s
+1-410-1] 56s
+1-411] Task.Anon@166b11e(org.scalatest.mill.modules.SelectedModule.Impl#Runnable#testRun) 57s
+1-411-0] 56s
+1-411-1] 56s
+... and 3 more threads
+1/1, SUCCESS] ./mill.sh scalatest/test a.test b.test c.test 67s

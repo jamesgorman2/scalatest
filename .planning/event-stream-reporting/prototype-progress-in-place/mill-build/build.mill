@@ -1,0 +1,10 @@
+package build
+
+import mill.*, scalalib.*
+import mill.meta.MillBuildRootModule
+
+// PROTOTYPE - throwaway. Compiles a patched copy of the plugin's sources (mill-build/src) into the build, so that
+// nothing is published. The consolidation library comes from ~/.ivy2/local.
+object `package` extends MillBuildRootModule {
+  def mvnDeps = Seq(mvn"com.edc::scalatest-consolidation:3.2.20")
+}
