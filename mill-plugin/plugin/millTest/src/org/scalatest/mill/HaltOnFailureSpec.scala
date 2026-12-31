@@ -519,7 +519,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         build.startScalatestTest("api.test", "tool.test", "--halt-on-failure", "-oH", "-fJ", jsonReport.toString)
       }
 
-      Scenario("A module that `scalatest/test` cannot run is refused even if another check has failed") {
+      Scenario("`scalatest/test` fails without consolidated output where it cannot run a module, even if another check has failed") {
         InMemoryBuild.within(apiTest, toolTestWithAnotherScalaTestVersion) { build =>
           givenTheBackground(build)
 
@@ -531,10 +531,10 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           When("the check of `tool.test` finds that `scalatest/test` cannot run it")
           build.run(build.selectedModule(toolTest.name).check)
 
-          Then("`scalatest/test` should refuse `tool.test`, also naming `api.test` as a module whose check failed")
+          Then("`scalatest/test` should fail, naming `tool.test` as a module that it cannot run and `api.test` as a module whose check failed")
           val run = build.finish()
-          val (refused, cannotStart) = run.result.left.getOrElse("").linesIterator.toSeq.span(!_.endsWith("selected test modules cannot start:"))
-          refused.mkString("\n") should include("tool.test depends on")
+          val (cannotRun, cannotStart) = run.result.left.getOrElse("").linesIterator.toSeq.span(!_.endsWith("selected test modules cannot start:"))
+          cannotRun.mkString("\n") should include("tool.test depends on")
           cannotStart should contain("  api.test:")
 
           But("`scalatest/test` should not produce any consolidated output")

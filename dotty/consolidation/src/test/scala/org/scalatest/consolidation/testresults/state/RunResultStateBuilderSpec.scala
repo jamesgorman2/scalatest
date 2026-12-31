@@ -63,32 +63,32 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         runOfCoreGiven(consolidation, "run: RunStarting").end()
         consolidation.state.onlyRunOfCoreTest.complete shouldBe true
       }
-      "refuse an event" in {
+      "throw an exception if an event is added" in {
         val run = openRun()
         run.end()
         an[IllegalStateException] should be thrownBy runEventsOf("run: RunStarting").foreach(run.add)
       }
-      "refuse a line" in {
+      "throw an exception if a line is added" in {
         val run = openRun()
         run.end()
         an[IllegalStateException] should be thrownBy run.add(stdout("late"))
       }
-      "refuse a failure" in {
+      "throw an exception if a failure is added" in {
         val run = openRun()
         run.end()
         an[IllegalStateException] should be thrownBy run.addFailure("late")
       }
-      "refuse to end again" in {
+      "throw an exception if it is ended again" in {
         val run = openRun()
         run.end()
         an[IllegalStateException] should be thrownBy run.end()
       }
-      "refuse its worker's end" in {
+      "throw an exception if its worker is recorded as ended" in {
         val run = openRun()
         run.end()
         an[IllegalStateException] should be thrownBy run.workerEnded(resultWithoutEntries)
       }
-      "refuse assigned test classes" in {
+      "throw an exception if assigned test classes are added" in {
         val run = openRun()
         run.end()
         an[IllegalStateException] should be thrownBy run.addAssigned(Vector(TestClassName("samples.CalculatorSuite")))
@@ -99,37 +99,37 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       "release its events" in {
         releasesEvents((consolidation, _) => consolidation.module(core).end()) shouldBe true
       }
-      "refuse an event" in {
+      "throw an exception if an event is added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.module(core).end()
         an[IllegalStateException] should be thrownBy runEventsOf("run: RunStarting").foreach(run.add)
       }
-      "refuse a line" in {
+      "throw an exception if a line is added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.module(core).end()
         an[IllegalStateException] should be thrownBy run.add(stdout("late"))
       }
-      "refuse a failure" in {
+      "throw an exception if a failure is added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.module(core).end()
         an[IllegalStateException] should be thrownBy run.addFailure("late")
       }
-      "refuse to end" in {
+      "throw an exception if it is ended" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.module(core).end()
         an[IllegalStateException] should be thrownBy run.end()
       }
-      "refuse its worker's end" in {
+      "throw an exception if its worker is recorded as ended" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.module(core).end()
         an[IllegalStateException] should be thrownBy run.workerEnded(resultWithoutEntries)
       }
-      "refuse assigned test classes" in {
+      "throw an exception if assigned test classes are added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.module(core).end()
@@ -147,37 +147,37 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       "release its events" in {
         releasesEvents((consolidation, _) => consolidation.end()) shouldBe true
       }
-      "refuse an event" in {
+      "throw an exception if an event is added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.end()
         an[IllegalStateException] should be thrownBy runEventsOf("run: RunStarting").foreach(run.add)
       }
-      "refuse a line" in {
+      "throw an exception if a line is added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.end()
         an[IllegalStateException] should be thrownBy run.add(stdout("late"))
       }
-      "refuse a failure" in {
+      "throw an exception if a failure is added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.end()
         an[IllegalStateException] should be thrownBy run.addFailure("late")
       }
-      "refuse to end" in {
+      "throw an exception if it is ended" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.end()
         an[IllegalStateException] should be thrownBy run.end()
       }
-      "refuse its worker's end" in {
+      "throw an exception if its worker is recorded as ended" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.end()
         an[IllegalStateException] should be thrownBy run.workerEnded(result = None)
       }
-      "refuse assigned test classes" in {
+      "throw an exception if assigned test classes are added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.end()
@@ -194,17 +194,17 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
-      "refuse a missing result after it recorded a result" in {
+      "throw an exception if a missing result is recorded after a result" in {
         val run = openRun()
         run.workerEnded(resultWithoutEntries)
         an[IllegalStateException] should be thrownBy run.workerEnded(result = None)
       }
-      "refuse a result with other entries after it recorded a result" in {
+      "throw an exception if a result with other entries is recorded after a result" in {
         val run = openRun()
         run.workerEnded(resultWithoutEntries)
         an[IllegalStateException] should be thrownBy run.workerEnded(Some(Vector(WorkerResultEntry(TestClassName("samples.CalculatorSuite"), "adds"))))
       }
-      "keep the result that it recorded when it refuses a missing result" in {
+      "keep the result that it recorded when a later missing result makes it throw an exception" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
         run.workerEnded(resultWithoutEntries)

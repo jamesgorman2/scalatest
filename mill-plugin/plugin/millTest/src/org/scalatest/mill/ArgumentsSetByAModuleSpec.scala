@@ -32,21 +32,22 @@ final class ArgumentsSetByAModuleSpec
 
   private val jsonReport: String = "reports/integration.json"
 
-  private final case class RefusedConsolidatedTest(description: String, compile: () => List[Error])
+  private final case class NonCompilingConsolidatedTest(description: String, compile: () => List[Error])
 
-  private val refusedConsolidatedTests: Seq[RefusedConsolidatedTest] = Seq(
-    RefusedConsolidatedTest(
+  private val nonCompilingConsolidatedTests: Seq[NonCompilingConsolidatedTest] = Seq(
+    NonCompilingConsolidatedTest(
       "a `ConsolidatedTest` module with an output argument that shows JSON output",
       () => typeCheckErrors("""Scalatest.Consolidation.select("core.it").o(Scalatest.Consolidation.J)""")
     ),
-    RefusedConsolidatedTest(
+    NonCompilingConsolidatedTest(
       s"a `ConsolidatedTest` module with an output argument that writes JSON output without colour to `$jsonReport`",
       () => typeCheckErrors("""Scalatest.Consolidation.select("core.it").f(Scalatest.Consolidation.J.w, "reports/integration.json")""")
     ),
-    RefusedConsolidatedTest(
+    NonCompilingConsolidatedTest(
       "a `ConsolidatedTest` module that selects the module `core`, which is not a test module, by its reference in the build",
       () => {
-        // The same call compiles when given a test module, so the build is refused because `core` is not a test module.
+        // The same call compiles when given a test module, so the build fails to compile because `core` is not a test
+        // module.
         assertCompiles("""{
           val core: mill.javalib.TestModule = ???
           Scalatest.Consolidation.select(core)
@@ -197,9 +198,9 @@ final class ArgumentsSetByAModuleSpec
       }
     }
 
-    Rule("A `ConsolidatedTest` module that the plugin does not take is refused") {
+    Rule("A `ConsolidatedTest` module that the plugin does not take fails to compile, or fails before any test runs") {
 
-      refusedConsolidatedTests.foreach { example =>
+      nonCompilingConsolidatedTests.foreach { example =>
         Scenario(s"A build defining a `ConsolidatedTest` module that the plugin does not take fails to compile: ${example.description}") {
           Given(s"the build defines ${example.description}")
 

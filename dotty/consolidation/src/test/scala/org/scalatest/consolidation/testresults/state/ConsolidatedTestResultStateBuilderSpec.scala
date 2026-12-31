@@ -160,22 +160,22 @@ final class ConsolidatedTestResultStateBuilderSpec extends AnyWordSpec with shou
         consolidation.end()
         consolidation.state.complete shouldBe true
       }
-      "refuse to end again" in {
+      "throw an exception if it is ended again" in {
         val consolidation = started()
         consolidation.end()
         an[IllegalStateException] should be thrownBy consolidation.end()
       }
-      "refuse a selector" in {
+      "throw an exception if a selector is added" in {
         val consolidation = started()
         consolidation.end()
         an[IllegalStateException] should be thrownBy consolidation.add(ModuleSelector("core", Vector(core)))
       }
-      "refuse a line" in {
+      "throw an exception if a line is added" in {
         val consolidation = started()
         consolidation.end()
         an[IllegalStateException] should be thrownBy consolidation.add(stdout("late"))
       }
-      "refuse a line for a module or the root, whether the module has ended, is open or does not exist" in {
+      "throw an exception if a line is added for a module or the root, whether the module has ended, is open or does not exist" in {
         val consolidation = started()
         consolidation.module(core).end()
         consolidation.module(api)
@@ -185,7 +185,7 @@ final class ConsolidatedTestResultStateBuilderSpec extends AnyWordSpec with shou
         }
         consolidation.state.modules.map(_.name) shouldBe Vector(api, core)
       }
-      "refuse a failure" in {
+      "throw an exception if a failure is added" in {
         val consolidation = started()
         consolidation.end()
         an[IllegalStateException] should be thrownBy consolidation.addFailure("late")
@@ -196,12 +196,12 @@ final class ConsolidatedTestResultStateBuilderSpec extends AnyWordSpec with shou
         consolidation.end()
         consolidation.module(core) should be theSameInstanceAs module
       }
-      "refuse a module that does not exist" in {
+      "throw an exception if the builder of a module that does not exist is asked for" in {
         val consolidation = started()
         consolidation.end()
         an[IllegalStateException] should be thrownBy consolidation.module(core)
       }
-      "not add a module it refuses" in {
+      "not add a module that does not exist when its builder is asked for" in {
         val consolidation = started()
         consolidation.end()
         an[IllegalStateException] should be thrownBy consolidation.module(core)

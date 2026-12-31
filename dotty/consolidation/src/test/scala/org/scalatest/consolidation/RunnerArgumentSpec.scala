@@ -15,7 +15,7 @@ final class RunnerArgumentSpec extends AnyWordSpec with should.Matchers {
     }
 
     "asked for with a relative path" should {
-      "be refused, naming the path" in {
+      "throw an IllegalArgumentException naming the path" in {
         the[IllegalArgumentException] thrownBy RunnerArgument.forEventLogFile(Paths.get("events.log")) should have message
           "requirement failed: the event log file's path must be absolute, but was events.log"
       }

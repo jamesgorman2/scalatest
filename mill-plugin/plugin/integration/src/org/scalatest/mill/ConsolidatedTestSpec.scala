@@ -8,13 +8,13 @@ import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.ConsolidatedTest
 
 @ConsolidatedTest
-final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedConsolidatedTestsCompile)
+final class ConsolidatedTestSpec(compileOfNonCompilingDefinitions: => CompileOfNonCompilingDefinitions)
     extends AnyFeatureSpec
     with GivenWhenThen
     with GherkinKeywords
     with should.Matchers
     with SharedFixtureBuilds
-    with RefusedConsolidatedTestBuilds {
+    with NonCompilingConsolidatedTestBuilds {
 
   private val consolidatedTestFolder: os.SubPath = os.sub / "out" / integrationTests.value
 
@@ -41,11 +41,11 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
       )
     )(_ => ())
 
-  private final case class RefusedConsolidatedTest(description: String, definition: RefusedConsolidatedTestDefinition)
+  private final case class NonCompilingConsolidatedTest(description: String, definition: NonCompilingConsolidatedTestDefinition)
 
-  private val refusedConsolidatedTests: Seq[RefusedConsolidatedTest] = Seq(
-    RefusedConsolidatedTest("a test module that also extends `ConsolidatedTest`", RefusedConsolidatedTestDefinition.TestModuleTraitBeforeTheConsolidatedTestTrait),
-    RefusedConsolidatedTest("a `ConsolidatedTest` module with a command named `consolidated` that takes no parameters", RefusedConsolidatedTestDefinition.CommandNamedConsolidatedWithoutParameters)
+  private val nonCompilingConsolidatedTests: Seq[NonCompilingConsolidatedTest] = Seq(
+    NonCompilingConsolidatedTest("a test module that also extends `ConsolidatedTest`", NonCompilingConsolidatedTestDefinition.TestModuleTraitBeforeTheConsolidatedTestTrait),
+    NonCompilingConsolidatedTest("a `ConsolidatedTest` module with a command named `consolidated` that takes no parameters", NonCompilingConsolidatedTestDefinition.CommandNamedConsolidatedWithoutParameters)
   )
 
   private final case class OutputWithoutPath(reporter: OutputReporter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
@@ -144,17 +144,17 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
       }
     }
 
-    Rule("A `ConsolidatedTest` module that the plugin does not take is refused") {
+    Rule("A `ConsolidatedTest` module that the plugin does not take fails to compile, or fails before any test runs") {
 
-      refusedConsolidatedTests.foreach { example =>
+      nonCompilingConsolidatedTests.foreach { example =>
         Scenario(s"A build defining a `ConsolidatedTest` module that the plugin does not take fails to compile: ${example.description}") {
           Given(s"the build defines ${example.description}")
 
           When("Priya compiles the build")
-          val compile = refusedConsolidatedTestsCompile
+          val compile = compileOfNonCompilingDefinitions
 
           Then("the build should fail to compile")
-          shouldBeRefused(compile, example.definition)
+          shouldFailToCompile(compile, example.definition)
         }
       }
     }
@@ -211,7 +211,7 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
   private def whenPriyaRunsTheConsolidatedTestModuleWithAFurtherArgument(build: FixtureBuild, argument: String): MillCommandResult = {
     When(s"Priya runs `mill $integrationTests $argument`")
     val result = build.runMill(integrationTests.value, argument)
-    shouldRefuseTheFurtherArgument(result, argument)
+    shouldReportTheFurtherArgumentAsUnknown(result, argument)
     result
   }
 }

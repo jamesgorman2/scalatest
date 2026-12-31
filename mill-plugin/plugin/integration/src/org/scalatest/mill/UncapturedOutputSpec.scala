@@ -8,9 +8,9 @@ import org.scalatest.mill.tags.Capture
 final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with CapturedOutputBuilds {
 
   "Output that scalatest/test does not capture" - {
-    "reaches Mill's console outside any consolidated output, when the check wrote it and scalatest/test then refused the module" in {
+    "reaches Mill's console outside any consolidated output, when the check wrote it and then found that scalatest/test cannot run the module" in {
       val result = withCapturedOutputFixture { fixture =>
-        fixture.checkWritesTheLineThenScalatestTestRefusesTheModule("resolving core.test")
+        fixture.checkWritesTheLineThenFindsThatScalatestTestCannotRunTheModule("resolving core.test")
         fixture.runScalatestTestOn("core.test")
       }
 

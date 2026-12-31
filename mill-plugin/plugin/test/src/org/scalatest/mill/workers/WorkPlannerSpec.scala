@@ -229,7 +229,7 @@ final class WorkPlannerSpec extends AnyWordSpec with should.Matchers {
       foldersOf(planWithoutDiscovery(Seq(Seq(className), Seq("samples.A1"))))
 
     "the class name would place the folder outside the module directory" should {
-      "be refused" in {
+      "make planning throw an exception" in {
         for (className <- Seq("..", "../../elsewhere")) {
           an[IllegalArgumentException] should be thrownBy foldersOfForkGroupsLedBy(className)
         }
@@ -237,7 +237,7 @@ final class WorkPlannerSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the class name names no folder" should {
-      "be refused" in {
+      "make planning throw an exception" in {
         for (className <- Seq("", ".")) {
           an[IllegalArgumentException] should be thrownBy foldersOfForkGroupsLedBy(className)
         }
@@ -245,19 +245,19 @@ final class WorkPlannerSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the class name holds a separator" should {
-      "be refused" in {
+      "make planning throw an exception" in {
         for (separator <- Set("/", File.separator)) {
           an[IllegalArgumentException] should be thrownBy foldersOfForkGroupsLedBy(s"samples${separator}B1")
         }
       }
 
-      "be refused when the separator ends the class name" in {
+      "make planning throw an exception when the separator ends the class name" in {
         an[IllegalArgumentException] should be thrownBy foldersOfForkGroupsLedBy("samples.B1/")
       }
     }
 
     "the class name is an absolute path" should {
-      "be refused" in {
+      "make planning throw an exception" in {
         an[IllegalArgumentException] should be thrownBy foldersOfForkGroupsLedBy((os.root / "elsewhere").toString)
       }
     }

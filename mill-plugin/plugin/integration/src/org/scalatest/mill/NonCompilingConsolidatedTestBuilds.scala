@@ -5,12 +5,12 @@ import org.scalatest.matchers.should
 import scala.util.matching.Regex
 
 /**
- * The code of a `ConsolidatedTest` module definition that the plugin refuses, and of a near-copy that differs only in the
- * reserved name or the test module trait.
+ * The code of a `ConsolidatedTest` module definition that does not compile, and of a near-copy that compiles. The
+ * near-copy differs only in the reserved name or the test module trait.
  */
-final case class RefusedConsolidatedTestCode(refused: String, nearCopy: String)
+final case class NonCompilingConsolidatedTestCode(nonCompiling: String, nearCopy: String)
 
-object RefusedConsolidatedTestCode {
+object NonCompilingConsolidatedTestCode {
 
   private val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
 
@@ -19,15 +19,15 @@ object RefusedConsolidatedTestCode {
       member: ChildName => ConsolidatedTestMember,
       nearCopyName: ChildName,
       reservedName: ChildName
-  ): RefusedConsolidatedTestCode = {
+  ): NonCompilingConsolidatedTestCode = {
     def consolidatedTestWith(memberName: ChildName): String =
       ConsolidatedTestDefinition.code(name, ConsolidatedTestParents.onlyTheConsolidatedTestTrait, Seq(member(memberName)), argumentsSelectingCoreIt)
-    RefusedConsolidatedTestCode(refused = consolidatedTestWith(reservedName), nearCopy = consolidatedTestWith(nearCopyName))
+    NonCompilingConsolidatedTestCode(nonCompiling = consolidatedTestWith(reservedName), nearCopy = consolidatedTestWith(nearCopyName))
   }
 
-  def ofATestModuleThatIsAConsolidatedTest(name: ConsolidatedTestName, order: TestModuleTraitOrder): RefusedConsolidatedTestCode =
-    RefusedConsolidatedTestCode(
-      refused = consolidatedTestInASampleModule(name, ConsolidatedTestParents.withSampleTests(order)),
+  def ofATestModuleThatIsAConsolidatedTest(name: ConsolidatedTestName, order: TestModuleTraitOrder): NonCompilingConsolidatedTestCode =
+    NonCompilingConsolidatedTestCode(
+      nonCompiling = consolidatedTestInASampleModule(name, ConsolidatedTestParents.withSampleTests(order)),
       nearCopy = consolidatedTestInASampleModule(name, ConsolidatedTestParents.onlyTheConsolidatedTestTrait)
     )
 
@@ -41,11 +41,11 @@ object RefusedConsolidatedTestCode {
     ).mkString("\n")
 }
 
-enum RefusedConsolidatedTestDefinition(val code: RefusedConsolidatedTestCode) {
+enum NonCompilingConsolidatedTestDefinition(val code: NonCompilingConsolidatedTestCode) {
 
   case ChildModuleNamedConsolidated
-      extends RefusedConsolidatedTestDefinition(
-        RefusedConsolidatedTestCode.withAReservedName(
+      extends NonCompilingConsolidatedTestDefinition(
+        NonCompilingConsolidatedTestCode.withAReservedName(
           ConsolidatedTestName("childModuleNamedConsolidated"),
           ConsolidatedTestMember.childModule,
           nearCopyName = ChildName("reports"),
@@ -54,8 +54,8 @@ enum RefusedConsolidatedTestDefinition(val code: RefusedConsolidatedTestCode) {
       )
 
   case TaskNamedConsolidated
-      extends RefusedConsolidatedTestDefinition(
-        RefusedConsolidatedTestCode.withAReservedName(
+      extends NonCompilingConsolidatedTestDefinition(
+        NonCompilingConsolidatedTestCode.withAReservedName(
           ConsolidatedTestName("taskNamedConsolidated"),
           ConsolidatedTestMember.task,
           nearCopyName = ChildName("summary"),
@@ -64,8 +64,8 @@ enum RefusedConsolidatedTestDefinition(val code: RefusedConsolidatedTestCode) {
       )
 
   case CommandNamedConsolidatedWithoutParameters
-      extends RefusedConsolidatedTestDefinition(
-        RefusedConsolidatedTestCode.withAReservedName(
+      extends NonCompilingConsolidatedTestDefinition(
+        NonCompilingConsolidatedTestCode.withAReservedName(
           ConsolidatedTestName("commandNamedConsolidated"),
           ConsolidatedTestMember.commandWithoutParameters,
           nearCopyName = ChildName("summarise"),
@@ -74,43 +74,43 @@ enum RefusedConsolidatedTestDefinition(val code: RefusedConsolidatedTestCode) {
       )
 
   case TestModuleTraitBeforeTheConsolidatedTestTrait
-      extends RefusedConsolidatedTestDefinition(
-        RefusedConsolidatedTestCode.ofATestModuleThatIsAConsolidatedTest(ConsolidatedTestName("testModuleTraitFirst"), TestModuleTraitOrder.BeforeTheConsolidatedTestTrait)
+      extends NonCompilingConsolidatedTestDefinition(
+        NonCompilingConsolidatedTestCode.ofATestModuleThatIsAConsolidatedTest(ConsolidatedTestName("testModuleTraitFirst"), TestModuleTraitOrder.BeforeTheConsolidatedTestTrait)
       )
 
   case TestModuleTraitAfterTheConsolidatedTestTrait
-      extends RefusedConsolidatedTestDefinition(
-        RefusedConsolidatedTestCode.ofATestModuleThatIsAConsolidatedTest(ConsolidatedTestName("testModuleTraitLast"), TestModuleTraitOrder.AfterTheConsolidatedTestTrait)
+      extends NonCompilingConsolidatedTestDefinition(
+        NonCompilingConsolidatedTestCode.ofATestModuleThatIsAConsolidatedTest(ConsolidatedTestName("testModuleTraitLast"), TestModuleTraitOrder.AfterTheConsolidatedTestTrait)
       )
 }
 
-/** The one compile that every refusal test reads. */
-final case class RefusedConsolidatedTestsCompile(result: MillCommandResult, linesOfEachDefinition: Map[RefusedConsolidatedTestDefinition, Range]) {
+/** The one compile that every test of a non-compiling definition reads. */
+final case class CompileOfNonCompilingDefinitions(result: MillCommandResult, linesOfEachDefinition: Map[NonCompilingConsolidatedTestDefinition, Range]) {
 
   def buildFileLinesWithAnError: Set[Int] =
-    RefusedConsolidatedTestsCompile.errorPosition.findAllMatchIn(result.consoleText).map(_.group(1).toInt).toSet
+    CompileOfNonCompilingDefinitions.errorPosition.findAllMatchIn(result.consoleText).map(_.group(1).toInt).toSet
 }
 
-object RefusedConsolidatedTestsCompile {
+object CompileOfNonCompilingDefinitions {
 
   // Matches the build file line and column that Mill gives for each compile error, not the compiler's message.
   private val errorPosition: Regex = """\[error\] build\.mill:(\d+):\d+""".r
 }
 
-trait RefusedConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: should.Matchers =>
+trait NonCompilingConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: should.Matchers =>
 
-  // The compiler's override checks report every refused definition in one compile. The rest of the build does not use
-  // a definition's names. So the near-copies compiling shows that each refused definition fails only because of its
-  // reserved name or its test module trait.
-  protected def compileWithEveryRefusedDefinition(build: FixtureBuild): RefusedConsolidatedTestsCompile = {
-    val definitions = RefusedConsolidatedTestDefinition.values.toSeq
+  // The compiler's override checks report every non-compiling definition in one compile. The rest of the build does not
+  // use a definition's names. So the near-copies compiling shows that each non-compiling definition fails only because
+  // of its reserved name or its test module trait.
+  protected def compileWithEveryNonCompilingDefinition(build: FixtureBuild): CompileOfNonCompilingDefinitions = {
+    val definitions = NonCompilingConsolidatedTestDefinition.values.toSeq
     val unchanged = build.buildText
     definitions.foreach(definition => build.appendToBuild(definition.code.nearCopy))
     build.compile()
     build.editBuild(_ => unchanged)
-    definitions.foreach(definition => build.appendToBuild(definition.code.refused))
+    definitions.foreach(definition => build.appendToBuild(definition.code.nonCompiling))
     val buildText = build.buildText
-    RefusedConsolidatedTestsCompile(build.tryCompile(), definitions.map(definition => definition -> linesOf(buildText, definition.code.refused)).toMap)
+    CompileOfNonCompilingDefinitions(build.tryCompile(), definitions.map(definition => definition -> linesOf(buildText, definition.code.nonCompiling)).toMap)
   }
 
   private def linesOf(buildText: String, code: String): Range = {
@@ -120,7 +120,7 @@ trait RefusedConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: shoul
     firstLine until firstLine + code.linesIterator.size
   }
 
-  protected def shouldBeRefused(compile: RefusedConsolidatedTestsCompile, definition: RefusedConsolidatedTestDefinition): Unit =
+  protected def shouldFailToCompile(compile: CompileOfNonCompilingDefinitions, definition: NonCompilingConsolidatedTestDefinition): Unit =
     withClue(compile.result.debugString) {
       compile.result.succeeded shouldBe false
       compile.buildFileLinesWithAnError should contain atLeastOneElementOf compile.linesOfEachDefinition(definition)
