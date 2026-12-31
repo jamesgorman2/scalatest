@@ -112,7 +112,7 @@ The facts for the fourth step are:
 
 (`SPECIFICATION-SCENARIOS.md` S-013 to S-018, S-024, S-034.)
 
-**`ModuleTestClasses`** (new, `testresults/state/`) holds a module's planned classes, the classes assigned to workers without a run, the messages of unreadable assignments and each run's `RunTestClasses`. It gives the classes that are not run, each with its reason, and the failure to attach, if there is one. It is a function of those facts and of `halted`, so it is tested without the builders or the plugin.
+**`ModuleTestClasses`** (new, `testresults/state/`) holds a module's planned classes, the classes assigned to workers without a run, the messages of unreadable assignments, the `halted` value given to `workersEnded`, and each run's `RunTestClasses`. It gives the classes that are not run, each with its reason, and the failure to attach, if there is one. It is a function of those facts, so it is tested without the builders or the plugin.
 
 A test class is *reported as a suite* where a `structure` of any of the module's runs names it as the class of a suite, nested suites included, or as the test class that a top-level suite was built from. For each planned class that no run ran or reported as a suite, `ModuleTestClasses` finds the outcomes in `SPECIFICATION.md` § Scope, "Test classes that no run ran", in the order of that list, from these facts:
 
