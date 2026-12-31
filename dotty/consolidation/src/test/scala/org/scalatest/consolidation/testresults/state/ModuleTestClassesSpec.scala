@@ -20,7 +20,13 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
 
   private def moduleOf(runs: RunTestClasses*): ModuleTestClasses = ModuleTestClasses.none.copy(planned = Set(ledger), runs = runs.toVector)
 
-  private def reasonsListed(module: ModuleTestClasses, halted: Boolean = false): Vector[NotRunReason] = module.decide(halted).notRun.map(_.reason)
+  private def reasonsListed(module: ModuleTestClasses, halted: Boolean = false): Vector[NotRunReason] =
+    notRunAndFailure(module, halted)._1.map(_.reason)
+
+  private def notRunAndFailure(module: ModuleTestClasses, halted: Boolean): (Vector[TestClassNotRun], Option[String]) = {
+    val ended = module.copy(haltedWhenWorkersEnded = Some(halted))
+    (ended.notRun, ended.failure)
+  }
 
   "A module's test classes" when {
 
@@ -82,20 +88,20 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
       val unreadable = moduleOf().copy(planned = Set(ledger, invoice), unreadableAssignments = Vector("claim.log is locked"))
 
       "give a failure that names each test class with no known worker, and not list it, even if the build tool had halted" in {
-        unreadable.decide(halted = true) shouldBe TestClassesDecision(
+        notRunAndFailure(unreadable, halted = true) shouldBe ((
           Vector.empty,
           Some("Could not find out which test classes did not run: samples.InvoiceSuite, samples.LedgerSuite\nclaim.log is locked")
-        )
+        ))
       }
       "give the message of each such worker in the failure" in {
-        unreadable.copy(unreadableAssignments = Vector("claim.log is locked", "claim.log is missing")).decide(halted = false).failure.map(_.linesIterator.drop(1).toVector) shouldBe
+        unreadable.copy(unreadableAssignments = Vector("claim.log is locked", "claim.log is missing")).failure.map(_.linesIterator.drop(1).toVector) shouldBe
           Some(Vector("claim.log is locked", "claim.log is missing"))
       }
       "still list a test class that is assigned to another worker, and not name it in the failure" in {
-        unreadable.copy(runs = Vector(stopped)).decide(halted = false) shouldBe TestClassesDecision(
+        notRunAndFailure(unreadable.copy(runs = Vector(stopped)), halted = false) shouldBe ((
           Vector(TestClassNotRun(ledger, NotRunReason.RunStopped)),
           Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
-        )
+        ))
       }
       for (
         (listedAs, condition, isHalted, reason) <- Vector(
@@ -104,21 +110,21 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
         )
       ) {
         s"list a test class as $listedAs, and not name it in the failure, if the worker's halted run recorded it as not run and $condition" in {
-          unreadable.copy(runs = Vector(halted.copy(assigned = Set.empty))).decide(isHalted) shouldBe TestClassesDecision(
+          notRunAndFailure(unreadable.copy(runs = Vector(halted.copy(assigned = Set.empty))), halted = isHalted) shouldBe ((
             Vector(TestClassNotRun(ledger, reason)),
             Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
-          )
+          ))
         }
       }
       "not list a test class that a run ran, or name it in the failure, even if it has no known worker" in {
         val ranLedger = completed.copy(assigned = Set.empty, ran = Set(ledger))
-        unreadable.copy(runs = Vector(ranLedger)).decide(halted = false) shouldBe TestClassesDecision(
+        notRunAndFailure(unreadable.copy(runs = Vector(ranLedger)), halted = false) shouldBe ((
           Vector.empty,
           Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
-        )
+        ))
       }
       "give no failure if every planned test class has a known worker" in {
-        unreadable.copy(assignedWithoutRun = Set(ledger, invoice)).decide(halted = false).failure shouldBe None
+        unreadable.copy(assignedWithoutRun = Set(ledger, invoice)).failure shouldBe None
       }
     }
   }

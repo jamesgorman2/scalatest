@@ -4,6 +4,18 @@ import java.time.Instant
 import org.scalatest.consolidation.{ CapturedIO, ModuleName, Worker }
 import org.scalatest.events.TestClassName
 
+/**
+ * Records the result of one module.
+ *
+ * Once the module's test workers, the module or the consolidation have ended, the module's state contains:
+ *
+ *  - each planned test class that is not run, with the reason;
+ *  - if the test classes assigned to a test worker are unknown, a failure that names each planned test class that no run
+ *    ran or reported as a suite, and that is not known to be assigned to any test worker. The failure contains every
+ *    message given to `addUnreadableAssignment`.
+ *
+ * The state of a module that ends as not run contains neither.
+ */
 trait ModuleResultStateBuilder extends AddIO {
 
   /**
@@ -32,19 +44,15 @@ trait ModuleResultStateBuilder extends AddIO {
    * Ends a module that the build tool did not start because of a failure elsewhere. Its outcome is `NotRun`, with the
    * reason `HaltOnFailure`. Records an end time but not a start time.
    *
-   * @throws java.lang.IllegalStateException if the module has started or has a failure attached, or if the module or
-   *                                         the consolidation has ended
+   * @throws java.lang.IllegalStateException if the module has started or has a failure, or if the module or the
+   *                                         consolidation has ended
    */
   def endAsNotRun(): Unit
 
   /**
    * Adds planned test classes: those that the module is to run. The module need not have started.
    *
-   * What became of each planned test class is decided once, when `workersEnded` is called or when the module or the
-   * consolidation ends, whichever is first. If the module ends as not run, its planned test classes are not shown.
-   *
-   * @throws java.lang.IllegalStateException if what became of the test classes is already decided, or if the module or
-   *                                         the consolidation has ended
+   * @throws java.lang.IllegalStateException if the workers, the module or the consolidation have ended
    */
   private[scalatest] def addTestClasses(classes: Iterable[TestClassName]): Unit
 
@@ -52,29 +60,25 @@ trait ModuleResultStateBuilder extends AddIO {
    * Adds the test classes assigned to a test worker in which no run existed, such as one whose process ended before its
    * run started.
    *
-   * @throws java.lang.IllegalStateException if what became of the test classes is already decided, or if the module or
-   *                                         the consolidation has ended
+   * @throws java.lang.IllegalStateException if the workers, the module or the consolidation have ended
    */
   private[scalatest] def addAssignedWithoutRun(classes: Iterable[TestClassName]): Unit
 
   /**
-   * Records that the test classes assigned to one test worker are unknown. A failure that contains the message is
-   * attached only when what became of the planned test classes is decided, and only if some of them cannot be accounted
-   * for.
+   * Records that the test classes assigned to one test worker are unknown.
    *
    * @param message why the test classes are unknown
-   * @throws java.lang.IllegalStateException if what became of the test classes is already decided, or if the module or
-   *                                         the consolidation has ended
+   * @throws java.lang.IllegalStateException if the workers, the module or the consolidation have ended
    */
   private[scalatest] def addUnreadableAssignment(message: String): Unit
 
   /**
-   * Records that the module's last test worker has ended, and decides what became of each planned test class. Before
-   * calling this, end every run of the module, and give the assigned test classes of every test worker.
+   * Records that the module's last test worker has ended. Before calling this, end every run of the module, and add the
+   * test classes assigned to every test worker.
    *
    * @param halted true if the build tool had halted on a failure by then
-   * @throws java.lang.IllegalStateException if a run of the module has not ended, if what became of the test classes is
-   *                                         already decided, or if the module or the consolidation has ended
+   * @throws java.lang.IllegalStateException if a run of the module has not ended, or if the workers, the module or the
+   *                                         consolidation have ended
    */
   private[scalatest] def workersEnded(halted: Boolean): Unit
 
@@ -89,8 +93,7 @@ trait ModuleResultStateBuilder extends AddIO {
    * Adds a run and returns its builder.
    *
    * @param worker the test worker of the run, if it has one
-   * @throws java.lang.IllegalStateException if `workersEnded` was called, or if the module or the consolidation has
-   *                                         ended
+   * @throws java.lang.IllegalStateException if the workers, the module or the consolidation have ended
    */
   def addRun(worker: Option[Worker]): RunResultStateBuilder
 
@@ -131,19 +134,22 @@ object ModuleResultStateBuilder {
       )
     private var runs = Vector.empty[RunResultStateBuilder.Impl]
     private var testClasses = ModuleTestClasses.none
-    private var testClassesAreDecided = false
 
-    private[state] def state: ModuleResultState = module.copy(runs = runs.map(_.state))
+    private[state] def state: ModuleResultState = {
+      val toReport = testClassesToReport
+      module.copy(
+        attachments = toReport.failure.fold(module.attachments)(module.attachments.withFailure),
+        runs = runs.map(_.state),
+        testClassesNotRun = toReport.notRun
+      )
+    }
 
     private[state] def openRuns: Vector[RunResultStateBuilder.Impl] = runs.filter(_.isOpen)
 
     private[state] def isEnded: Boolean = module.complete
 
     /** Every run of the module must be closed. */
-    private[state] def markConsolidationEnded(): Unit = {
-      module = module.copy(consolidationEndedFirst = true)
-      decideTestClassesIfUndecided()
-    }
+    private[state] def markConsolidationEnded(): Unit = module = module.copy(consolidationEndedFirst = true)
 
     // `now` must be called while the consolidation's lock is held, so that a later write cannot record an earlier time.
     def start(): Unit = updateStateWith { module = module.copy(duration = TimeRange.startingAt(now())) }
@@ -159,10 +165,10 @@ object ModuleResultStateBuilder {
     def endAsNotRun(): Unit =
       updateStateWith {
         requireNotStarted()
-        if (module.attachments.failures.nonEmpty) {
-          throw new IllegalStateException(s"a failure is attached to the module ${name.value}")
+        if (state.attachments.failures.nonEmpty) {
+          throw new IllegalStateException(s"the module ${name.value} has a failure")
         }
-        endWith(module.copy(endedAsNotRun = true, testClassesNotRun = Vector.empty))
+        endWith(module.copy(endedAsNotRun = true))
       }
 
     private[scalatest] def addTestClasses(classes: Iterable[TestClassName]): Unit =
@@ -175,12 +181,11 @@ object ModuleResultStateBuilder {
       updateTestClassesWith(testClasses.copy(unreadableAssignments = testClasses.unreadableAssignments :+ message))
 
     private[scalatest] def workersEnded(halted: Boolean): Unit =
-      updateStateWith {
-        requireTestClassesUndecided()
+      updateTestClassesWith {
         if (openRuns.nonEmpty) {
           throw new IllegalStateException(s"a run of the module ${name.value} has not ended")
         }
-        decideTestClasses(halted)
+        testClasses.copy(haltedWhenWorkersEnded = Some(halted))
       }
 
     def noTestsMatched(): Unit = updateStateWith { module = module.copy(noTestsMatched = true) }
@@ -188,7 +193,7 @@ object ModuleResultStateBuilder {
     def addRun(worker: Option[Worker]): RunResultStateBuilder = {
       val run = new RunResultStateBuilder.Impl(worker, updateStateWith)
       updateStateWith {
-        requireTestClassesUndecided()
+        requireWorkersNotEnded()
         runs = (runs :+ run).sortBy(_.worker)(ModuleResultStateBuilder.runOrder)
         runs.zipWithIndex.foreach((numbered, index) => numbered.renumber(RunNumber(index + 1)))
       }
@@ -203,33 +208,24 @@ object ModuleResultStateBuilder {
       val ended = finalState.copy(duration = finalState.duration.end(now()))
       RunResultStateBuilder.closeAsNotEnded(openRuns)
       module = ended
-      decideTestClassesIfUndecided()
     }
 
     private def updateTestClassesWith(changed: => ModuleTestClasses): Unit =
       updateStateWith {
-        requireTestClassesUndecided()
+        requireWorkersNotEnded()
         testClasses = changed
       }
 
-    private def requireTestClassesUndecided(): Unit =
-      if (testClassesAreDecided) {
-        throw new IllegalStateException(s"what became of the test classes of the module ${name.value} is already decided")
+    private def requireWorkersNotEnded(): Unit =
+      if (testClasses.workersHaveEnded) {
+        throw new IllegalStateException(s"the workers of the module ${name.value} have ended")
       }
 
-    private def decideTestClassesIfUndecided(): Unit =
-      if (!testClassesAreDecided && !module.endedAsNotRun) {
-        decideTestClasses(halted = false)
-      }
-
-    private def decideTestClasses(halted: Boolean): Unit = {
-      val decision = testClasses.copy(runs = runs.map(_.testClasses)).decide(halted)
-      module = module.copy(
-        testClassesNotRun = decision.notRun,
-        attachments = decision.failure.fold(module.attachments)(module.attachments.withFailure)
-      )
-      testClassesAreDecided = true
-    }
+    private def testClassesToReport: ModuleTestClasses =
+      if (!module.endedAsNotRun && (testClasses.workersHaveEnded || module.complete || module.consolidationEndedFirst))
+        testClasses.copy(runs = runs.map(_.testClasses))
+      else
+        ModuleTestClasses.none
 
     private def updateStateWith(change: => Unit): Unit =
       updateRootStateWith {

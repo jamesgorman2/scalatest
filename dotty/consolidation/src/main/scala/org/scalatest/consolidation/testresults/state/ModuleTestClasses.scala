@@ -6,30 +6,34 @@ import org.scalatest.events.TestClassName
 /**
  * What is known of a module's test classes.
  *
- * @param planned               the test classes that the module was to run
- * @param assignedWithoutRun    the test classes assigned to a worker in which no run existed
- * @param unreadableAssignments for each worker whose assigned test classes are unknown, the message that says why
- * @param runs                  what each of the module's runs says of its test classes
+ * @param planned                the test classes that the module is to run
+ * @param assignedWithoutRun     the test classes assigned to a worker in which no run existed
+ * @param unreadableAssignments  for each worker whose assigned test classes are unknown, the message that says why
+ * @param haltedWhenWorkersEnded true if the build tool had halted on a failure when the module's last worker ended. Empty
+ *                               if the workers have not ended.
+ * @param runs                   what each of the module's runs says of its test classes
  */
 private[state] final case class ModuleTestClasses(
   planned: Set[TestClassName],
   assignedWithoutRun: Set[TestClassName],
   unreadableAssignments: Vector[String],
+  haltedWhenWorkersEnded: Option[Boolean],
   runs: Vector[RunTestClasses]
 ) {
 
-  /**
-   * Decides what became of each planned test class that no run ran or reported as a suite.
-   *
-   * @param halted true if the build tool had halted on a failure when the module's last worker ended
-   */
-  def decide(halted: Boolean): TestClassesDecision = {
-    val neitherRanNorReported = planned.filterNot(testClass => runs.exists(_.ranOrReported(testClass))).toVector.sortBy(_.value)
-    val (unaccountedFor, accountedFor) = neitherRanNorReported.partition(isUnaccountedFor)
-    TestClassesDecision(
-      accountedFor.flatMap(testClass => notRunReasonOf(testClass, halted).map(TestClassNotRun(testClass, _))),
-      Option.when(unaccountedFor.nonEmpty)(failureNaming(unaccountedFor))
-    )
+  private lazy val neitherRanNorReported: Vector[TestClassName] =
+    planned.filterNot(testClass => runs.exists(_.ranOrReported(testClass))).toVector.sortBy(_.value)
+
+  def workersHaveEnded: Boolean = haltedWhenWorkersEnded.nonEmpty
+
+  /** The planned test classes that are not run, ordered by class name. */
+  def notRun: Vector[TestClassNotRun] =
+    neitherRanNorReported.filterNot(isUnaccountedFor).flatMap(testClass => notRunReasonOf(testClass).map(TestClassNotRun(testClass, _)))
+
+  /** The message of a failure that names each planned test class that cannot be accounted for, if there are any. */
+  def failure: Option[String] = {
+    val unaccountedFor = neitherRanNorReported.filter(isUnaccountedFor)
+    Option.when(unaccountedFor.nonEmpty)(failureNaming(unaccountedFor))
   }
 
   private def isUnaccountedFor(testClass: TestClassName): Boolean = unreadableAssignments.nonEmpty && !isAssigned(testClass)
@@ -39,10 +43,10 @@ private[state] final case class ModuleTestClasses(
   private def runsAssigned(testClass: TestClassName): Vector[RunTestClasses] = runs.filter(_.isKnownToBeAssigned(testClass))
 
   /** Empty if the test class was assigned only to workers whose runs completed. */
-  private def notRunReasonOf(testClass: TestClassName, halted: Boolean): Option[NotRunReason] = {
+  private def notRunReasonOf(testClass: TestClassName): Option[NotRunReason] = {
     val assignedRuns = runsAssigned(testClass)
     val hadWorkerWithoutRun = assignedWithoutRun.contains(testClass)
-    if (halted && !hadWorkerWithoutRun && assignedRuns.forall(_.notRun.contains(testClass)))
+    if (haltedWhenWorkersEnded.contains(true) && !hadWorkerWithoutRun && assignedRuns.forall(_.notRun.contains(testClass)))
       Some(NotRunReason.HaltOnFailure)
     else if (hadWorkerWithoutRun || assignedRuns.isEmpty || !assignedRuns.forall(_.endedNormally))
       Some(NotRunReason.CouldNotStart)
@@ -56,11 +60,5 @@ private[state] final case class ModuleTestClasses(
 
 private[state] object ModuleTestClasses {
 
-  val none: ModuleTestClasses = ModuleTestClasses(Set.empty, Set.empty, Vector.empty, Vector.empty)
+  val none: ModuleTestClasses = ModuleTestClasses(Set.empty, Set.empty, Vector.empty, haltedWhenWorkersEnded = None, runs = Vector.empty)
 }
-
-/**
- * @param notRun  the test classes that are not run, ordered by class name
- * @param failure the message of the failure to attach to the module, if some test classes cannot be accounted for
- */
-private[state] final case class TestClassesDecision(notRun: Vector[TestClassNotRun], failure: Option[String])

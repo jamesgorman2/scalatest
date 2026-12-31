@@ -36,8 +36,6 @@ private[mill] trait RunnableModule {
    *  - If the test classes assigned to a test worker cannot be read, and no test worker is known to have been assigned the
    *    test class, the module fails, and the failure names the test class.
    *
-   * `ModuleResultStateBuilder.addTestClasses` says when this is decided.
-   *
    * If a test class is recorded as not run, the module does not fail because it returned no tests. Its outcome is also
    * not "no tests matched".
    *

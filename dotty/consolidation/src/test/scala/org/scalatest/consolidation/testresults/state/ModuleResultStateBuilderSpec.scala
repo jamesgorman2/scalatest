@@ -363,7 +363,24 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         (failuresBefore, consolidation.state.coreTest.attachments.failures) shouldBe
           ((Vector.empty, Vector("Could not find out which test classes did not run: samples.StackSuite\nclaim.log is locked")))
       }
-      "keep what was decided when it ends" in {
+      "throw an exception if it is ended as not run and a test class cannot be accounted for" in {
+        val module = started().module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addUnreadableAssignment("claim.log is locked")
+        module.workersEnded(halted = true)
+        an[IllegalStateException] should be thrownBy module.endAsNotRun()
+      }
+      "give the failure for a test class that cannot be accounted for after a failure that is added later" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addUnreadableAssignment("claim.log is locked")
+        module.workersEnded(halted = false)
+        module.addFailure("the output of core.test could not be read")
+        consolidation.state.coreTest.attachments.failures shouldBe
+          Vector("the output of core.test could not be read", "Could not find out which test classes did not run: samples.StackSuite\nclaim.log is locked")
+      }
+      "list a test class as halt on failure after the module ends, if the build tool had halted when the workers ended" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(classes("samples.StackSuite"))
