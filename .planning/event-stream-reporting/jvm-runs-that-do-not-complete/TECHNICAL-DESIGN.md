@@ -127,7 +127,7 @@ A test class is *reported as a suite* where a `structure` of any of the module's
 
 The conditions read the facts of all of a class's workers together, so a class that two workers claimed has one outcome, whatever the order in which the workers ended.
 
-**When it decides.** `ModuleResultStateBuilder` calls it once, at the first of these: `workersEnded`, the module's end, or the consolidation's end while the module is open. In the last two cases, the builder first closes each open run as not ended, so that the rule sees how every run ended.
+**When it applies.** `ModuleResultStateBuilder` stores the facts, of which the end of the workers is one, and applies the rule each time it builds the module's state. The rule applies once the workers, the module or the consolidation have ended. Where the module or the consolidation ends first, the builder closes each open run as not ended, so that the rule sees how every run ended.
 
 **The failure of an unreadable assignment** has the message `Could not find out which test classes did not run: `, followed by the class names in order and then by each message that the caller gave.
 

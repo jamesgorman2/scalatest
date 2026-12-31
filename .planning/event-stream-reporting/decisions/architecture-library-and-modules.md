@@ -55,7 +55,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 **Alternatives**
 
 - Keeping `org.scalatest` gives a fork release the coordinates of upstream's release of that version, such as `org.scalatest:scalatest` 3.2.20, so a build cannot tell which of the two it resolved, and, against any other upstream version, conflict resolution silently evicts one of the two.
-- Renaming the artifacts under `org.scalatest` also separates the coordinates, but publishes under a group this fork does not own, which Maven Central refuses.
+- Renaming the artifacts under `org.scalatest` also separates the coordinates, but publishes under a group this fork does not own, which Maven Central does not accept.
 
 **Reasoning** A test module must test with this fork's release for `scalatest/test` to run it (`../SPECIFICATION.md` R-167). Under a group of its own, the fork's artifacts stay on a module's resolved classpath whatever else the module resolves, and their coordinates alone tell them from upstream's.
 
