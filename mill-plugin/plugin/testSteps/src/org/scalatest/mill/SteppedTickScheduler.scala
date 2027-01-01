@@ -38,7 +38,7 @@ private[mill] final class SteppedTickScheduler extends TickScheduler {
   /** Moves the time forward, and runs each tick that falls due, including one due at the end of `duration`. */
   def advance(duration: FiniteDuration): Unit = advanceTo(synchronized(currentTime) + duration)
 
-  /** Moves the time forward without running a tick, as while a look takes time. */
+  /** Moves the time forward without running a tick, as when a tick is slow. */
   def spend(duration: FiniteDuration): Unit = synchronized { currentTime += duration }
 
   /** Runs a tick after the ticks have stopped, as when a tick was waiting for a lock while another thread stopped them. */

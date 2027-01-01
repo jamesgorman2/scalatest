@@ -11,7 +11,7 @@ import scala.concurrent.duration.DurationInt
 
 final class MonotonicTickSchedulerSpec extends AnyFreeSpec with should.Matchers with Eventually {
 
-  "The ticks of the JVM's monotonic clock run on a daemon thread, which ends when they stop, even if the next tick is not due" in {
+  "MonotonicTickScheduler runs ticks on a daemon thread, which ends when the ticks stop, even if the next tick is not due" in {
     val tickThreads = new LinkedBlockingQueue[Thread]
     val stopTicks = new MonotonicTickScheduler().start(firstGap = 1.milli) { () =>
       tickThreads.add(Thread.currentThread)

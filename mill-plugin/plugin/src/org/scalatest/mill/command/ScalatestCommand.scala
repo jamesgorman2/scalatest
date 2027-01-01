@@ -21,7 +21,7 @@ import scala.util.Using
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.
  * @param moduleTestOutputRoot the command's own `Task.dest`, which Mill empties before each run. The files of each
  *                             module's test workers go in a subfolder of it.
- * @param tickScheduler        the time that progress output follows
+ * @param tickScheduler        gives progress output the time, and runs its ticks
  */
 private[mill] final class ScalatestCommand(
   buildTool:            BuildTool,

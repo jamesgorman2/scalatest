@@ -7,7 +7,7 @@ import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.TestClassName
 
-/** The consolidation of an evaluation whose one test class, `CalculatorSuite`, the test runs one step at a time. */
+/** Builds the consolidation of an evaluation with one test class, `CalculatorSuite`, one step at a time. */
 private[mill] final class CalculatorSuiteEvaluation(testCount: Int) {
 
   private val testClass: TestClassName = TestClassName("samples.CalculatorSuite")

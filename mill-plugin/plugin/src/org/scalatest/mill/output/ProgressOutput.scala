@@ -6,7 +6,8 @@ import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
 /**
  * Writes the progress of one evaluation of `scalatest/test` to every output that has progress output. While the tests run,
- * it looks at the consolidation at each tick.
+ * each tick checks which outputs can be written to. If there are any, it reads the consolidation and writes any change to
+ * them.
  *
  * Its lock comes before every other lock that `scalatest/test` takes. Never call it from code that holds another one.
  */
@@ -18,7 +19,7 @@ private[mill] final class ProgressOutput(writers: Seq[ProgressWriter], tickSched
 
   private var keptError: Option[Throwable] = None
 
-  /** Call this once the module selectors have resolved and before any test starts. */
+  /** Call this after the module selectors have resolved and before any test starts. */
   def start(consolidation: ConsolidatedTestResultStateBuilder): Unit =
     synchronized {
       if (writers.nonEmpty) {
@@ -33,7 +34,7 @@ private[mill] final class ProgressOutput(writers: Seq[ProgressWriter], tickSched
   /** Ends the output after an evaluation in which no tests ran at all. Does nothing if progress output never started. */
   def endWithoutResult(finalState: ConsolidatedTestResultState): Unit = endEachWriter(_.endWithoutResult(finalState))
 
-  /** Throws the first error that stopped a look or a writer's end, if there is one. */
+  /** Throws the first error thrown in a tick or at a writer's end, if there is one. */
   def throwKeptError(): Unit = synchronized(keptError).foreach(throw _)
 
   override def close(): Unit = synchronized(stop())
@@ -49,7 +50,10 @@ private[mill] final class ProgressOutput(writers: Seq[ProgressWriter], tickSched
     stopTicks.foreach(_())
   }
 
-  /** Returns the gap before the next tick. A longer look makes it longer, so that looks leave the consolidation's lock free most of the time. */
+  /**
+   * Returns the gap before the next tick, or `None` if no tick follows. A slower tick gives a longer gap, so that the
+   * consolidation's lock is free most of the time.
+   */
   private def tick(consolidation: ConsolidatedTestResultStateBuilder): Option[FiniteDuration] =
     synchronized {
       if (isOver) {

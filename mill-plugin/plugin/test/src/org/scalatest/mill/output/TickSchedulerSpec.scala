@@ -69,8 +69,8 @@ final class TickSchedulerSpec extends AnyFreeSpec with should.Matchers {
   }
 
   private val schedulers: Seq[(String, () => PassingTime)] = Seq(
-    "The JVM's monotonic clock" -> (() => new RealTime),
-    "Time that only the test moves" -> (() => new SteppedTime)
+    "MonotonicTickScheduler" -> (() => new RealTime),
+    "SteppedTickScheduler" -> (() => new SteppedTime)
   )
 
   schedulers.foreach { (name, newTime) =>
@@ -122,7 +122,7 @@ final class TickSchedulerSpec extends AnyFreeSpec with should.Matchers {
 
   // On the JVM's clock, the first tick could fall due before the test stops the ticks. `MonotonicTickSchedulerSpec`
   // shows that the real scheduler drops a tick that is not yet due.
-  "Time that only the test moves runs no tick after a stop before the first tick is due" in {
+  "SteppedTickScheduler runs no tick if the ticks are stopped before the first one is due" in {
     val time = new SteppedTime
     val ticks = new RecordedTicks(time)
     val stopTicks = ticks.start(firstGap = 20.millis)(() => Some(10.millis))

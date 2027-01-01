@@ -10,8 +10,8 @@ import scala.concurrent.duration.FiniteDuration
  *
  * @param interval                   the shortest time between two counts lines while the tests run
  * @param now                        the time since a fixed moment
- * @param humanReadableOutputFollows if true, the end with a result does not add a line, because the human-readable
- *                                   output gives the final counts
+ * @param humanReadableOutputFollows if true, `end` does not add a line, because the human-readable output gives the
+ *                                   final counts
  */
 private[mill] final class CountsLines(
   writer:                     Writer,

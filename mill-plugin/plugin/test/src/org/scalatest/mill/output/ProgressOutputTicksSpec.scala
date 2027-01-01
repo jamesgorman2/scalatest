@@ -51,8 +51,8 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     }
   }
 
-  "If a look is slow," - {
-    "the next look starts after three times as long as the slow look took" in {
+  "If a tick is slow," - {
+    "the next tick starts after three times as long as the slow tick took" in {
       val fixture = new Fixture
       import fixture.*
       val consolidation = new SlowToRead(evaluation.consolidation, tickScheduler)
@@ -82,7 +82,7 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     }
   }
 
-  "If a look throws an error," - {
+  "If an output throws an error during a tick," - {
     "the ticks stop, the end still writes the final counts, and the error is kept" in {
       val fixture = new Fixture
       import fixture.*
@@ -128,7 +128,7 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     the[IllegalStateException] thrownBy progressOutput.throwKeptError() should have message "the console is closed"
   }
 
-  "A look at a consolidation that has ended writes nothing" in {
+  "A tick after the consolidation has ended writes nothing" in {
     val fixture = new Fixture(humanReadableOutputFollows = true)
     import fixture.*
     progressOutput.start(evaluation.consolidation)

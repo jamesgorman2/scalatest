@@ -10,7 +10,7 @@ private[mill] trait ProgressWriter {
 
   def write(consolidation: ConsolidatedTestResultState): Unit
 
-  /** Writes what the output needs once every module has ended. The human-readable output, if the output has it, follows. */
+  /** Ends the progress output of an evaluation that has a result. Human-readable output can follow. */
   def end(finalState: ConsolidatedTestResultState): Unit
 
   /** Ends the output of an evaluation in which no tests ran at all. No human-readable output follows. */

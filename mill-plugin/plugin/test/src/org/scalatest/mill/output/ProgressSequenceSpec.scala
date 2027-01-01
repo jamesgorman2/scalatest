@@ -11,7 +11,7 @@ import scala.concurrent.duration.FiniteDuration
 final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
 
   "Over a whole evaluation, progress output" - {
-    "on a console that cannot redraw, followed by human-readable output, writes the first counts at once, and then writes only when the counts have changed and 10 seconds have passed" in {
+    "on a console that cannot redraw writes the first counts at once, then changed counts at least 10 seconds apart, and no final counts if human-readable output follows" in {
       val evaluation = new CalculatorSuiteEvaluation(testCount = 5)
       val tickScheduler = new SteppedTickScheduler
       val console = new TimedWriter(tickScheduler)
