@@ -368,10 +368,11 @@ Suites: 3/3: 1 succeeded, 1 failed, 1 aborted. Tests: 9/9: 5 succeeded, 1 failed
   - failed, if it has failed in any other way (§ Results and failures), such as because one of its tests failed or was canceled, or because a suite nested in it failed;
   - succeeded, otherwise.
 - A nested suite is counted as well as the suite around it.
-- A `+` after an expected number means that the number is not yet complete:
+- A `+` after an expected number means that the number is probably incomplete:
   - The expected number of suites has a `+` until, for each selected module, either its test classes are known or it has ended.
-  - The expected number of tests has a `+` while the number of suites has one, or while any suite has still to start. This `+` can come back, such as when a test calls a suite's `run` method directly.
-- The expected number of tests can grow even without a `+`, because a running suite can add tests.
+  - The expected number of tests has a `+` while the number of suites has one, or while any suite has still to start.
+- Either expected number can also grow without a `+`. A test class can contain nested suites, which are counted only once the class has started, and a running suite can add tests.
+- A suite whose `run` method a test calls directly counts as still to start, even while it runs, so it can bring back the `+` of the tests until the suite around it ends. When the whole run ends, it counts as aborted, because it is *incomplete* (§ What did not finish or did not run).
 - The counts can fall. For example, a module in which no test matched is counted until its test workers have ended, and is then left out.
 
 ### Human-readable output
