@@ -115,7 +115,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       test(build)
     }
 
-  private def charactersIn(build: InMemoryBuild): String = HumanReadableLines.withoutColour(build.textOf(terseFilePath))
+  private def charactersIn(build: InMemoryBuild): String = OutputText.withoutColour(build.textOf(terseFilePath))
 
   /** Returns the text, with its colour, that `step` and the tick after it add to the terse file. */
   private def textGainedDuring(build: InMemoryBuild)(step: => Unit): String = {
@@ -163,7 +163,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
             val gained = textGainedFrom(result.event)(build)
 
             Then(s"the terse file should gain only `${ result.character }`")
-            HumanReadableLines.withoutColour(gained) shouldBe result.character
+            OutputText.withoutColour(gained) shouldBe result.character
 
             And(s"the character should be ${ result.colour }")
             gained should startWith(result.ansiColour.code)
@@ -207,7 +207,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           }
 
           Then("the terse file should gain only `AAR`")
-          HumanReadableLines.withoutColour(gained) shouldBe "AAR"
+          OutputText.withoutColour(gained) shouldBe "AAR"
         }
       }
 
@@ -274,7 +274,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           whenTheLastModuleEnds(build)
 
-          val lines = HumanReadableLines.withoutColourOrIndent(build.linesOf(terseFilePath))
+          val lines = OutputText.withoutColourOrIndent(build.linesOf(terseFilePath))
           Then("the first line of the file should be `..F.`")
           lines.head shouldBe "..F."
 

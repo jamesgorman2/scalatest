@@ -148,7 +148,7 @@ object ModuleResultStateBuilder {
 
     private def build(): ModuleResultState = {
       val current = testClasses.copy(runs = runs.map(_.testClasses))
-      val waitingHasEnded = testClasses.workersHaveEnded || module.complete || module.consolidationEndedFirst
+      val waitingHasEnded = testClasses.workersHaveEnded || module.isFinal
       val reportsNotRun = waitingHasEnded && !module.endedAsNotRun
       val failure = if (reportsNotRun) current.failure else None
       module.copy(

@@ -1,6 +1,6 @@
 package org.scalatest.mill
 
-object HumanReadableLines {
+object OutputText {
 
   private val colour: String = "\u001b\\[[0-9;]*m"
 

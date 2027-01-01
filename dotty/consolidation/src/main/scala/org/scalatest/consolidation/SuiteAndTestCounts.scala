@@ -66,7 +66,7 @@ private[consolidation] object SuiteAndTestCounts {
 
   private def countsOf(module: ModuleResultState): SuiteAndTestCounts = {
     val suites = module.runs.flatMap(_.suites)
-    val canAddSuites = !module.testClassesAreKnown && !module.complete && !module.consolidationEndedFirst
+    val canAddSuites = !module.testClassesAreKnown && !module.isFinal
     val countsOfRuns = sum(suites.flatMap(_.withDescendants).map(countsOf))
     countsOfRuns.copy(
       suitesExpected = countsOfRuns.suitesExpected + module.waitingTestClasses.size + module.testClassesNotRun.size,

@@ -22,7 +22,7 @@ private[state] final case class ModuleTestClasses(
 ) {
 
   lazy val neitherRanNorReported: Vector[TestClassName] =
-    planned.getOrElse(Set.empty).filterNot(testClass => runs.exists(_.ranOrReported(testClass))).toVector.sortBy(_.value)
+    planned.getOrElse(Set.empty).diff(runs.flatMap(_.ranOrReported).toSet).toVector.sortBy(_.value)
 
   def withPlanned(classes: Iterable[TestClassName]): ModuleTestClasses = copy(planned = Some(planned.getOrElse(Set.empty) ++ classes))
 

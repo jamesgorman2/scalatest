@@ -2,7 +2,6 @@ package org.scalatest.consolidation
 
 import org.scalatest.consolidation.testresults.state.Attachments
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
-import org.scalatest.events.RunOutcome
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -192,9 +191,11 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
       }
     }
 
-    "a run stopped" should {
-      "give no character for the run" in {
-        charactersOf(stateOfRuns(runEndedAs(RunOutcome.Stopped)())) shouldBe ""
+    "a module ended as not run" should {
+      "give no character for the module" in {
+        val consolidation = started()
+        consolidation.module(core).endAsNotRun()
+        charactersOf(consolidation.state) shouldBe ""
       }
     }
 

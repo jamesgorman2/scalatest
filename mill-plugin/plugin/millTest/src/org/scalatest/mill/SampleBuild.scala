@@ -134,7 +134,7 @@ private[mill] object SampleBuild {
  */
 private[mill] final case class CommandRun(result: Either[String, Unit], stdout: String, stderr: String) {
 
-  def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout.linesIterator.toSeq)
+  def stdoutWithoutColourOrIndent: Seq[String] = OutputText.withoutColourOrIndent(stdout.linesIterator.toSeq)
 
   def testModulesNamedInFailure: Seq[String] = result.left.toSeq.flatMap(raw"\w+\.test\b".r.findAllIn(_))
 }

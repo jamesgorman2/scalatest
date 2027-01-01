@@ -22,19 +22,18 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
    * @param terminal  where the console output goes
    * @param interval  the shortest time between two changes of the output while the tests run
    * @param arguments the arguments that choose the output, given its reporter and characters
-   * @param textOf    the lines of the output, with any colour
    */
   private final case class Output(
       name: String,
       terminal: Terminal,
       interval: FiniteDuration,
       arguments: String => Seq[String],
-      textOf: InMemoryBuild => Seq[String]
+      linesAsWritten: InMemoryBuild => Seq[String]
   ) {
 
     def mostOfInterval: FiniteDuration = interval * 9 / 10
 
-    def linesOn(build: InMemoryBuild): Seq[String] = HumanReadableLines.withoutColourOrIndent(textOf(build))
+    def linesOn(build: InMemoryBuild): Seq[String] = OutputText.withoutColourOrIndent(linesAsWritten(build))
 
     def linesGainedDuring(build: InMemoryBuild)(step: => Unit): Seq[String] = {
       val earlierLines = linesOn(build)
@@ -493,15 +492,6 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         }
       }
 
-      Scenario("A filtering character does not change the counts") {
-        withRunningSuite(liveConsole, testCount = 2, reporter = "HPc") { (build, worker) =>
-          Given("Priya is running the tests with `-oHPc`, which omits succeeded tests")
-          givenTheProgressLineShowsNoTestEnded(And, build)
-          whenATestSucceeds(worker)
-          thenTheSameLineShouldShowOneSuccess(build)
-        }
-      }
-
       Scenario("Outputs of every kind can be written by one command") {
         InMemoryBuild.within(moduleWithTests(core, testCount = 1)) { build =>
           Given("Priya is running the only test with an output of each kind")
@@ -528,8 +518,20 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
           )
           Seq(console, progressFile).foreach(_.linesOn(build).last shouldBe "Suites: 1/1: 1 succeeded. Tests: 1/1: 1 succeeded")
           terseFile.linesOn(build) shouldBe Seq(".")
-          HumanReadableLines.withoutColourOrIndent(build.linesOf(humanReadableFile)) should contain(s"- ${ test.value }")
+          OutputText.withoutColourOrIndent(build.linesOf(humanReadableFile)) should contain(s"- ${ test.value }")
           build.jsonRoot(jsonFile).testNode(test.value).outcome shouldBe Some("succeeded")
+        }
+      }
+    }
+
+    Rule("A formatting character can change progress output, and a filtering character does not") {
+
+      Scenario("A filtering character does not change the counts") {
+        withRunningSuite(liveConsole, testCount = 2, reporter = "HPc") { (build, worker) =>
+          Given("Priya is running the tests with `-oHPc`, which omits succeeded tests")
+          givenTheProgressLineShowsNoTestEnded(And, build)
+          whenATestSucceeds(worker)
+          thenTheSameLineShouldShowOneSuccess(build)
         }
       }
 
@@ -539,16 +541,15 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         ("a terse file", terseFile, "F")
       ).foreach { (name, output, failure) =>
         Scenario(s"Progress output has no colour where the user turns colour off: $name") {
-          // The character `w` turns colour off before the tests start.
           withRunningSuite(output, testCount = 2, reporter = "Pw") { (build, worker) =>
-            Given(s"Priya turned colour off for $name")
+            Given(s"Priya turned colour off for $name with the formatting character `w`")
 
             When("a test fails")
             worker.fail(worker.startNextTest())
 
             Then(s"$name should show the failure without colour")
             advanceToNextTick(build)
-            output.textOf(build).last should (include(failure) and not include "\u001b")
+            output.linesAsWritten(build).last should (include(failure) and not include "\u001b")
           }
         }
       }

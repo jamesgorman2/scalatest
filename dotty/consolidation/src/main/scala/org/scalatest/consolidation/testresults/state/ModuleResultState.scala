@@ -58,4 +58,10 @@ final case class ModuleResultState private[consolidation](
   def failed: Boolean = outcome.exists(_.isFailing) || runs.exists(_.failed)
 
   def complete: Boolean = duration.endedAt.nonEmpty
+
+  /**
+   * True once nothing more can be recorded in the module. A module that was open when the consolidation ended is not
+   * `complete`, because it has no end time.
+   */
+  private[consolidation] def isFinal: Boolean = complete || consolidationEndedFirst
 }

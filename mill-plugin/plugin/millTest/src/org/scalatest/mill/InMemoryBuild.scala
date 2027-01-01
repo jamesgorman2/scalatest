@@ -87,7 +87,7 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: T
 
   /** The text of each prompt line that is neither Mill's header nor a task's line, without its colour, prefix and age. */
   def progressLines: Seq[String] =
-    HumanReadableLines
+    OutputText
       .withoutColourOrIndent(promptLines.drop(1))
       .filterNot(_.matches(InMemoryBuild.taskLine))
       .filter(_.nonEmpty)

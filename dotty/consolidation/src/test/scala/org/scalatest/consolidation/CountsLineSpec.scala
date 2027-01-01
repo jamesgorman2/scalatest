@@ -32,10 +32,10 @@ final class CountsLineSpec extends AnyFeatureSpec with GivenWhenThen with Gherki
     consolidation.module(name).addTestClasses(suites.map(suite => TestClassName(s"samples.$suite")))
 
   private def colourMarkedCountsLineOf(consolidation: ConsolidatedTestResultStateBuilder): String =
-    ConsolidatedRuns.withColoursMarked(CountsLine.of(consolidation.state).map(_.rendered(coloured = true)).mkString)
+    ConsolidatedRuns.withColoursMarked(CountsLine.of(consolidation.state).rendered(coloured = true))
 
   private def countsLineOf(consolidation: ConsolidatedTestResultStateBuilder): String =
-    CountsLine.of(consolidation.state).map(_.rendered(coloured = false)).mkString
+    CountsLine.of(consolidation.state).rendered(coloured = false)
 
   private def partsOfCountsLineOf(consolidation: ConsolidatedTestResultStateBuilder): CountsLineParts = CountsLineParts.of(countsLineOf(consolidation))
 

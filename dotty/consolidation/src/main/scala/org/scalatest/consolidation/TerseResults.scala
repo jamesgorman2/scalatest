@@ -42,7 +42,7 @@ private final class TerseResultsOfModule {
     if (closed) {
       Vector.empty
     } else {
-      closed = module.complete || module.consolidationEndedFirst
+      closed = module.isFinal
       val resultsOfRuns = RunOfWorker.identified(module.runs).flatMap { (identity, run) =>
         runs.getOrElseUpdate(identity, new TerseResultsOfRun).newIn(run, closesRun = closed || run.complete)
       }
@@ -106,9 +106,15 @@ private final case class RunOfWorker(worker: Option[Worker], position: Int)
 
 private object RunOfWorker {
 
-  def identified(runs: Vector[RunResultState]): Vector[(RunOfWorker, RunResultState)] =
-    // The runs of one worker are next to each other, in the order in which they were added.
-    runs.zipWithIndex.map((run, index) => RunOfWorker(run.worker, index - runs.indexWhere(_.worker == run.worker)) -> run)
+  /** The runs of one worker must be in the order in which they were added. */
+  def identified(runs: Vector[RunResultState]): Vector[(RunOfWorker, RunResultState)] = {
+    val runsSeenOf = mutable.Map.empty[Option[Worker], Int].withDefaultValue(0)
+    runs.map { run =>
+      val position = runsSeenOf(run.worker)
+      runsSeenOf(run.worker) = position + 1
+      RunOfWorker(run.worker, position) -> run
+    }
+  }
 }
 
 private final case class CharacterOfNode(path: NodeId, character: Segment)

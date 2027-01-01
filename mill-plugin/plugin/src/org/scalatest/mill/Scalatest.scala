@@ -287,10 +287,10 @@ object Scalatest {
       def w: R = withFormatting(OutputFormatting.WithoutColour)
     }
 
-    /** A reporter that can show each test's duration. Only the reporters that write human-readable output can. */
+    /** A reporter that can show durations. Only the reporters that write human-readable output can. */
     sealed trait DurationsOption[R] extends FormattingOptions[R] {
 
-      /** Show each test's duration. */
+      /** Show the duration of each node that has one, such as a suite or a test. */
       def d: R = withFormatting(OutputFormatting.Durations)
     }
 

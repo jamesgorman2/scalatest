@@ -30,7 +30,7 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
   private def testsNamedPushesIn(jsonText: String): Seq[JsonOutputNode] = JsonOutputRoot.read(jsonText).testNodesNamed("pushes")
 
   private def humanReadableShouldShowTestPushes(text: String): Assertion =
-    HumanReadableLines.withoutColourOrIndent(text.linesIterator.toSeq) should contain("- pushes")
+    OutputText.withoutColourOrIndent(text.linesIterator.toSeq) should contain("- pushes")
 
   private def givenTheBackground(): (ConsolidationUnderTest, ConsolidationArguments) = {
     Given("test `pushes` of suite `StackSpec` succeeded")

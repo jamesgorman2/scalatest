@@ -18,7 +18,7 @@ final class CapturedWorkerOutputSpec extends AnyFeatureSpec with GivenWhenThen w
       And("Mill colours its console output")
       When("scalatest/test runs core.test")
       val output = new CapturedWorkerOutput(chattySuite).ofWorkerWritingToBothStreamsAtOnce(2000)
-      val underRunLines = HumanReadableLines.withoutColourOrIndent(underRunOne(output))
+      val underRunLines = OutputText.withoutColourOrIndent(underRunOne(output))
 
       Then("the [stdout] lines under Run 1: are out 1 to out 2000, in that order")
       underRunLines.filter(_.startsWith("[stdout] ")) shouldBe (1 to 2000).map(index => s"[stdout] out $index")
@@ -36,7 +36,7 @@ final class CapturedWorkerOutputSpec extends AnyFeatureSpec with GivenWhenThen w
       val written = underRunOne(output).map(_.trim)
 
       Then("the lines under Run 1: hold [stdout] dividing now and a line [stdout] <text> whose text ends Using Serial")
-      val underRunLines = HumanReadableLines.withoutColourOrIndent(underRunOne(output))
+      val underRunLines = OutputText.withoutColourOrIndent(underRunOne(output))
       underRunLines should contain("[stdout] dividing now")
       underRunLines.filter(line => line.startsWith("[stdout] ") && line.endsWith("Using Serial")) should have size 1
 

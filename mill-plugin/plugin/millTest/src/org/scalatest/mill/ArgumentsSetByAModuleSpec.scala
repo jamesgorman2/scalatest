@@ -137,7 +137,7 @@ final class ArgumentsSetByAModuleSpec
           runConsolidatedTestModule(world, fast.name)(fast.arguments)
 
           Then("`terse.txt` should hold only `..`")
-          HumanReadableLines.withoutColour(world.files.text("terse.txt")) shouldBe ".."
+          OutputText.withoutColour(world.files.text("terse.txt")) shouldBe ".."
         }
       }
     }

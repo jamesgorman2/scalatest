@@ -19,8 +19,8 @@ import org.scalatest.mill.CapturedWorkerOutput.underRunOne
 import org.scalatest.mill.ConsolidationUnderTest
 import org.scalatest.mill.EventLogReaderThreads
 import org.scalatest.mill.EventLogs.*
-import org.scalatest.mill.HumanReadableLines
 import org.scalatest.mill.InMemoryEventLogFile
+import org.scalatest.mill.OutputText
 import org.scalatest.mill.RunnerOutputCaptureWriter.writeStdout
 import org.scalatest.mill.Workers.workerOf
 import org.scalatest.mill.eventlog.EventLogReader
@@ -176,7 +176,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
             writeStdout(fixture.output, "partial")
             fail()
           }
-          HumanReadableLines.withoutColourOrIndent(underRunOne(fixture.outputWithoutSummaryLine)).filter(_.startsWith("[stdout]")) shouldBe Seq("[stdout] partial rest")
+          OutputText.withoutColourOrIndent(underRunOne(fixture.outputWithoutSummaryLine)).filter(_.startsWith("[stdout]")) shouldBe Seq("[stdout] partial rest")
         }
       }
     }

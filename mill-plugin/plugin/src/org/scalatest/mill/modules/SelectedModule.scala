@@ -89,13 +89,13 @@ private[mill] object SelectedModule {
                 taskCtx = ctx,
               )
               .run()
-            finishTestRun(name, consolidation)
+            resultOf(name, consolidation)
           }
         }
     }
   }
 
-  def finishTestRun(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder): Result[Unit] =
+  def resultOf(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder): Result[Unit] =
     if (consolidation.state.moduleNamed(module).exists(_.failed))
       Result.Failure(s"the tests of ${module.displayName} failed")
     else

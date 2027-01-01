@@ -2,9 +2,9 @@ package mill.scalatest
 
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.HumanReadableLines
 import org.scalatest.mill.MillsConsole
 import org.scalatest.mill.OpensMillsConsoles
+import org.scalatest.mill.OutputText
 import org.scalatest.mill.Terminal
 import org.scalatest.mill.TestThreads
 
@@ -87,7 +87,7 @@ final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with
           // sequences as width, the cut would move.
           val underTest = new LoggerUnderTest(Terminal.live.copy(size = Some((54, 40))))
           underTest.logger.show(s"Suites: 12/40+: ${ colour("2 failed") }. Tests: 820/850+")
-          HumanReadableLines.withoutColourOrIndent(underTest.linesBelowHeader)
+          OutputText.withoutColourOrIndent(underTest.linesBelowHeader)
         }
         shownText(colour = text => s"$red$text$reset") shouldBe shownText(colour = identity)
       }

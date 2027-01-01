@@ -170,8 +170,10 @@ final class OutputFilesSpec
         Given("`reports/progress.txt` cannot be created")
         build.breakFile(os.sub / "reports" / "progress.txt")
 
-        When("Priya runs `scalatest/test`, writing progress output to `reports/progress.txt`")
-        build.startScalatestTest(coreTest.name.value, "-oHP", "-fHP", "both.txt", "-fP", "reports/progress.txt", "-fJ", "report.json")
+        When("Priya runs `scalatest/test` with an output of each kind, writing progress output to `reports/progress.txt`")
+        // The files before `reports/progress.txt` are created first, and must then be deleted.
+        val outputs = Seq("-oHP", "-fHP", "both.txt", "-fPt", "dots.txt", "-fP", "reports/progress.txt", "-fJ", "report.json")
+        build.startScalatestTest(coreTest.name.value +: outputs*)
         val run = build.finish()
 
         Then("`scalatest/test` should fail, naming `reports/progress.txt`")
@@ -182,7 +184,7 @@ final class OutputFilesSpec
 
         And("no progress, human-readable or JSON output should be written")
         run.stdout shouldBe empty
-        Seq("both.txt", "report.json").filter(file => build.hasWritten(os.sub / file)) shouldBe empty
+        Seq("both.txt", "dots.txt", "report.json").filter(file => build.hasWritten(os.sub / file)) shouldBe empty
       }
     }
 
@@ -254,7 +256,7 @@ final class OutputFilesSpec
         whenTheLastModuleEnds(build)
 
         Then("`tests.txt` should hold the human-readable output")
-        HumanReadableLines.withoutColourOrIndent(build.linesOf(os.sub / "tests.txt")) should contain allOf ("LedgerSpec:", "- the first test")
+        OutputText.withoutColourOrIndent(build.linesOf(os.sub / "tests.txt")) should contain allOf ("LedgerSpec:", "- the first test")
       }
     }
   }

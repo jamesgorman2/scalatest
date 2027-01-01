@@ -1,5 +1,6 @@
 package org.scalatest.consolidation
 
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -8,10 +9,14 @@ final class SuiteAndTestCountsSpec extends AnyWordSpec with should.Matchers with
 
   private def countsOfEnded(runs: BuiltRun*): SuiteAndTestCounts = SuiteAndTestCounts.of(endedStateOf(builtModule(runs)))
 
-  private def countsOfOpenRunOf(testClass: String)(eventLog: String): SuiteAndTestCounts = {
+  private def countsOfOpenRunOf(testClass: String)(eventLog: String): SuiteAndTestCounts = countsOfRunOf(testClass)(eventLog)(_ => ())
+
+  private def countsOfEndedRunOf(testClass: String)(eventLog: String): SuiteAndTestCounts = countsOfRunOf(testClass)(eventLog)(_.end())
+
+  private def countsOfRunOf(testClass: String)(eventLog: String)(finish: RunResultStateBuilder => Unit): SuiteAndTestCounts = {
     val consolidation = started()
     consolidation.module(core).addTestClasses(Vector(TestClassName(testClass)))
-    runOfCoreGiven(consolidation, eventLog)
+    finish(runOfCoreGiven(consolidation, eventLog))
     SuiteAndTestCounts.of(consolidation.state)
   }
 
@@ -59,6 +64,13 @@ final class SuiteAndTestCountsSpec extends AnyWordSpec with should.Matchers with
       "count the suite as expected, and expect more tests" in {
         countsOfOpenRunOf("samples.LedgerSuite")("""test class "samples.LedgerSuite" starting""") shouldBe
           SuiteAndTestCounts.none.copy(suitesExpected = 1, moreTestsExpected = true)
+      }
+    }
+
+    "a run ends while it builds the suite of a test class" should {
+      "count the suite as aborted, and not expect more tests" in {
+        countsOfEndedRunOf("samples.LedgerSuite")("""test class "samples.LedgerSuite" starting""") shouldBe
+          SuiteAndTestCounts.none.copy(suitesExpected = 1, suitesAborted = 1)
       }
     }
 
