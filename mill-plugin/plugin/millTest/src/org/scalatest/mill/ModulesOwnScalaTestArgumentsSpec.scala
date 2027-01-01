@@ -10,9 +10,9 @@ final class ModulesOwnScalaTestArgumentsSpec extends AnyFeatureSpec with GivenWh
 
   private val otherSuite: SampleSuite = SampleSuite("OtherSuite", Seq(SampleTest("other")))
 
-  private def coreTestRunWithItsOwnArguments(world: ScalatestCommandWorld, moduleArguments: String*): CommandRun = {
+  private def coreTestRunWithItsOwnArguments(world: ScalatestCommandWorld, moduleArguments: Seq[String], commandArguments: String*): CommandRun = {
     world.build.changeTestModule(coreTest)(_.copy(testArgsDefault = moduleArguments))
-    world.build.scalatestTest(coreTest)
+    world.build.scalatestTest(coreTest +: commandArguments*)
   }
 
   private def givenCalculatorSuiteAndOtherSuiteInAModuleWithItsOwnArguments(world: ScalatestCommandWorld, moduleArguments: String): Unit = {
@@ -32,8 +32,8 @@ final class ModulesOwnScalaTestArgumentsSpec extends AnyFeatureSpec with GivenWh
         givenCalculatorSuiteAndOtherSuiteInAModuleWithItsOwnArguments(world, "-oD")
         And("the module's testParallelism is false")
         When("scalatest/test runs core.test, and also runs it without the module's own arguments")
-        val withoutArguments = coreTestRunWithItsOwnArguments(world)
-        val run = coreTestRunWithItsOwnArguments(world, "-oD")
+        val withoutArguments = coreTestRunWithItsOwnArguments(world, moduleArguments = Nil, "-oH")
+        val run = coreTestRunWithItsOwnArguments(world, moduleArguments = Seq("-oD"), "-oH")
 
         Then("the human-readable output is the one scalatest/test writes with no module arguments")
         withoutArguments.stdoutWithoutColourOrIndent should contain allOf ("CalculatorSuite:", "OtherSuite:")
@@ -50,7 +50,7 @@ final class ModulesOwnScalaTestArgumentsSpec extends AnyFeatureSpec with GivenWh
       ScalatestCommandWorld.within { world =>
         givenCalculatorSuiteAndOtherSuiteInAModuleWithItsOwnArguments(world, "-s samples.OtherSuite")
         When("scalatest/test runs core.test")
-        val run = coreTestRunWithItsOwnArguments(world, "-s", "samples.OtherSuite")
+        val run = coreTestRunWithItsOwnArguments(world, moduleArguments = Seq("-s", "samples.OtherSuite"))
 
         Then("the human-readable output holds OtherSuite and not CalculatorSuite")
         run.stdoutWithoutColourOrIndent should contain("OtherSuite:")

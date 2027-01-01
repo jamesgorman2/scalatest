@@ -12,7 +12,7 @@ private[mill] object ConsoleOutputArgument {
   val flag: String = "-o"
 
   /** What `scalatest/test` writes where it is not given an `-o`. */
-  val default: ConsoleOutputArgument = ConsoleOutputArgument(HumanReadable(Set.empty, Set.empty))
+  val default: ConsoleOutputArgument = ConsoleOutputArgument(ProgressAndHumanReadable(Set.empty, Set.empty))
 
   final class Parser extends PrefixMatchingParser {
 

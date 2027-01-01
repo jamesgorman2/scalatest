@@ -64,10 +64,15 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
   /** Runs `scalatest/test` on one module, whose only suite has started. */
   private def withRunningSuite(testCount: Int, consoleArgument: String = "-oP")(test: (InMemoryBuild, InMemoryTestWorker) => Unit): Unit =
     InMemoryBuild.within(moduleWithTests(core, testCount)) { build =>
-      build.startScalatestTest(core.value, consoleArgument)
-      build.runChecks()
-      test(build, build.startFirstTestClass(core))
+      test(build, startSuite(build, consoleArgument))
     }
+
+  /** Runs `scalatest/test` on the module `core.test` until its first suite has started. */
+  private def startSuite(build: InMemoryBuild, arguments: String*): InMemoryTestWorker = {
+    build.startScalatestTest(core.value +: arguments*)
+    build.runChecks()
+    build.startFirstTestClass(core)
+  }
 
   private def succeedNextTests(worker: InMemoryTestWorker, count: Int): Unit = (1 to count).foreach(_ => worker.succeed(worker.startNextTest()))
 
@@ -276,6 +281,24 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
     }
 
     Rule("The user chooses where progress output goes") {
+
+      Scenario("The console shows progress and human-readable output by default") {
+        InMemoryBuild.within(moduleWithTests(core, testCount = 2)) { build =>
+          // Nothing to do: `startSuite` below is not given an `-o`.
+          Given("Priya does not choose any output for the console")
+
+          When("Priya runs the tests")
+          val worker = startSuite(build)
+          succeedNextTests(worker, 1)
+          advanceToNextTick(build)
+
+          Then("the console should show progress output while the tests run")
+          linesOn(build) should contain("Suites: 0/1. Tests: 1/2: 1 succeeded")
+
+          And("the console should then show the human-readable output")
+          linesGainedDuring(build)(build.finish()) should contain("[core.test]")
+        }
+      }
 
       Scenario("Progress output has no colour where the user turns colour off: the console") {
         // `-oPw` turns colour off before the tests start.

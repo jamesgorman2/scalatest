@@ -74,7 +74,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
     "if a selected module is not a test module of this release" - {
       "fails before any test starts, naming that module, and writes no consolidated output" in {
         SampleBuild.within(new BuildWhoseCoreTestsDoNotUseThisRelease(_)) { build =>
-          val run = build.scalatestTest("__.test", "-fJ", "report.json")
+          val run = build.scalatestTest("__.test", "-oH", "-fJ", "report.json")
 
           run.result.left.getOrElse("") should include("core.test must depend on com.edc::scalatest::")
           build.testsRun shouldBe empty

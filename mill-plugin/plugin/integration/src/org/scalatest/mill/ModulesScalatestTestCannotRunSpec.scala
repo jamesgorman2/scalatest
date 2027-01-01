@@ -66,7 +66,7 @@ final class ModulesScalatestTestCannotRunSpec extends AnyFeatureSpec with GivenW
     )
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, creates a file in <markers>")
     And("<report> is an absolute path at which a file exists")
-    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -oH -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
   }
 
   private def addSampleScalaTestModule(build: FixtureBuild, module: String, members: String*): Unit =
@@ -107,7 +107,8 @@ final class ModulesScalatestTestCannotRunSpec extends AnyFeatureSpec with GivenW
         givenShared()
         andIndirectTest()
         andArgsTest()
-        val result = whenScalatestTestIsInvokedWithTwoJobsWritingJsonOutput(build, "__.test")
+        whenScalatestTestIsInvokedWith(theModuleSelectors(Seq("__.test")))
+        val result = runScalatestTestWithTwoJobs(build)("__.test", "-oH", "-fJ", build.jsonOutputFile.toString)
 
         Then("Mill reports that scalatest/test failed, with a message naming each of munit.test, utest.test, upstream.test, other.test, js.test and native.test")
         shouldFail(result)
