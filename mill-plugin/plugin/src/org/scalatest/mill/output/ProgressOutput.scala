@@ -12,7 +12,7 @@ import scala.concurrent.duration.{DurationInt, FiniteDuration}
  */
 private[mill] final class ProgressOutput(writers: Seq[ProgressWriter], tickScheduler: TickScheduler) extends AutoCloseable {
 
-  private var ticks: Option[Ticks] = None
+  private var stopTicks: Option[() => Unit] = None
 
   private var isOver: Boolean = false
 
@@ -23,7 +23,7 @@ private[mill] final class ProgressOutput(writers: Seq[ProgressWriter], tickSched
     synchronized {
       if (writers.nonEmpty) {
         writers.foreach(_.write(consolidation.state))
-        ticks = Some(tickScheduler.start(ProgressOutput.shortestGap)(() => tick(consolidation)))
+        stopTicks = Some(tickScheduler.start(ProgressOutput.shortestGap)(() => tick(consolidation)))
       }
     }
 
@@ -41,12 +41,12 @@ private[mill] final class ProgressOutput(writers: Seq[ProgressWriter], tickSched
   private def endEachWriter(end: ProgressWriter => Unit): Unit =
     synchronized {
       stop()
-      if (ticks.nonEmpty) writers.foreach(writer => keepingError(end(writer)))
+      if (stopTicks.nonEmpty) writers.foreach(writer => keepingError(end(writer)))
     }
 
   private def stop(): Unit = {
     isOver = true
-    ticks.foreach(_.stop())
+    stopTicks.foreach(_())
   }
 
   /** Returns the gap before the next tick. A longer look makes it longer, so that looks leave the consolidation's lock free most of the time. */

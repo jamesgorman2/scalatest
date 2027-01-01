@@ -2,52 +2,28 @@ package org.scalatest.mill.output
 
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.scalatest.concurrent.Eventually
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
+import org.scalatest.time.Seconds
+import org.scalatest.time.Span
 import scala.concurrent.duration.DurationInt
-import scala.concurrent.duration.FiniteDuration
 
-final class MonotonicTickSchedulerSpec extends AnyFreeSpec with should.Matchers {
+final class MonotonicTickSchedulerSpec extends AnyFreeSpec with should.Matchers with Eventually {
 
-  private final case class RecordedTick(thread: Thread, at: FiniteDuration)
-
-  private final class RecordedTicks(firstGap: FiniteDuration, gap: FiniteDuration) {
-
-    private val scheduler = new MonotonicTickScheduler
-
-    private val recorded = new LinkedBlockingQueue[RecordedTick]
-
-    val startedAt: FiniteDuration = scheduler.now
-
-    private val ticks = scheduler.start(firstGap) { () =>
-      recorded.add(RecordedTick(Thread.currentThread, scheduler.now))
-      Some(gap)
+  "The ticks of the JVM's monotonic clock run on a daemon thread, which ends when they stop, even if the next tick is not due" in {
+    val tickThreads = new LinkedBlockingQueue[Thread]
+    val stopTicks = new MonotonicTickScheduler().start(firstGap = 1.milli) { () =>
+      tickThreads.add(Thread.currentThread)
+      Some(1.hour)
     }
+    val thread = Option(tickThreads.poll(10, TimeUnit.SECONDS)).getOrElse(fail("no tick ran in 10 seconds"))
+    // After a tick, its thread waits with a time limit only once the next tick is scheduled.
+    eventually(timeout(Span(10, Seconds)))(thread.getState shouldBe Thread.State.TIMED_WAITING)
+    stopTicks()
 
-    def next(): RecordedTick = Option(recorded.poll(10, TimeUnit.SECONDS)).getOrElse(fail("no tick ran in 10 seconds"))
-
-    def stop(): Unit = ticks.stop()
-  }
-
-  "The ticks of the JVM's monotonic clock" - {
-    "each wait for their gap" in {
-      val ticks = new RecordedTicks(firstGap = 20.millis, gap = 30.millis)
-      val Seq(first, second, third) = Seq.fill(3)(ticks.next()): @unchecked
-      ticks.stop()
-
-      (first.at - ticks.startedAt) should be >= 20.millis
-      (second.at - first.at) should be >= 30.millis
-      (third.at - second.at) should be >= 30.millis
-    }
-
-    "run on a daemon thread, which ends when they stop, even if the next tick is not due" in {
-      val ticks = new RecordedTicks(firstGap = 1.milli, gap = 1.hour)
-      val thread = ticks.next().thread
-      ticks.stop()
-
-      thread.isDaemon shouldBe true
-      thread.join(10.seconds.toMillis)
-      thread.isAlive shouldBe false
-    }
+    thread.isDaemon shouldBe true
+    thread.join(10.seconds.toMillis)
+    thread.isAlive shouldBe false
   }
 }

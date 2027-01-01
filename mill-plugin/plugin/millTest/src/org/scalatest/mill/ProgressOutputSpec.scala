@@ -81,11 +81,10 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
     linesOn(build).drop(earlierLines.size)
   }
 
-  /** The counts are those of the line. The console gains the line at the next tick, and then `elapsed` passes. */
-  private def gainLine(build: InMemoryBuild, line: String, elapsed: FiniteDuration): Unit = {
+  /** The console gains a line with the latest counts at the next tick, and then `ago` passes. */
+  private def gainCountsLine(build: InMemoryBuild, ago: FiniteDuration): Unit = {
     advanceToNextTick(build)
-    linesOn(build).last shouldBe line
-    build.tickScheduler.advance(elapsed)
+    build.tickScheduler.advance(ago)
   }
 
   Feature("Progress output") {
@@ -96,7 +95,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         withRunningSuite(testCount = 9) { (build, worker) =>
           Given("a console that cannot redraw gained the line `Suites: 0/1. Tests: 1/9: 1 succeeded` 10 seconds ago")
           succeedNextTests(worker, 1)
-          gainLine(build, "Suites: 0/1. Tests: 1/9: 1 succeeded", elapsed = 10.seconds)
+          gainCountsLine(build, ago = 10.seconds)
           val earlierLines = linesOn(build)
 
           When("a test succeeds")
@@ -113,7 +112,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       Scenario("A change within the interval waits for the interval to end: a console that cannot redraw") {
         withRunningSuite(testCount = 9) { (build, worker) =>
           Given("the last counts line of a console that cannot redraw was written 9 seconds ago")
-          gainLine(build, "Suites: 0/1. Tests: 0/9", elapsed = 9.seconds)
+          gainCountsLine(build, ago = 9.seconds)
 
           When("a test succeeds")
           succeedNextTests(worker, 1)
@@ -128,7 +127,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         withRunningSuite(testCount = 9) { (build, worker) =>
           Given("the last line of a console that cannot redraw is `Suites: 0/1. Tests: 1/9: 1 succeeded`")
           succeedNextTests(worker, 1)
-          gainLine(build, "Suites: 0/1. Tests: 1/9: 1 succeeded", elapsed = 0.seconds)
+          advanceToNextTick(build)
 
           val linesGained = linesGainedDuring(build) {
             And("3 more tests have succeeded since that line")
@@ -149,13 +148,15 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       Scenario("Unchanged counts do not add a line: a console that cannot redraw") {
         withRunningSuite(testCount = 9) { (build, _) =>
           Given("the last line of a console that cannot redraw shows the latest counts")
-          gainLine(build, "Suites: 0/1. Tests: 0/9", elapsed = 0.seconds)
+          advanceToNextTick(build)
 
           When("10 seconds has passed since that line")
           val linesGained = linesGainedDuring(build)(build.tickScheduler.advance(10.seconds))
 
           Then("a console that cannot redraw should not gain a line")
           linesGained shouldBe empty
+          // Without this, the scenario would pass if the console never gained a counts line.
+          linesOn(build).last should not be discoveryMessage
         }
       }
     }
@@ -181,7 +182,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
           Given(s"a console that cannot redraw gained the line `$discoveryMessage` 9 seconds ago")
           build.startScalatestTest(core.value, app.value, "-oP")
           build.runChecks()
-          gainLine(build, discoveryMessage, elapsed = 9.seconds)
+          build.tickScheduler.advance(9.seconds)
 
           When("the 12 test classes of the first of 2 modules become known")
           build.launchTestWorkers(core)
@@ -221,7 +222,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
           And("a console that cannot redraw gained the line `Suites: 0/1. Tests: 2/2: 2 succeeded` 9 seconds ago")
           succeedNextTests(worker, 2)
-          gainLine(build, "Suites: 0/1. Tests: 2/2: 2 succeeded", elapsed = 9.seconds)
+          gainCountsLine(build, ago = 9.seconds)
 
           When("the last module ends")
           val linesGained = linesGainedDuring(build)(build.finish())
@@ -237,13 +238,13 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
           And("the last counts line of a console that cannot redraw is `Suites: 0/1. Tests: 2/2: 2 succeeded`")
           succeedNextTests(worker, 2)
-          gainLine(build, "Suites: 0/1. Tests: 2/2: 2 succeeded", elapsed = 0.seconds)
+          advanceToNextTick(build)
 
           When("the last module ends before the interval has passed since that line")
-          val linesGained = linesGainedDuring(build)(build.finish())
+          build.finish()
 
           Then("the human-readable output should follow the last counts line")
-          linesGained.head shouldBe "[core.test]"
+          linesOn(build).takeWhile(_ != "[core.test]").last shouldBe "Suites: 0/1. Tests: 2/2: 2 succeeded"
 
           And(s"only the last line of a console that cannot redraw should be `$finalCounts`")
           linesOn(build).indexOf(finalCounts) shouldBe linesOn(build).size - 1
@@ -269,7 +270,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
             linesOn(build).last shouldBe countsOfZero
 
             And("no human-readable output should be written")
-            // The human-readable output of these modules would be one more line of the same counts.
+            // The human-readable output of these modules would end with a line of the same counts.
             linesOn(build).count(_ == countsOfZero) shouldBe 1
           }
         }

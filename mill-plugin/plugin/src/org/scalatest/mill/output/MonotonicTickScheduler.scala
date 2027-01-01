@@ -11,7 +11,7 @@ private[mill] final class MonotonicTickScheduler extends TickScheduler {
 
   def now: FiniteDuration = (System.nanoTime() - startedAt).nanos
 
-  def start(firstGap: FiniteDuration)(tick: () => Option[FiniteDuration]): Ticks = {
+  def start(firstGap: FiniteDuration)(tick: () => Option[FiniteDuration]): () => Unit = {
     val executor = new ScheduledThreadPoolExecutor(1, daemonThread)
     executor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false)
 

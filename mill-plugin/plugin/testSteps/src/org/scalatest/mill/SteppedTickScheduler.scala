@@ -1,7 +1,6 @@
 package org.scalatest.mill
 
 import org.scalatest.mill.output.TickScheduler
-import org.scalatest.mill.output.Ticks
 import scala.annotation.tailrec
 import scala.concurrent.duration.Duration
 import scala.concurrent.duration.FiniteDuration
@@ -27,7 +26,7 @@ private[mill] final class SteppedTickScheduler extends TickScheduler {
       currentTime
     }
 
-  def start(firstGap: FiniteDuration)(tick: Tick): Ticks =
+  def start(firstGap: FiniteDuration)(tick: Tick): () => Unit =
     synchronized {
       latestTick = Some(tick)
       nextTickAt = Some(currentTime + firstGap)
@@ -56,7 +55,8 @@ private[mill] final class SteppedTickScheduler extends TickScheduler {
       case Some(dueAt) =>
         synchronized { currentTime = currentTime.max(dueAt) }
         val gap = synchronized(latestTick).flatMap(_())
-        synchronized { nextTickAt = gap.map(currentTime + _) }
+        // The ticks can have stopped during this one.
+        synchronized { if (isTicking) nextTickAt = gap.map(currentTime + _) }
         advanceTo(end)
       case None =>
         synchronized { currentTime = currentTime.max(end) }

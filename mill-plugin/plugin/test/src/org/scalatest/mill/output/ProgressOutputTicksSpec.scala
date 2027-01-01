@@ -114,6 +114,20 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     }
   }
 
+  "If only the end of one output throws an error, the other output still ends, and the error is kept" in {
+    val fixture = new Fixture
+    import fixture.*
+    progressOutput.start(evaluation.consolidation)
+    evaluation.addTestClasses()
+    advanceToNextTick()
+    firstOutput.breakWith(new IllegalStateException("the console is closed"))
+
+    progressOutput.end(evaluation.end())
+
+    secondOutput.texts.last shouldBe finalCounts
+    the[IllegalStateException] thrownBy progressOutput.throwKeptError() should have message "the console is closed"
+  }
+
   "A look at a consolidation that has ended writes nothing" in {
     val fixture = new Fixture(humanReadableOutputFollows = true)
     import fixture.*

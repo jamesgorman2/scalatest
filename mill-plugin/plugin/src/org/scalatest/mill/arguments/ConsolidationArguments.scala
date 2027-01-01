@@ -39,7 +39,7 @@ private[mill] final case class ConsolidationArguments(
 
   /**
    * Create the writers of the console and file outputs. A file is not opened until it is first written to. An `-f` with
-   * progress output throws, because progress output to a file is not built yet.
+   * progress output throws.
    *
    * @param stdout        write to Mill's console
    * @param workspaceRoot the directory that a relative output file path resolves against

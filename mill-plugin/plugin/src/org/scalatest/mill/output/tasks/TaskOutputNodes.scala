@@ -31,7 +31,6 @@ private[mill] object TaskOutputNodes {
   ): TaskOutputNodes = {
     val labelledNodes = for {
       (module, moduleTasks) <- tasks.toSeq
-      // Add the module to the consolidation only when it has output.
       node: AddIO = line => consolidation.addToModuleOrRoot(module, line)
       task <- UpstreamTasks.atOrUpstreamOf(moduleTasks, inputs).toSeq
     } yield {
