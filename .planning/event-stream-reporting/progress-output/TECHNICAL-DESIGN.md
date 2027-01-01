@@ -204,14 +204,24 @@ Mill measures and cuts the detail as coloured text, so the colours of the counts
 
 (`SPECIFICATION-SCENARIOS-PROGRESS-OUTPUT.md` § Scenarios, S-036 to S-042 and S-050.)
 
-**`FileOutput`** (`output/files/`, in place of `FileResultWriter`) owns everything that one `-f` writes: its `FileWriter`, its progress writer if it has `P`, and its result writer if it has `H` or `J`. An `-fP` has no result writer, so today nothing reports a failure to write its file, and nothing then deletes the file. `ResultWriters` now holds a `FileOutput` for every `-f`. `FileOutput` closes the file itself, because a failure to close it is a failure to write it. `FileHandles` holds every `FileOutput`, and `FileHandles.close` runs however the evaluation ends, even if an error escapes. It closes each file, and deletes a file whose `FileOutput` has kept an error. A file without a kept error keeps the progress that it has. Closing or discarding a file again has no effect.
+**`FileOutput`** (`output/files/`, in place of `FileResultWriter`) owns everything that one `-f` writes: its `FileWriter`, its progress writer if it has `P`, and its result writer if it has `H` or `J`. An `-fP` has no result writer, so today nothing reports a failure to write its file, and nothing then deletes the file. `ResultWriters` and `FileHandles` now hold a `FileOutput` for every `-f`.
 
-- **While the tests run**, `FileOutput` passes each progress write to the file. It keeps the first throwable that comes from making the text or writing it, and then writes nothing more. If `NonFatal` does not match the throwable, `FileOutput` also throws it on, which stops the ticks (§ Plugin: when progress is written). A kept error goes neither to the consolidation nor to `HaltOnFirstFailure`, so the tests go on and nothing halts. `ProgressOutput` goes on to its other writers.
-- **At the end**, `ResultWriters` asks each `FileOutput` for its result. A `FileOutput` that has kept an error does not write its human-readable output. It closes and deletes the file, and returns the `OutputFileFailure`. Every other `FileOutput` writes its result and closes the file. It keeps an error in either, deletes the file and returns the `OutputFileFailure`. If `NonFatal` does not match the error, `FileOutput` throws the error on instead, and `FileHandles.close` deletes the file. `ScalatestCommand` already adds each returned failure to the command's failure, and still writes every other output.
+- **Kept errors.** `FileOutput` keeps the first throwable that comes from making a text for its file, from writing to the file or from closing the file. A failure to close the file is a failure to write it. Once `FileOutput` has kept a throwable, it writes nothing more. If `NonFatal` does not match the throwable, `FileOutput` both keeps it and throws it on.
+- **Closing a `FileOutput`** closes its file. If the `FileOutput` has kept an error, closing also deletes the file, even if the error came from closing and is then thrown on. If the `FileOutput` has not kept an error, the file keeps the progress that it has. Closing a `FileOutput` again has no effect.
+- **`FileHandles.close`** closes every `FileOutput`, even if closing one of them throws. It then throws the first error that closing a `FileOutput` threw. `FileHandles.close` runs however the evaluation ends, even if an error escapes. It runs after the *close* of `ProgressOutput`, so no look is writing to a file as `FileHandles.close` closes that file.
+- **As *start* writes the discovery message**, a `FileOutput` can already keep an error. If `NonFatal` matches the error, *start* succeeds and the tests run. If `NonFatal` does not match the error, *start* throws it.
+- **While the tests run**, `FileOutput` passes each progress write to the file. An error that is kept and not thrown on goes neither to the consolidation nor to `HaltOnFirstFailure`, so the tests go on and nothing halts. `ProgressOutput` then goes on to its other writers. If a `FileOutput` throws an error on instead, the look ends and the ticks stop (§ Plugin: when progress is written, **An error in a look or in a writer's end**).
+- **At the end**, `ResultWriters` asks each `FileOutput` in turn for its result:
+  - A `FileOutput` that has already kept an error does not write its result. It closes and deletes its file, and returns the `OutputFileFailure`.
+  - Every other `FileOutput` writes its result, if it has a result writer, and closes its file. If `NonFatal` matches an error in writing the result or in closing the file, the `FileOutput` deletes the file and returns the `OutputFileFailure`. If `NonFatal` does not match the error, the `FileOutput` throws it on, and `FileHandles.close` then deletes the file. `ResultWriters` does not write the outputs that follow that file, and the command throws the error.
+  - The `OutputFileFailure` gives the kept error and, if the file could not be deleted, what stopped the deletion. `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read, says what the command does with the failure.
 - **Order.** `ProgressOutput` writes to the files before the console, as `ResultWriters` does.
 - **A reader sees each write** because every one is flushed: `FileWriter.println` flushes, and `TerseProgress` asks `FileWriter.print` to flush. The file exists from the start, because *start* creates it. `FileHandles.clear` has by then deleted the file of the last run, or failed the command.
 
-**`FileWriter`** takes the function that opens its file, so that a test can give a file that fails during the run.
+**`FileWriter`** takes the function that opens its file, so that a test can give a file that cannot be opened, or a file whose writes fail from a moment that the test chooses. `FileWriter` deletes only a file that it created:
+
+- If something else has put a file at the path since `FileHandles.clear`, opening fails and that file stays.
+- Once `FileWriter` has tried to delete its file, deleting again has no effect, even if something else has since put a file at the path.
 
 ### Plugin: an evaluation without a result
 
@@ -221,8 +231,7 @@ Where *no tests run at all* (`SPECIFICATION.md` § Scope), `ScalatestCommand` ta
 
 1. It ends the consolidation.
 2. It calls *end without a result* on `ProgressOutput`, which writes what this table gives.
-3. It calls the end without a result of `ResultWriters`, which closes each `FileOutput`.
-4. It writes the captured output to the console.
+3. It writes the captured output to the console.
 
 | Output | At the end, with or without `H` |
 |---|---|
@@ -232,7 +241,7 @@ Where *no tests run at all* (`SPECIFICATION.md` § Scope), `ScalatestCommand` ta
 
 - **The counts are zero without a rule for them.** `CountsLine` leaves out a module in which no test matched. Where a selected module cannot be run, no module has a run or a known test class. The consolidation has ended, so the text is the counts line and not the discovery message.
 - **Characters need the separate end.** Where a selected module cannot be run, every selected module is still open as the consolidation ends. Every selected module then has the outcome `Aborted`, for which `TerseResults` would give an `M`. Where no test matched, `TerseResults` does not give any character.
-- **Files.** Closing a `FileOutput` closes its file, or deletes the file if the `FileOutput` has kept an error. It does not return a failure, because the command already fails for its own reason. An `-f` without `P` has not written anything, so it does not leave a file.
+- **Files.** `ScalatestCommand` does not call `ResultWriters`. `FileHandles.close` closes the files after the captured output is written to the console. An error that a `FileOutput` keeps and does not throw on is not reported, because the command already fails for its own reason. An `-f` without `P` has not written anything, so it does not leave a file.
 
 ### Plugin: arguments
 
@@ -299,8 +308,8 @@ The journey test covers the sequence of the progress line, the fourth kind of ou
 - `TerseResultsSpec` (library): an ignored test that has no event, the same test in a module in which no test matched, a test that runs twice in one run, a test that runs again in a second run of its module after the first run has closed, the same node path in runs of two modules whose workers are equal, a run that is added before a run that has closed, a run that reports its abort while suites are open, and the order of results that share a state.
 - `ModuleResultStateBuilderSpec`: the two new facts, before and after the workers end, and after the module ends as *not run*. It also tests that a read after each kind of write gives the new state, and not the one that was kept.
 - `ProgressOutputTicksSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): a slow look, which makes the gap longer and does not bring two lines closer together than the interval; an error that a look throws, which ends the looks but not the writing of each output's end; an error that one writer's end throws, after which the other writers still end; a second error, which does not replace the first; and a tick that was waiting for the lock of `ProgressOutput` as *close* ran, which writes nothing.
-- `ScalatestCommandSpec` (`mill-plugin/plugin/millTest/src/org/scalatest/mill/command/`): four errors whose effects only the whole command can show. The first is an error that a look throws, which the command throws after the other outputs are written. The second is an error that escapes, after which *close* stops the ticks and removes the progress line. The third is an error that `NonFatal` does not match, in writing human-readable output to a file that has progress, after which the file is deleted. The fourth is an error in writing a progress file where no test matches: the command fails because no test matched, does not name the file, and deletes it.
-- `ProgressOutputStartSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): an error that `NonFatal` does not match, which stops the creation of a later file or the first write to a file. Neither leaves a file that *start* created.
+- `ScalatestCommandSpec` (`mill-plugin/plugin/millTest/src/org/scalatest/mill/command/`): four errors whose effects only the whole command can show. The first is an error that a look throws, which the command throws after the other outputs are written. The second is an error that escapes, after which *close* stops the ticks and removes the progress line. The third is an error that `NonFatal` does not match, in writing human-readable output to a file that has progress, after which the file is deleted. The fourth is an error in writing a progress file where no test matches, after which the command fails because no test matched, the failure does not name the file, and the file is deleted.
+- `ProgressOutputStartSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): an error that `NonFatal` does not match, in creating a later file and in the first write to a file. In both cases, *start* throws the error and does not leave a file that it created.
 - `TickSchedulerSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): the rules of the port for time, run against both the real scheduler and the stand-in for time. The run against the real scheduler waits in real time, and a busy machine can start a tick late, so the test asserts only the shortest time between two ticks and not the longest.
 - `MonotonicTickSchedulerSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): the real scheduler's thread, which is a daemon thread and ends when the ticks stop, even if the next tick is not due.
 - `ProgressLineLoggerSpec` and `LivePromptSpec` (`mill-plugin/plugin/millTest/src/mill/scalatest/`), over Mill's own `PromptLogger`: the line after a clear and after its removal, coloured text that is too wide, and each way in which `LivePrompt` can fail to find an answer.
@@ -317,8 +326,11 @@ The journey test covers the sequence of the progress line, the fourth kind of ou
 - Every test that asserts the old summary line, in the library and in the plugin, has the new text.
 - A library test that asserts the summary line of a consolidation that has not ended must end the module and the consolidation first. The line otherwise has a `+`. `ConsolidatedRuns.stateOfRunFrom` gives such a state.
 - `FileResultWriterSpec` becomes `FileOutputSpec`. It gains these cases:
-  - a progress file that cannot be created although its parent is a folder, which `FileHandles.clear` does not detect;
+  - a progress file that cannot be created although its parent is a folder, because something else has put a file at the path, which `FileHandles.clear` does not detect;
   - a write to a progress file that throws a throwable that `NonFatal` does not match, which `FileOutput` keeps and also throws on;
-  - a file whose progress could not be written, which is deleted when it is closed;
-  - a file without an error, which keeps its progress when it is closed;
-  - an error that `NonFatal` does not match in writing the result, after which closing deletes the file.
+  - a file whose progress could not be written, which is deleted when its `FileOutput` is closed;
+  - a file without an error, which keeps its progress when its `FileOutput` is closed;
+  - an error in closing the file, which deletes the file, both where `NonFatal` matches the error and where `FileOutput` throws the error on;
+  - an error that `NonFatal` does not match in writing the result, after which closing the `FileOutput` deletes the file.
+- `FileHandlesSpec` gains two cases: a file whose closing throws, after which the files that follow it are still closed; and two files whose closing throws, of which `FileHandles.close` throws the first error.
+- `FileWriterSpec` gains the two cases in which something else has put a file at the path, and that file stays: deleting after the file could not be created, and deleting a second time.
