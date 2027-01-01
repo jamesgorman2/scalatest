@@ -101,5 +101,5 @@ In `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadable
 | R-090c | S-014, S-017, S-031, S-046 |
 | R-090d | S-018, S-019, S-020, S-024, FR-003 |
 | R-090e | S-006, S-029, S-030 |
-| R-089 | S-014, S-016, S-022, FR-002, FR-003, FR-005 |
+| R-089 | S-014, S-016, S-022, FR-002, FR-003, FR-005, FR-006 |
 | R-091 | S-015, FR-004 |
