@@ -358,8 +358,8 @@ A *test module that `scalatest/test` cannot run* is one that its check (§ Runni
 Requirements:
 
 - R-167 IF a selected test module is a test module that `scalatest/test` cannot run, THEN `scalatest/test` fails before any test starts, naming each such module.
-- R-168 IF a selected test module is a test module that `scalatest/test` cannot run, THEN `scalatest/test` does not produce any consolidated output.
-- R-169 IF a selected test module is a test module that `scalatest/test` cannot run, THEN each file `scalatest/test` was to write consolidated output to is left deleted or emptied.
+- R-168 IF a selected test module is a test module that `scalatest/test` cannot run, THEN `scalatest/test` does not write any human-readable or JSON output.
+- R-169 IF a selected test module is a test module that `scalatest/test` cannot run, THEN each file that `scalatest/test` was to write only human-readable or JSON output to is left deleted or emptied.
 
 ## Interrupting `scalatest/test`
 
