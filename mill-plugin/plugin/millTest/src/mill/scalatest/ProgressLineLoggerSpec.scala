@@ -18,7 +18,7 @@ final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with
 
     def linesBelowHeader: Seq[String] = {
       console.showPromptChanges()
-      console.promptLines.drop(1).map(_.trim).filter(_.nonEmpty)
+      console.promptLines.drop(1).filter(_.nonEmpty)
     }
   }
 
@@ -27,13 +27,21 @@ final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with
   private val reset: String = "\u001b[0m"
 
   "The progress-line logger" - {
+    "when it shows a text" - {
+      "starts the line with the prefix `scalatest]`, and then the line's age" in {
+        val underTest = new LoggerUnderTest
+        underTest.logger.show("1 of 9")
+        underTest.linesBelowHeader shouldBe Seq("scalatest] 1s 1 of 9")
+      }
+    }
+
     "when an evaluation ends, and Mill clears its prompt" - {
       "shows the progress line again, with its latest text" in {
         val underTest = new LoggerUnderTest
         underTest.logger.show("1 of 9")
         underTest.logger.show("2 of 9")
         underTest.logger.prompt.clearPromptStatuses()
-        underTest.linesBelowHeader shouldBe Seq("1s 2 of 9")
+        underTest.linesBelowHeader shouldBe Seq("scalatest] 1s 2 of 9")
       }
 
       "keeps a newer text that another thread shows while the line is added again" in {
@@ -68,7 +76,7 @@ final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with
         val underTest = new LoggerUnderTest(Terminal.live.copy(size = Some((120, 12))))
         (1 to 5).foreach(number => underTest.logger.prompt.setPromptLine(Seq("1", number.toString), keySuffix = "/5", message = s"task$number"))
         underTest.logger.show("1 of 9")
-        underTest.linesBelowHeader shouldBe Seq("1s 1 of 9", "1-1] task1 1s", "... and 4 more threads")
+        underTest.linesBelowHeader shouldBe Seq("scalatest] 1s 1 of 9", "1-1] task1 1s", "... and 4 more threads")
       }
     }
 

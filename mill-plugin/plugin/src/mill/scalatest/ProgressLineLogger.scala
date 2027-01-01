@@ -26,8 +26,9 @@ final class ProgressLineLogger(log: Logger) extends DelegatingLogger(log) with P
 
 private object ProgressLineLogger {
 
-  // Mill sorts its prompt's lines by key, and hides the last ones on a short terminal. An empty key sorts first.
-  private val key: Seq[String] = Seq.empty
+  // Mill sorts its prompt's lines by key, and hides the last ones on a short terminal. A task's key starts with a digit. The
+  // escape character sorts before every digit, so it keeps this line first. Mill does not show or count the colour reset.
+  private val key: Seq[String] = Seq("\u001b[0mscalatest")
 
   private final class Prompt(parent: Logger.Prompt) extends DelegatingPrompt(parent) {
 

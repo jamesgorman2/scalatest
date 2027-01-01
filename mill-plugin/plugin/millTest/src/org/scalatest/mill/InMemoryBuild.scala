@@ -85,12 +85,12 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: T
   /** The lines of Mill's live prompt as Mill last drew it, with Mill's header first. */
   def promptLines: Seq[String] = console.promptLines
 
-  /** The text of each prompt line that is neither Mill's header nor a task's line, without colour or the line's age. */
+  /** The text of each prompt line that is neither Mill's header nor a task's line, without its colour, prefix and age. */
   def progressLines: Seq[String] =
     HumanReadableLines
       .withoutColourOrIndent(promptLines.drop(1))
       .filterNot(_.matches(InMemoryBuild.taskLine))
-      .map(_.replaceFirst(InMemoryBuild.ageOfLine, ""))
+      .map(_.replaceFirst(InMemoryBuild.prefixAndAge, ""))
       .filter(_.nonEmpty)
 
   /** Moves only Mill's time, so no tick runs. */
@@ -189,7 +189,7 @@ private[mill] object InMemoryBuild {
 
   private val taskLine: String = "[0-9]+(-[0-9]+)*\\].*"
 
-  private val ageOfLine: String = "^([0-9]+[hms])+ ?"
+  private val prefixAndAge: String = "^scalatest\\]( ([0-9]+[hms])+)? ?"
 
   def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A = withinTerminal(Terminal.withTickerOff)(modules*)(test)
 
