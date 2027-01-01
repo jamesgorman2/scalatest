@@ -5,6 +5,7 @@ import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.CalculatorSuiteEvaluation
+import org.scalatest.mill.InMemoryProgressFile
 import org.scalatest.mill.SteppedTickScheduler
 import org.scalatest.mill.TimedWriter
 import scala.concurrent.duration.Duration
@@ -28,9 +29,13 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     val secondOutput: TimedWriter = new TimedWriter(tickScheduler)
 
     val progressOutput: ProgressOutput = new ProgressOutput(
-      Seq(firstOutput, secondOutput).map(new CountsLines(_, interval, () => tickScheduler.now, coloured = false, humanReadableOutputFollows)),
+      files = Nil,
+      otherWriters = Seq(firstOutput, secondOutput).map(countsLinesOn),
       tickScheduler
     )
+
+    def countsLinesOn(output: TimedWriter): CountsLines =
+      new CountsLines(output, interval, () => tickScheduler.now, coloured = false, humanReadableOutputFollows)
 
     def advanceToNextTick(): Unit = tickScheduler.advance(ProgressOutput.shortestGap)
   }
@@ -128,6 +133,25 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     the[IllegalStateException] thrownBy progressOutput.throwKeptError() should have message "the console is closed"
   }
 
+  "If the console throws an error during a tick, a file already has the progress of that tick" in {
+    val fixture = new Fixture
+    import fixture.{progressOutput as _, *}
+    val file = new TimedWriter(tickScheduler)
+    val console = new TimedWriter(tickScheduler)
+    val progressOutput = new ProgressOutput(
+      files = Seq(InMemoryProgressFile.writingTo(file, interval, tickScheduler)),
+      otherWriters = Seq(countsLinesOn(console)),
+      tickScheduler
+    )
+    progressOutput.start(evaluation.consolidation)
+    evaluation.addTestClasses()
+    console.breakWith(new IllegalStateException("the console is closed"))
+
+    advanceToNextTick()
+
+    file.texts.last shouldBe "Suites: 0/1. Tests: 0/0+"
+  }
+
   "A tick after the consolidation has ended writes nothing" in {
     val fixture = new Fixture(humanReadableOutputFollows = true)
     import fixture.*
@@ -164,7 +188,7 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
 
   "The ticks do not start if no output has progress output" in {
     val fixture = new Fixture
-    new ProgressOutput(Nil, fixture.tickScheduler).start(fixture.evaluation.consolidation)
+    new ProgressOutput(files = Nil, otherWriters = Nil, fixture.tickScheduler).start(fixture.evaluation.consolidation)
 
     fixture.tickScheduler.isTicking shouldBe false
   }

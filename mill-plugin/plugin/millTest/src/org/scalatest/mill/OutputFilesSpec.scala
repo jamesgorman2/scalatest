@@ -1,8 +1,11 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.events.TestClassName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.output.ProgressOutput
 
 final class OutputFilesSpec
     extends AnyFeatureSpec
@@ -11,6 +14,38 @@ final class OutputFilesSpec
     with BuildSteps
     with ScalatestCommandInvocationSteps
     with ConsolidatedOutputSteps {
+
+  private val coreTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("core.test"), TestClassName("core.LedgerSpec"))
+
+  private val progressFile: os.SubPath = os.sub / "progress.txt"
+
+  /** Runs `scalatest/test` on `core.test`, writing progress output to `progress.txt`, until its only test class starts. */
+  private def withRunningTestClass(otherArguments: String*)(test: (InMemoryBuild, InMemoryTestWorker) => Unit): Unit =
+    InMemoryBuild.within(coreTest) { build =>
+      runChecksWritingProgress(build, otherArguments*)
+      test(build, build.startFirstTestClass(coreTest.name))
+    }
+
+  private def runChecksWritingProgress(build: InMemoryBuild, otherArguments: String*): Unit = {
+    build.startScalatestTest(Seq(coreTest.name.value, "-fP", progressFile.toString) ++ otherArguments*)
+    build.runChecks()
+  }
+
+  /** Call this only where the counts have changed since the last tick. Otherwise the next tick does not write to the file. */
+  private def failToWriteProgress(build: InMemoryBuild): Unit = {
+    build.breakFile(progressFile)
+    build.tickScheduler.advance(ProgressOutput.shortestGap)
+  }
+
+  private def progressCouldNoLongerBeWritten(keyword: String => Unit, build: InMemoryBuild): Unit = {
+    keyword("`progress.txt` could no longer be written while the tests ran")
+    failToWriteProgress(build)
+  }
+
+  private def whenTheLastModuleEnds(build: InMemoryBuild): CommandRun = {
+    When("the last module ends")
+    build.finish()
+  }
 
   private def pushesRecordsWhetherAFileExistsAt(keyword: String => Unit, world: ScalatestCommandWorld, file: String): Unit = {
     keyword(s"StackSuite's test pushes records, when it starts, whether a file exists at $file")
@@ -109,6 +144,114 @@ final class OutputFilesSpec
         whenInvokedWith(world)("-fJc", "report.json")
 
         theFileShouldHoldJsonOutputHoldingCoreTest(Then, world, "report.json")
+      }
+    }
+
+    Scenario("The progress of an earlier evaluation is gone before the first test starts") {
+      InMemoryBuild.within(coreTest) { build =>
+        Given("`progress.txt` holds the progress of an earlier evaluation of `scalatest/test`")
+        val earlierProgress = "Suites: 3/3: 3 succeeded. Tests: 9/9: 9 succeeded"
+        build.addFile(progressFile, earlierProgress)
+
+        When("Priya runs `scalatest/test`, writing progress output to `progress.txt`")
+        runChecksWritingProgress(build)
+
+        Then("`progress.txt` should not hold the earlier progress when the first test starts")
+        build.startFirstTestClass(coreTest.name).startNextTest()
+        build.linesOf(progressFile) should not contain earlierProgress
+      }
+    }
+
+    Scenario("A progress file that cannot be created fails `scalatest/test` before any test starts") {
+      InMemoryBuild.within(coreTest) { build =>
+        Given("`reports/progress.txt` cannot be created")
+        build.breakFile(os.sub / "reports" / "progress.txt")
+
+        When("Priya runs `scalatest/test`, writing progress output to `reports/progress.txt`")
+        build.startScalatestTest(coreTest.name.value, "-oHP", "-fHP", "both.txt", "-fP", "reports/progress.txt", "-fJ", "report.json")
+        val run = build.finish()
+
+        Then("`scalatest/test` should fail, naming `reports/progress.txt`")
+        failureMessageOf(run) should include((os.rel / "reports" / "progress.txt").toNIO.toString)
+
+        And("no test should start")
+        build.selectedModule(coreTest.name).testClassesStarted shouldBe empty
+
+        And("no progress, human-readable or JSON output should be written")
+        run.stdout shouldBe empty
+        Seq("both.txt", "report.json").filter(file => build.hasWritten(os.sub / file)) shouldBe empty
+      }
+    }
+
+    Scenario("The tests go on after a progress file can no longer be written, even when halting on failure") {
+      InMemoryBuild.within(coreTest) { build =>
+        Given("Priya is running the tests, halting on failure")
+        runChecksWritingProgress(build, "--halt-on-failure")
+
+        And("2 tests have not started")
+        // The launch of the test worker changes the counts, but does not start the only test class.
+        build.launchTestWorkers(coreTest.name)
+
+        When("`progress.txt` can no longer be written")
+        failToWriteProgress(build)
+
+        Then("both tests should run")
+        build.finish().stdoutWithoutColourOrIndent.last should endWith("Tests: 2/2: 2 succeeded")
+      }
+    }
+
+    Scenario("A failure names a failed module as well as a progress file that could not be written whole") {
+      withRunningTestClass() { (build, worker) =>
+        Given("a test of `core.test` failed")
+        worker.fail(worker.startNextTest())
+
+        progressCouldNoLongerBeWritten(And, build)
+
+        val run = whenTheLastModuleEnds(build)
+
+        Then("`scalatest/test` should fail, naming `core.test`")
+        run.testModulesNamedInFailure shouldBe Seq("core.test")
+
+        And("the failure should name `progress.txt`")
+        failureMessageOf(run) should include("progress.txt")
+      }
+    }
+
+    Scenario("A progress file that could not be written whole fails `scalatest/test` even if every test succeeded") {
+      withRunningTestClass() { (build, worker) =>
+        Given("every test succeeded")
+        worker.finishTestClass()
+
+        progressCouldNoLongerBeWritten(And, build)
+
+        val run = whenTheLastModuleEnds(build)
+
+        Then("`scalatest/test` should fail, naming `progress.txt`")
+        failureMessageOf(run) should include("progress.txt")
+      }
+    }
+
+    Scenario("A progress file that could not be written whole is deleted") {
+      withRunningTestClass() { (build, _) =>
+        progressCouldNoLongerBeWritten(Given, build)
+
+        whenTheLastModuleEnds(build)
+
+        Then("`progress.txt` should not exist")
+        build.hasWritten(progressFile) shouldBe false
+      }
+    }
+
+    Scenario("Every other output is written after a progress file fails") {
+      withRunningTestClass("-fH", "tests.txt") { (build, _) =>
+        Given("Priya also chose human-readable output for `tests.txt`")
+
+        progressCouldNoLongerBeWritten(And, build)
+
+        whenTheLastModuleEnds(build)
+
+        Then("`tests.txt` should hold the human-readable output")
+        HumanReadableLines.withoutColourOrIndent(build.linesOf(os.sub / "tests.txt")) should contain allOf ("LedgerSpec:", "- the first test")
       }
     }
   }

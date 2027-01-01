@@ -1,5 +1,6 @@
 package org.scalatest.mill
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import mill.api.Task
@@ -30,6 +31,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   private val console: MillsConsole = new MillsConsole
 
+  private val files: BreakableFiles = new BreakableFiles
+
   private val evaluator: InMemoryTaskEvaluator = new InMemoryTaskEvaluator(threads, workspace, nameOf)
 
   private var selectedModules: Vector[InMemorySelectedModule] = Vector.empty
@@ -56,7 +59,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
       workspaceRoot = workspace,
       moduleTestOutputRoot = outputRoot,
-      tickScheduler = tickScheduler
+      tickScheduler = tickScheduler,
+      openFile = files.open
     )
     threads.start("in-memory scalatest/test") {
       val result = command.run(consolidationArguments, testArguments)
@@ -70,6 +74,14 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   /** What `scalatest/test` has written to stdout until now. */
   def stdoutLines: Seq[String] = console.stdoutLines
+
+  /** Puts a file in the workspace, as an earlier evaluation of `scalatest/test` can leave one. */
+  def addFile(file: os.SubPath, text: String): Unit = os.write(workspace / file, text)
+
+  /** From now on, `scalatest/test` can neither create the file nor write to it. */
+  def breakFile(file: os.SubPath): Unit = files.breakWith(workspace / file, new IOException("no space left"))
+
+  def linesOf(file: os.SubPath): Seq[String] = os.read.lines(workspace / file)
 
   def hasWritten(file: os.SubPath): Boolean = os.exists(workspace / file)
 

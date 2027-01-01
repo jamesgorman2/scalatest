@@ -14,6 +14,7 @@ import org.scalatest.mill.arguments.ConsolidationReporterArgument.Progress
 import org.scalatest.mill.filesystem.FilesystemTest
 import org.scalatest.mill.output.ResultWriters
 import org.scalatest.mill.output.files.FileHandles
+import org.scalatest.mill.output.files.FileWriter
 import org.scalatest.mill.output.files.OutputFileFailure
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -51,7 +52,7 @@ final class ConsolidationArgumentsSpec extends AnyWordSpec with should.Matchers 
   ): (FileHandles, ResultWriters) =
     fileOutputs
       .foldLeft(ConsolidationArguments()) { case (arguments, (reporter, file)) => arguments.withFileOutput(reporter, os.FilePath(file)) }
-      .writers(stdout, workspace, new SteppedTickScheduler) match {
+      .writers(stdout, workspace, new SteppedTickScheduler, FileWriter.openNew) match {
       case Right((files, _, resultWriters)) => (files, resultWriters)
       case Left(failure) => fail(failure.message)
     }
@@ -71,12 +72,20 @@ final class ConsolidationArgumentsSpec extends AnyWordSpec with should.Matchers 
         val stdout = new RecordingWriter
         val arguments = ConsolidationArguments(consoleOutputArgument = Some(ConsoleOutputArgument(Progress(Set.empty))))
 
-        arguments.writers(stdout, os.pwd, new SteppedTickScheduler) match {
+        arguments.writers(stdout, os.pwd, new SteppedTickScheduler, FileWriter.openNew) match {
           case Right((_, progressOutput, _)) => progressOutput.start(new ConsolidationUnderTest().consolidation)
           case Left(failure) => fail(failure.message)
         }
 
         stdout.lines shouldBe Seq("\u001b[36mDiscovering Suites to run...\u001b[0m")
+      }
+    }
+
+    "a file has terse progress" should {
+      "throw, because terse progress is not implemented" in {
+        withWorkspace { workspace =>
+          a[NotImplementedError] should be thrownBy writersOf(workspace, Progress(Set(OutputFormatting.Terse)) -> "dots.txt")
+        }
       }
     }
 

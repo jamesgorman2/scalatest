@@ -19,6 +19,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.ConsolidatedTest
 import org.scalatest.mill.InMemoryBuild
+import org.scalatest.mill.InMemoryTestClass
 import org.scalatest.mill.InMemoryTestModule
 import org.scalatest.mill.JsonOutputRoot
 import org.scalatest.mill.MillsConsole
@@ -41,6 +42,7 @@ import org.scalatest.mill.modules.MillModuleResolver
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.output.OutputCapture
 import org.scalatest.mill.output.ProgressOutput
+import org.scalatest.mill.output.files.FileWriter
 import scala.util.Try
 
 final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
@@ -143,7 +145,8 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
               outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
               workspaceRoot = build.workspace,
               moduleTestOutputRoot = os.temp.dir(dir = build.workspace, deleteOnExit = false),
-              tickScheduler = new SteppedTickScheduler
+              tickScheduler = new SteppedTickScheduler,
+              openFile = FileWriter.openNew
             )
             val modules = Seq("app.test", "core.test").map(ModuleSelectorArgument(_))
             Try(command.run(ConsolidationArguments(moduleSelectorArguments = modules), Arguments.Parsed()))
@@ -152,6 +155,23 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             noException should be thrownBy logOfAppTestsCompile.info("closing 2 test workers")
             console.lines should not contain "closing 2 test workers"
           }
+        }
+      }
+    }
+
+    "if a progress file can no longer be written and no test in any module matches" - {
+      "fails because no tests matched, without naming the file, and deletes the file" in {
+        val progressFile = os.sub / "progress.txt"
+        val ledger = InMemoryTestClass(TestClassName("core.LedgerSpec"), tests = Nil)
+        InMemoryBuild.within(InMemoryTestModule(ModuleName("core.test"), forkGroups = Seq(Seq(ledger)))) { build =>
+          build.startScalatestTest("core.test", "-fP", progressFile.toString, "--", "-n", "samples.Slow")
+          build.runChecks()
+          build.startFirstTestClass(ModuleName("core.test"))
+          build.breakFile(progressFile)
+          build.tickScheduler.advance(ProgressOutput.shortestGap)
+
+          build.finish().result shouldBe Left("scalatest/test: no tests matched -n samples.Slow in any selected module")
+          build.hasWritten(progressFile) shouldBe false
         }
       }
     }
@@ -183,7 +203,8 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             outputCapture = new OutputCapture(new MillsConsole().log, StandardCharsets.UTF_8),
             workspaceRoot = workspace,
             moduleTestOutputRoot = workspace,
-            tickScheduler = tickScheduler
+            tickScheduler = tickScheduler,
+            openFile = FileWriter.openNew
           )
           val arguments = ConsolidationArguments(
             consoleOutputArgument = Some(ConsoleOutputArgument(ConsolidationReporterArgument.Progress(Set.empty))),
@@ -192,16 +213,6 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
 
           a[LinkageError] should be thrownBy command.run(arguments, Arguments.Parsed())
           tickScheduler.isTicking shouldBe false
-        }
-      }
-    }
-
-    "if a module selector names no test module" - {
-      "does not write progress output" in {
-        InMemoryBuild.within() { build =>
-          build.startScalatestTest("core.test", "-oP")
-
-          build.finish().stdout shouldBe empty
         }
       }
     }

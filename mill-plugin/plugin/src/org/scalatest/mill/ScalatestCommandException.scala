@@ -24,6 +24,7 @@ private[mill] enum ScalatestCommandException extends Exception with NoStackTrace
   case OutputPathIsDirectory(file: os.Path)
   case OutputPathParentIsFile(path: os.Path, file: os.Path)
   case OutputFileNotDeleted(file: os.Path, cause: Throwable)
+  case OutputFileNotCreated(file: os.Path, cause: Throwable)
   case ConsolidationFailed(rootFailed: Boolean, modules: Seq[ModuleName], unwrittenFiles: Seq[OutputFileFailure])
 
   override def getMessage: String = message
@@ -69,6 +70,8 @@ private[mill] enum ScalatestCommandException extends Exception with NoStackTrace
         Seq(s"cannot write $path: $file is a file")
       case OutputFileNotDeleted(path, cause) =>
         cannotDelete(path, cause.toString)
+      case OutputFileNotCreated(path, cause) =>
+        Seq(s"cannot create $path: $cause")
       case ConsolidationFailed(rootFailed, modules, unwrittenFiles) =>
         val failedModules = Option.when(modules.nonEmpty)(s"the tests of ${EnglishList.of(modules.map(_.displayName))}")
         val failedNodes = Seq(Option.when(rootFailed)("the root"), failedModules).flatten

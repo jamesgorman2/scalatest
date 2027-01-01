@@ -11,6 +11,7 @@ import org.scalatest.mill.arguments.ConsolidationReporterArgument
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.HumanReadable
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.Json
 import org.scalatest.mill.filesystem.FilesystemTest
+import org.scalatest.mill.output.files.FileWriter
 
 @FilesystemTest
 final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers {
@@ -43,7 +44,7 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
   }
 
   private def writeOutputs(consolidation: ConsolidationUnderTest, arguments: ConsolidationArguments, workspace: os.Path): Unit =
-    arguments.writers(new RecordingWriter, workspace, new SteppedTickScheduler) match {
+    arguments.writers(new RecordingWriter, workspace, new SteppedTickScheduler, FileWriter.openNew) match {
       case Right((files, _, resultWriters)) =>
         try {
           resultWriters.write(consolidation.end())

@@ -16,7 +16,7 @@ final class FileHandlesSpec extends AnyWordSpec with should.Matchers {
           val paths = Seq(folder / "tests.txt", folder / "report.json")
           paths.foreach(path => os.write(path, "left over"))
 
-          FileHandles(paths.map(path => new FileWriter(path))).clear() shouldBe Right(())
+          FileHandles(paths.map(path => new FileWriter(path, FileWriter.openNew))).clear() shouldBe Right(())
           os.list(folder) shouldBe empty
         }
       }
@@ -29,7 +29,7 @@ final class FileHandlesSpec extends AnyWordSpec with should.Matchers {
           Seq(deleted, kept).foreach(path => os.write(path, "left over"))
           os.makeDir(undeletable)
 
-          FileHandles(Seq(deleted, undeletable, kept).map(path => new FileWriter(path))).clear() shouldBe
+          FileHandles(Seq(deleted, undeletable, kept).map(path => new FileWriter(path, FileWriter.openNew))).clear() shouldBe
             Left(ScalatestCommandException.OutputPathIsDirectory(undeletable))
           os.list(folder) should contain theSameElementsAs Seq(undeletable, kept)
         }
@@ -40,7 +40,7 @@ final class FileHandlesSpec extends AnyWordSpec with should.Matchers {
       "leave each file holding the text printed to it without a flush" in {
         TemporaryFolder.within("file-handles") { folder =>
           val paths = Seq(folder / "tests.txt", folder / "report.json")
-          val writers = paths.map(path => new FileWriter(path))
+          val writers = paths.map(path => new FileWriter(path, FileWriter.openNew))
           writers.foreach(writer => writer.print(flush = false)(s"written to ${writer.path.last}"))
 
           FileHandles(writers).close()

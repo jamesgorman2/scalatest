@@ -16,7 +16,7 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
   private def withFolder[A](test: os.Path => A): A = TemporaryFolder.within("file-writer")(test)
 
   private def write(path: os.Path)(writeOutput: FileWriter => Unit): Unit = {
-    val writer = new FileWriter(path)
+    val writer = new FileWriter(path, FileWriter.openNew)
     try {
       writeOutput(writer)
     } finally {
@@ -30,14 +30,14 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
         withFolder { folder =>
           val path = folder / "report.json"
           os.write(path, "left over")
-          new FileWriter(path).clear() shouldBe Right(())
+          new FileWriter(path, FileWriter.openNew).clear() shouldBe Right(())
           os.exists(path) shouldBe false
         }
       }
 
       "succeeds where nothing is at its path" in {
         withFolder { folder =>
-          new FileWriter(folder / "report.json").clear() shouldBe Right(())
+          new FileWriter(folder / "report.json", FileWriter.openNew).clear() shouldBe Right(())
         }
       }
 
@@ -46,7 +46,7 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
           val blocker = folder / "blocker"
           val path = blocker / "reports" / "report.json"
           os.write(blocker, "a file")
-          new FileWriter(path).clear() shouldBe Left(ScalatestCommandException.OutputPathParentIsFile(path, blocker))
+          new FileWriter(path, FileWriter.openNew).clear() shouldBe Left(ScalatestCommandException.OutputPathParentIsFile(path, blocker))
           os.read(blocker) shouldBe "a file"
         }
       }
@@ -55,7 +55,7 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
         withFolder { folder =>
           val path = folder / "report.json"
           os.write(path / "keep.txt", "kept", createFolders = true)
-          new FileWriter(path).clear() shouldBe Left(ScalatestCommandException.OutputPathIsDirectory(path))
+          new FileWriter(path, FileWriter.openNew).clear() shouldBe Left(ScalatestCommandException.OutputPathIsDirectory(path))
           os.read(path / "keep.txt") shouldBe "kept"
         }
       }
@@ -64,7 +64,7 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
         withFolder { folder =>
           val path = folder / "output"
           os.makeDir(path)
-          new FileWriter(path).clear() shouldBe Left(ScalatestCommandException.OutputPathIsDirectory(path))
+          new FileWriter(path, FileWriter.openNew).clear() shouldBe Left(ScalatestCommandException.OutputPathIsDirectory(path))
           os.isDir(path) shouldBe true
         }
       }
@@ -76,7 +76,7 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
           os.write(path, "left over")
           Files.setAttribute(path.toNIO, "dos:readonly", true)
           try {
-            new FileWriter(path).clear() should matchPattern {
+            new FileWriter(path, FileWriter.openNew).clear() should matchPattern {
               case Left(ScalatestCommandException.OutputFileNotDeleted(`path`, _: AccessDeniedException)) =>
             }
             os.read(path) shouldBe "left over"
@@ -96,7 +96,7 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
           os.perms.set(parent, "r-xr-xr-x")
           try {
             assume(!Files.isWritable(parent.toNIO), "this user can write to a folder without write permission, as root can")
-            new FileWriter(path).clear() should matchPattern {
+            new FileWriter(path, FileWriter.openNew).clear() should matchPattern {
               case Left(ScalatestCommandException.OutputFileNotDeleted(`path`, _: AccessDeniedException)) =>
             }
             os.read(path) shouldBe "left over"

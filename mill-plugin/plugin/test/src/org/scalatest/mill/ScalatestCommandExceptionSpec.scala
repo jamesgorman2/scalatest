@@ -253,5 +253,12 @@ final class ScalatestCommandExceptionSpec extends AnyWordSpec with should.Matche
           s"scalatest/test: cannot delete $jsonPath: java.io.IOException: locked"
       }
     }
+
+    "an output file is not created" should {
+      "name the path and the cause" in {
+        ScalatestCommandException.OutputFileNotCreated(jsonPath, new IOException("access denied")).message shouldBe
+          s"scalatest/test: cannot create $jsonPath: java.io.IOException: access denied"
+      }
+    }
   }
 }

@@ -1,0 +1,154 @@
+package org.scalatest.mill.output.files
+
+import java.io.IOException
+import java.nio.charset.MalformedInputException
+import java.nio.file.AccessDeniedException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should
+import org.scalatest.mill.BreakableFiles
+import org.scalatest.mill.CalculatorSuiteEvaluation
+import org.scalatest.mill.ConsolidationUnderTest
+import org.scalatest.mill.ScalatestCommandException
+import org.scalatest.mill.SteppedTickScheduler
+import org.scalatest.mill.TemporaryFolder
+import org.scalatest.mill.filesystem.FilesystemTest
+import org.scalatest.mill.output.CountsLines
+import org.scalatest.mill.output.ProgressWriter
+import org.scalatest.mill.output.ResultWriter
+import scala.concurrent.duration.DurationInt
+
+@FilesystemTest
+final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
+
+  private val result: ConsolidatedTestResultState = (new ConsolidationUnderTest).end()
+
+  private def outputOfResult(file: FileWriter)(writeResult: => Unit): FileOutput =
+    new FileOutput(file, progress = None, resultWriter = Some(_ => writeResult))
+
+  /** A file that holds the discovery message, and whose counts have changed since. */
+  private final class ProgressFile(folder: os.Path) {
+
+    val path: os.Path = folder / "progress.txt"
+
+    val evaluation: CalculatorSuiteEvaluation = new CalculatorSuiteEvaluation(testCount = 1)
+
+    val files: BreakableFiles = new BreakableFiles
+
+    private val tickScheduler: SteppedTickScheduler = new SteppedTickScheduler
+
+    private val file: FileWriter = new FileWriter(path, files.open)
+
+    private val resultWriter: ResultWriter = _ => throw new IllegalStateException("the result was written")
+
+    val output: FileOutput = new FileOutput(
+      file,
+      progress = Some(new CountsLines(file, interval = 1.second, () => tickScheduler.now, coloured = false, humanReadableOutputFollows = false)),
+      resultWriter = Some(resultWriter)
+    )
+
+    val progressWriter: ProgressWriter = output.progressWriter.getOrElse(fail("the output has no progress output"))
+
+    progressWriter.write(evaluation.consolidation.state)
+    evaluation.addTestClasses()
+
+    def writeProgress(): Unit = progressWriter.write(evaluation.consolidation.state)
+
+    def failToWriteProgress(error: IOException): Unit = {
+      files.breakWith(path, error)
+      writeProgress()
+    }
+  }
+
+  private def withProgressFile(test: ProgressFile => Unit): Unit =
+    TemporaryFolder.within("file-output") { folder =>
+      val progressFile = new ProgressFile(folder)
+      try {
+        test(progressFile)
+      } finally {
+        // Windows cannot delete the folder while the file is open.
+        progressFile.output.discard()
+      }
+    }
+
+  "The output of an -f" - {
+    "fails with the cause, and leaves nothing at the path, where closing the file fails" in {
+      TemporaryFolder.within("file-output") { folder =>
+        val path = folder / "report.json"
+        val file = new FileWriter(path, FileWriter.openNew)
+        // UTF-8 cannot encode a surrogate without its pair. The text stays buffered until the file is closed.
+        outputOfResult(file)(file.print(flush = false)("\ud800x")).write(result) should matchPattern {
+          case Left(OutputFileFailure(`path`, _: MalformedInputException, None)) =>
+        }
+        os.exists(path) shouldBe false
+      }
+    }
+
+    "fails with the cause, and with why the partly written file was not deleted" in {
+      assume(scala.util.Properties.isWin, "a read-only file can be deleted from a writable folder outside Windows")
+      TemporaryFolder.within("file-output") { folder =>
+        val path = folder / "report.json"
+        val file = new FileWriter(path, FileWriter.openNew)
+        val cause = new IOException("no space left")
+        val output = outputOfResult(file) {
+          file.print(flush = true)("{")
+          Files.setAttribute(path.toNIO, "dos:readonly", true)
+          throw cause
+        }
+        try {
+          output.write(result) should matchPattern { case Left(OutputFileFailure(`path`, `cause`, Some(_: AccessDeniedException))) => }
+        } finally {
+          Files.setAttribute(path.toNIO, "dos:readonly", false)
+        }
+      }
+    }
+
+    "fails, naming the path and the cause, where the file cannot be created although its parent is a folder" in {
+      TemporaryFolder.within("file-output") { folder =>
+        val path = folder / "progress.txt"
+        os.write(path, "put there since the file was cleared")
+        outputOfResult(new FileWriter(path, FileWriter.openNew))(()).create() should matchPattern {
+          case Left(ScalatestCommandException.OutputFileNotCreated(`path`, _: FileAlreadyExistsException)) =>
+        }
+      }
+    }
+
+    "once writing progress has failed," - {
+      val cause = new IOException("no space left")
+
+      "writes no more progress, even if the file can be written again" in {
+        withProgressFile { progressFile =>
+          import progressFile.*
+          failToWriteProgress(cause)
+          files.repair(path)
+
+          progressWriter.canWrite shouldBe false
+          progressWriter.end(evaluation.end())
+          os.read.lines(path) shouldBe Seq("Discovering Suites to run...")
+        }
+      }
+
+      "does not write the result, and fails with what stopped the progress" in {
+        withProgressFile { progressFile =>
+          import progressFile.*
+          failToWriteProgress(cause)
+
+          output.write(evaluation.end()) shouldBe Left(OutputFileFailure(path, cause, deleteFailure = None))
+        }
+      }
+    }
+
+    "throws a fatal error in writing progress, and then also fails with it" in {
+      withProgressFile { progressFile =>
+        import progressFile.*
+        val fatal = new OutOfMemoryError("Java heap space")
+        files.breakWith(path, fatal)
+
+        the[OutOfMemoryError] thrownBy writeProgress() shouldBe fatal
+        output.write(evaluation.end()) shouldBe Left(OutputFileFailure(path, fatal, deleteFailure = None))
+      }
+    }
+  }
+}
