@@ -47,10 +47,10 @@ Publish the fork and the library first, as in step 1 of [Publishing](#publishing
 No automated test uses a real terminal. After a change to `LivePrompt` or `ProgressLineLogger`, or to the Mill version, check the [progress line](README.md#progress-output) by hand, in Windows Terminal and in a Linux terminal:
 
 1. [Publish](#publishing) the fork, the library and the plugin on that system.
-2. Take a build that uses the plugin and the same Mill version, and whose tests take several seconds. Run `scalatest/test` in it without `--no-daemon`, once without `--ticker` and once with `--ticker true` before `scalatest/test`.
+2. Take a build that uses the plugin and the same Mill version, and whose tests take several seconds. In it, run `mill scalatest/test __.test` and then `mill --ticker true scalatest/test __.test`, both without `--no-daemon`.
    - While the tests run, the progress line starts with `scalatest]` and changes in place. Mill's header and its lines for tasks still show.
    - At the end, nothing of the progress line is left on the screen or in the scrollback.
-3. In one of the terminals, run it again with stdout sent to a file. The file has only whole lines, and no part of a redrawn line.
+3. In one of the terminals, run the first command again with stdout sent to a file. The file has `Discovering Suites to run...`, then counts lines, each on a line of its own, then the human-readable output. It has no part of a redrawn line.
 
 ## Test tags
 
