@@ -211,6 +211,16 @@ final class ArgumentsSetByAModuleSpec
         }
       }
 
+      Scenario("A `ConsolidatedTest` module that sets terse progress on the console fails to compile") {
+        Given("the `ConsolidatedTest` module `fast` sets terse progress on the console")
+        val terseProgress = Consolidation.P.t
+
+        val errors = whenPriyaCompilesTheBuild(typeCheckErrors("""Consolidation.select("core.it").o(terseProgress)"""))
+
+        Then("the build should fail to compile")
+        errors should not be empty
+      }
+
       Scenario("A `ConsolidatedTest` module that sets a thread count below 1 fails before any test runs") {
         ScalatestCommandWorld.within { world =>
           world.addJvmTestModules(Seq(coreIt))

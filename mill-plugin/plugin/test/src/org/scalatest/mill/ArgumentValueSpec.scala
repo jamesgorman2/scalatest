@@ -31,7 +31,9 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
 
   private val withoutColour: Set[OutputFormatting] = Set(OutputFormatting.WithoutColour)
 
-  private val everyFormatting: Set[OutputFormatting] = OutputFormatting.values.toSet
+  private val terse: Set[OutputFormatting] = Set(OutputFormatting.Terse)
+
+  private val withoutColourWithDurations: Set[OutputFormatting] = Set(OutputFormatting.WithoutColour, OutputFormatting.Durations)
 
   private val everyFilter: Set[OutputFilter] = OutputFilter.values.toSet
 
@@ -93,28 +95,47 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
 
     "given a reporter with options" should {
       "hold every option that H takes" in {
-        consoleReporter(coreTest.o(H.w.d.c.x.e.o.m.r)) shouldBe Some(HumanReadable(everyFormatting, everyFilter))
+        consoleReporter(coreTest.o(H.w.d.c.x.e.o.m.r)) shouldBe Some(HumanReadable(withoutColourWithDurations, everyFilter))
       }
 
-      "hold every option that P takes" in {
+      "hold every option that P takes on the console" in {
         consoleReporter(coreTest.o(P.w)) shouldBe Some(Progress(withoutColour))
+      }
+
+      "hold every option that P takes in a file" in {
+        fileReporters(coreTest.f(P.t.w, "dots.txt")) shouldBe Seq((Progress(terse ++ withoutColour), os.sub / "dots.txt"))
       }
 
       "hold every option that J takes" in {
         fileReporters(coreTest.f(J.c.x.e.o.m.r, "tests.json")) shouldBe Seq((Json(everyFilter), os.sub / "tests.json"))
       }
 
-      "hold every option that H with P takes" in {
-        consoleReporter(coreTest.o(H.P.w.d.c.x.e.o.m.r)) shouldBe Some(ProgressAndHumanReadable(everyFormatting, everyFilter))
+      "hold every option that H with P takes on the console" in {
+        consoleReporter(coreTest.o(H.P.w.d.c.x.e.o.m.r)) shouldBe Some(ProgressAndHumanReadable(withoutColourWithDurations, everyFilter))
+      }
+
+      "hold every option that H with P takes in a file" in {
+        fileReporters(coreTest.f(H.P.t.w.d.c.x.e.o.m.r, "both.txt")) shouldBe
+          Seq((ProgressAndHumanReadable(OutputFormatting.values.toSet, everyFilter), os.sub / "both.txt"))
+      }
+
+      "keep the options given before t" in {
+        fileReporters(coreTest.f(P.w.t, "dots.txt").f(H.P.w.c.t, "both.txt")) shouldBe Seq(
+          (Progress(withoutColour ++ terse), os.sub / "dots.txt"),
+          (ProgressAndHumanReadable(withoutColour ++ terse, Set(OutputFilter.SucceededTests)), os.sub / "both.txt")
+        )
       }
 
       "write an option given twice once" in {
         H.c.w.c.toString shouldBe "Hwc"
+        P.t.w.t.toString shouldBe "Ptw"
+        H.P.t.c.t.toString shouldBe "PHtc"
       }
 
       "give H with P from H.P and from P.H, keeping the options already given" in {
-        consoleReporter(coreTest.o(H.w.P.d)) shouldBe Some(ProgressAndHumanReadable(everyFormatting, Set.empty))
+        consoleReporter(coreTest.o(H.w.P.d)) shouldBe Some(ProgressAndHumanReadable(withoutColourWithDurations, Set.empty))
         consoleReporter(coreTest.o(P.w.H.c)) shouldBe Some(ProgressAndHumanReadable(withoutColour, Set(OutputFilter.SucceededTests)))
+        fileReporters(coreTest.f(P.w.t.H, "both.txt")) shouldBe Seq((ProgressAndHumanReadable(withoutColour ++ terse, Set.empty), os.sub / "both.txt"))
       }
     }
 
@@ -146,6 +167,10 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
     "given .f without a path" should {
       "name consolidated.txt in the ConsolidatedTest module's folder for H with P" in {
         fileReporters(coreTest.f(H.P)) shouldBe Seq((ProgressAndHumanReadable(Set.empty, Set.empty), consolidatedTestFolder / "consolidated.txt"))
+      }
+
+      "name consolidated.txt in the ConsolidatedTest module's folder for H with P and t" in {
+        fileReporters(coreTest.f(H.P.t)) shouldBe Seq((ProgressAndHumanReadable(terse, Set.empty), consolidatedTestFolder / "consolidated.txt"))
       }
 
       "add it through .fileReporter too" in {

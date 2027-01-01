@@ -403,3 +403,11 @@ If a module does not compile, Mill does not run `<module>.testForked` or `<modul
 
 Check the command's exit code before reading its results from `out/`.
 </learning>
+
+<learning>
+date: 2027-01-01
+---
+A test that checks if code compiles, such as ScalaTest's `assertTypeError("…")`, can pass on an old result. The compiler checks the code in the string while it compiles the test, but Zinc does not see the names in the string. If the test file names an API only inside such strings, Mill does not compile the file again when only that API changes, and the test gives the result for the API as it was.
+
+Run `mill clean <test module>.compile` before relying on such a test after a change to the API that it checks.
+</learning>

@@ -45,6 +45,8 @@ final class ScalatestCommandExceptionSpec extends AnyWordSpec with should.Matche
           "scalatest/test: human readable output does not take J"
         ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Progress, "cx").message shouldBe
           "scalatest/test: progress output does not take c or x"
+        ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadable, "J").message shouldBe
+          "scalatest/test: progress and human readable output does not take J"
         ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Json, "HPy").message shouldBe
           "scalatest/test: JSON output does not take H, P, or y"
       }

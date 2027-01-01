@@ -25,10 +25,10 @@ private[mill] object ConsoleOutputArgument {
     ): ConsolidationArgumentParseResult =
       Some(
         (value match {
-          case "" => ReporterParser.noop
-          case ProgressAndHumanReadable.Flag(characters) => ReporterParser.progressAndHumanReadable(characters)
-          case Progress.Flag(characters) => ReporterParser.progress(characters)
-          case HumanReadable.Flag(characters) => ReporterParser.humanReadable(characters)
+          case "" => ReporterParser.Console.noop
+          case ProgressAndHumanReadable.Flag(characters) => ReporterParser.Console.progressAndHumanReadable(characters)
+          case Progress.Flag(characters) => ReporterParser.Console.progress(characters)
+          case HumanReadable.Flag(characters) => ReporterParser.Console.humanReadable(characters)
           case _ => Left(UnexpectedArgument(s"$flag$value"))
         })
           .flatMap(parsedArguments.withConsoleOutput)

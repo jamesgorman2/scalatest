@@ -70,10 +70,10 @@ private[mill] object FileOutputArgument {
           case rawPath +: tail if !rawPath.startsWith("-") =>
             for {
               reporter <- value match {
-                case ProgressAndHumanReadable.Flag(characters) => ReporterParser.progressAndHumanReadable(characters)
-                case Progress.Flag(characters) => ReporterParser.progress(characters)
-                case HumanReadable.Flag(characters) => ReporterParser.humanReadable(characters)
-                case Json.Flag(characters) => ReporterParser.json(characters)
+                case ProgressAndHumanReadable.Flag(characters) => ReporterParser.File.progressAndHumanReadable(characters)
+                case Progress.Flag(characters) => ReporterParser.File.progress(characters)
+                case HumanReadable.Flag(characters) => ReporterParser.File.humanReadable(characters)
+                case Json.Flag(characters) => ReporterParser.File.json(characters)
                 case _ => Left(UnexpectedArgument(s"$flag$value"))
               }
               path <- filePathFrom(rawPath)
