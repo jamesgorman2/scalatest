@@ -98,6 +98,13 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
       }
     }
 
+    "a test has the same path in two modules whose runs have equal workers" should {
+      "give a character for each module" in {
+        val run = calculatorRunWhereAddsSucceeded.copy(worker = Some(workerAt(0, 0)))
+        charactersOf(consolidationOf(Vector(builtModule(Vector(run), name = api), builtModule(Vector(run), name = core)))) shouldBe ".."
+      }
+    }
+
     "a run is added before a run that has already closed" should {
       "give only the characters of the added run" in {
         val consolidation = started()
@@ -111,8 +118,8 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
       }
     }
 
-    "a run was closed in an earlier state" should {
-      // The library never changes a closed run. The change here shows that the run is not walked again.
+    "a run was closed in an earlier state and its module is still open" should {
+      // The library never changes the suites of a closed run. The change here shows that the run is not walked again.
       "not look for results in the run again" in {
         val results = new TerseResults
         results.newIn(stateOfRuns(calculatorRunWhereAddsSucceeded))
@@ -129,6 +136,39 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
         val whileRunIsOpen = results.charactersNewIn(consolidation.state)
         run.end()
         (whileRunIsOpen, results.charactersNewIn(consolidation.state)) shouldBe (("", "AR"))
+      }
+    }
+
+    "a module ends while its run and a suite are open" should {
+      "give the characters of the suite and the run" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, eventLogOfStartedSuite("CalculatorSuite", addsTest))
+        consolidation.module(core).end()
+        charactersOf(consolidation.state) shouldBe "AR"
+      }
+    }
+
+    "the consolidation ends while a module and its run are open" should {
+      "give the characters of the run, its ignored test that has no event, and the module" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, eventLogOfSuite("CalculatorSuite", s"$addsTest, ignored"))
+        consolidation.end()
+        charactersOf(consolidation.state) shouldBe "RIM"
+      }
+    }
+
+    "a module was closed in an earlier state" should {
+      "give no character for the module again" in {
+        val suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded), testNode("divides", BuiltExecution.ignored))
+        val failedModule = builtModule(
+          Vector(runHolding(suite)),
+          attachments = Attachments(Vector("the module failed"), Vector.empty),
+          endedAt = Some(0L)
+        )
+        val state = consolidationOf(Vector(failedModule))
+        val results = new TerseResults
+        results.newIn(state)
+        results.charactersNewIn(state) shouldBe ""
       }
     }
 

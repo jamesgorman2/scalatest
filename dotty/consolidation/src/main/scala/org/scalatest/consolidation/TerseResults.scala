@@ -70,25 +70,28 @@ private final class TerseResultsOfRun {
       Vector.empty
     } else {
       closed = closesRun
-      val results = notYetGiven(TerseResult.ofSuitesAndTests(run))
+      val inTreeOrder = TerseResult.ofSuitesAndTests(run)
+      val notYetGiven = inTreeOrder.diff(alreadyGiven(inTreeOrder))
       if (closed) {
         timesGiven = Map.empty
-        results ++ TerseResult.ofAbort(run)
+        notYetGiven.map(_.result) ++ TerseResult.ofAbort(run)
       } else {
-        timesGiven = results.map(_.characterOfNode).foldLeft(timesGiven)((times, character) => times.updated(character, times.getOrElse(character, 0) + 1))
-        results
+        notYetGiven.map(_.characterOfNode).foreach(countAsGiven)
+        notYetGiven.map(_.result)
       }
     }
 
   // The executions of one node share its path, and their order in the tree can change. They are therefore counted, and
-  // not told apart.
-  private def notYetGiven(inTreeOrder: Vector[TerseResult]): Vector[TerseResult] =
-    inTreeOrder.zipWithIndex
-      .groupBy((result, _) => result.characterOfNode)
-      .toVector
-      .flatMap((character, found) => found.sortBy((result, _) => result)(TerseResult.byEndTime).drop(timesGiven.getOrElse(character, 0)))
-      .sortBy((_, treePosition) => treePosition)
-      .map((result, _) => result)
+  // not told apart. Each is given at the first look after it ends, so those given before are the earliest to have ended.
+  private def alreadyGiven(results: Vector[TerseResultOfNode]): Vector[TerseResultOfNode] =
+    results.groupBy(_.characterOfNode).toVector.flatMap { (characterOfNode, executions) =>
+      val earliestEndedFirst = executions.sortBy(_.result)(TerseResult.byEndTime)
+      earliestEndedFirst.take(timesGivenOf(characterOfNode))
+    }
+
+  private def countAsGiven(character: CharacterOfNode): Unit = timesGiven = timesGiven.updated(character, timesGivenOf(character) + 1)
+
+  private def timesGivenOf(character: CharacterOfNode): Int = timesGiven.getOrElse(character, 0)
 }
 
 /**
@@ -105,16 +108,15 @@ private object RunOfWorker {
     runs.zipWithIndex.map((run, index) => RunOfWorker(run.worker, index - runs.indexWhere(_.worker == run.worker)) -> run)
 }
 
-private final case class CharacterOfNode(path: Option[NodeId], character: Segment)
+private final case class CharacterOfNode(path: NodeId, character: Segment)
 
-/**
- * @param path    empty for a run or a module
- * @param endedAt empty if the result has its place by its position in the tree, and not by a time
- */
-private final case class TerseResult(character: Segment, path: Option[NodeId], endedAt: Option[Instant]) {
+private final case class TerseResultOfNode(path: NodeId, result: TerseResult) {
 
-  def characterOfNode: CharacterOfNode = CharacterOfNode(path, character)
+  def characterOfNode: CharacterOfNode = CharacterOfNode(path, result.character)
 }
+
+/** @param endedAt empty if the result has its place by its position in the tree, and not by a time */
+private final case class TerseResult(character: Segment, endedAt: Option[Instant])
 
 private object TerseResult {
 
@@ -123,19 +125,19 @@ private object TerseResult {
 
   private val ignored: Segment = Segment("I", AnsiYellow)
 
-  def ofSuitesAndTests(run: RunResultState): Vector[TerseResult] =
-    for (node <- nodesOf(run); character <- characterOf(node)) yield TerseResult(character, Some(node.path), node.duration.endedAt)
+  def ofSuitesAndTests(run: RunResultState): Vector[TerseResultOfNode] =
+    for (node <- nodesOf(run); character <- characterOf(node)) yield TerseResultOfNode(node.path, TerseResult(character, node.duration.endedAt))
 
   def ofIgnoredTestsWithoutEvent(run: RunResultState): Vector[TerseResult] =
-    nodesOf(run).collect { case test: TestState if isIgnoredWithoutEvent(test) => TerseResult(ignored, Some(test.path), endedAt = None) }
+    nodesOf(run).collect { case test: TestState if isIgnoredWithoutEvent(test) => TerseResult(ignored, endedAt = None) }
 
   // Without an end time, because the character must follow those of the run's suites, which can lack one.
   def ofAbort(run: RunResultState): Option[TerseResult] =
-    run.outcome.collect { case _: NodeResultState.Aborted => TerseResult(Segment("R", AnsiRed), path = None, endedAt = None) }
+    run.outcome.collect { case _: NodeResultState.Aborted => TerseResult(Segment("R", AnsiRed), endedAt = None) }
 
   // Without an end time, because the character must follow those of the module's runs.
   def ofFailure(module: ModuleResultState): Option[TerseResult] =
-    Option.when(module.outcome.exists(_.isFailing))(TerseResult(Segment("M", AnsiRed), path = None, endedAt = None))
+    Option.when(module.outcome.exists(_.isFailing))(TerseResult(Segment("M", AnsiRed), endedAt = None))
 
   private def nodesOf(run: RunResultState): Vector[ExecutionNode] = run.suites.flatMap(_.withDescendants)
 
