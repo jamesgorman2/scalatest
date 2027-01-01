@@ -101,7 +101,7 @@ A run has closed once the run, its module or the consolidation has ended. A modu
 
 (`SPECIFICATION-SCENARIOS-PROGRESS-OUTPUT.md` § Scenarios, S-014, S-016 to S-026, S-031, S-046 and S-047.)
 
-**`ProgressOutput`** (`output/ProgressOutput`, in place of `ProgressWriters`) writes the progress of one evaluation of `scalatest/test` to every output that has it. `ScalatestCommand` owns it. `SelectedModule` no longer calls it, so `SelectedModule.Settings` and `finishTestRun` lose their progress writers. It offers:
+**`ProgressOutput`** (`output/ProgressOutput`, in place of `ProgressWriters`) writes the progress of one evaluation of `scalatest/test` to every output that has it. `ScalatestCommand` owns it. `SelectedModule` no longer calls it, so `SelectedModule.Settings` and `SelectedModule.resultOf` lose their progress writers. It offers:
 
 - *start*, which takes the consolidation's builder. `ScalatestCommand` calls it once the module selectors have resolved. A rejected argument, a file that `FileHandles.clear` rejects and a selector that names no test module therefore all fail the command before any progress is written. *start* creates every progress file and terse file, writes the discovery message on the caller's thread, and then starts the ticks. If a file cannot be created, *start* fails the command before any test starts and before any progress is written. If *start* fails or throws, it first tries to delete every file that it created. Where no output of the command includes progress output, *start* does not start the ticks.
 - *end with a result*, which takes the final state, and writes what each output needs at its end.
