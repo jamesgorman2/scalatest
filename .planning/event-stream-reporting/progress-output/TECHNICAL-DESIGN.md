@@ -118,6 +118,13 @@ Both *end* operations do nothing if progress output never started.
 
 Where an output is due a write, a change reaches it within one gap and one look. A gap of three times the last look keeps the consolidation's lock free for about three quarters of the time or more, however many tests the runs hold.
 
+**The port for time** (§ Boundaries) follows these rules, on which `ProgressOutput` relies:
+
+- Ticks run one at a time.
+- The first tick starts once the first gap has passed. Each later tick starts once its gap has passed since the end of the tick before it.
+- No tick follows a tick that says that it is the last.
+- After a stop, no new tick starts. The stop does not wait for a tick that has started, so that tick can still be running after the stop.
+
 **The cost of a read.** One event makes the library build the suites of the whole run again. The table gives medians, measured on the published library with JDK 21 on the development machine. Events were added to every open run during 15 seconds of looks, and 1,000 test classes were waiting:
 
 | Tests recorded | Open runs | Read of the state | Finding the waiting classes | Counting the characters | Whole look | Share of time the lock is held |
@@ -155,7 +162,11 @@ Where an output is due a write, a change reaches it within one gap and one look.
 
 **Threads and order.** `ProgressOutput` has one lock. A look holds this lock from its first step to its last, and so do *start*, both ends and *close*. Both ends and *close* set a flag while they hold the lock, and a tick that finds the flag set does nothing. An end or *close* therefore waits for a look in progress, and no progress is written after it. A look that reads a consolidation that has ended writes nothing, because the final write belongs to the end. `../ARCHITECTURE-MODULES.md` § Mill plugin gives the place of this lock in the order of locks. A look takes the consolidation's lock only for the read, and releases it before it writes.
 
-**An error on the tick thread.** `FileOutput` keeps an error of its own progress writer (§ Plugin: progress files). `ProgressOutput` keeps any other throwable that a look throws, whatever its type, and stops the ticks. Both ends still write from the final state. `ScalatestCommand` throws the kept throwable once every other output is written, so the command does not succeed after progress output stopped early.
+**An error in a look or in a writer's end.** `FileOutput` keeps an error of its own progress writer (§ Plugin: progress files). `ProgressOutput` keeps the first throwable, of any type, that reaches it from a look or from a writer's end.
+
+- A throwable from a look stops the ticks. Both ends still write from the final state.
+- A throwable from one writer's end does not stop the other writers from ending.
+- `ScalatestCommand` throws the kept throwable once every other output is written, so the command does not succeed where progress output is incomplete.
 
 **A module that fails to compile** ends only when the second nested evaluation returns, because Mill does not say before then which task failed (`../ARCHITECTURE-DATA-FLOW.md`). `SPECIFICATION.md` § Requirements FR-001 gives the effect.
 
@@ -240,7 +251,7 @@ Where *no tests run at all* (`SPECIFICATION.md` § Scope), `ScalatestCommand` ta
 | Seam | What crosses it | What sits at it |
 |---|---|---|
 | the library and the plugin, in process | the state; the text of the counts line and of terse progress; the selected modules, before the checks | `CountsLine`, `TerseResults`, the library's builders |
-| time and `ProgressOutput` (new) | the function to run at each tick, the gap before the next tick, and the time now | a port that `ScalatestCommand` receives: in production, a single-threaded scheduler and the JVM's monotonic clock |
+| time and `ProgressOutput` (new) | the first gap; the function to run at each tick; from each tick, the gap before the next tick or the answer that it is the last; the stop; the time now | the port `TickScheduler` (`output/`), which `ScalatestCommand` receives: in production, `MonotonicTickScheduler`, a single-threaded scheduler on the JVM's monotonic clock |
 | `ProgressOutput` and Mill's prompt (new) | a text to show, and the line's removal | the port `ProgressLine`, with the decorator `ProgressLineLogger` |
 | Mill's logger and the plugin (new) | the answer that Mill draws a live prompt, or that it does not | `LivePrompt`, by reflection |
 | an output and its text (existing) | characters and lines | the port `Writer` |
@@ -250,7 +261,7 @@ The time in this table is not the clock that the consolidation reads, because a 
 
 ## Testing
 
-**The stand-in for time** (`mill-plugin/plugin/testSteps/src/org/scalatest/mill/`, shared by `plugin.test` and `plugin.millTest`) keeps the tick function that it receives. The test moves the time forward, and each gap that passes runs one tick on the test's own thread. A look takes no time on this clock unless the test says so, so the gap is 100 ms. Nothing sleeps, and a tick never overlaps a step of the test. `InMemoryBuild` gives it to `ScalatestCommand`. A step of an in-memory build returns once all its effects are recorded, so the next tick reads a known state.
+**The stand-in for time** (`mill-plugin/plugin/testSteps/src/org/scalatest/mill/`, shared by `plugin.test` and `plugin.millTest`) keeps the tick function that it receives. The test moves the time forward, and each gap that passes runs one tick on the test's own thread. A look takes no time on this clock unless the test says so, so the gap is 100 ms. The stand-in never sleeps, and its ticks never overlap a step of the test. `InMemoryBuild` gives it to `ScalatestCommand`. A step of an in-memory build returns once all its effects are recorded, so the next tick reads a known state.
 
 **The stand-in for Mill's prompt is Mill's own `PromptLogger`**, which `plugin.millTest` has on its class path. Its constructor takes the terminal's size, the clock and the streams, and can leave out the thread that redraws. `MillsConsole` gains a terminal, which is one of these:
 
@@ -287,9 +298,10 @@ The journey test covers the sequence of the progress line, the fourth kind of ou
 - `SummaryCountsSpec` becomes `SuiteAndTestCountsSpec`, and keeps its cases on scopes, nested suites and several runs. It gains cases for a test class whose suite is still being built, a nested suite that has not started, a nested suite that has not started when the suite around it ends, and a module without a matched test.
 - `TerseResultsSpec` (library): an ignored test that has no event, the same test in a module in which no test matched, a test that runs twice in one run, a test that runs again in a second run of its module after the first run has closed, the same node path in runs of two modules whose workers are equal, a run that is added before a run that has closed, a run that reports its abort while suites are open, and the order of results that share a state.
 - `ModuleResultStateBuilderSpec`: the two new facts, before and after the workers end, and after the module ends as *not run*. It also tests that a read after each kind of write gives the new state, and not the one that was kept.
-- `ProgressOutputTicksSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): a slow look, which makes the gap longer and does not bring two lines closer together than the interval; an error that a look throws, which ends the looks but not the writing of each output's end; and an error that one writer's end throws, after which the other writers still end.
-- `ScalatestCommandSpec` (`mill-plugin/plugin/millTest/src/org/scalatest/mill/command/`), because only the whole command shows them: an error that a look throws, which the command reports after the other outputs are written; and an error that escapes, after which *close* stops the ticks and removes the progress line.
-- `TickSchedulerSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): the rules of the port for time, run against both the real scheduler and the stand-in for time. Each tick waits for its gap, and no tick follows the last one or a stop.
+- `ProgressOutputTicksSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): a slow look, which makes the gap longer and does not bring two lines closer together than the interval; an error that a look throws, which ends the looks but not the writing of each output's end; an error that one writer's end throws, after which the other writers still end; a second error, which does not replace the first; and a tick that was waiting for the lock of `ProgressOutput` as *close* ran, which writes nothing.
+- `ScalatestCommandSpec` (`mill-plugin/plugin/millTest/src/org/scalatest/mill/command/`): two errors whose effects only the whole command can show. The first is an error that a look throws, which the command throws after the other outputs are written. The second is an error that escapes, after which *close* stops the ticks and removes the progress line.
+- `TickSchedulerSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): the rules of the port for time, run against both the real scheduler and the stand-in for time. The run against the real scheduler waits in real time, and a busy machine can start a tick late, so the test asserts only the shortest time between two ticks and not the longest.
+- `MonotonicTickSchedulerSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): the real scheduler's thread, which is a daemon thread and ends when the ticks stop, even if the next tick is not due.
 - `ProgressLineLoggerSpec` and `LivePromptSpec` (`mill-plugin/plugin/millTest/src/mill/scalatest/`), over Mill's own `PromptLogger`: the line after a clear and after its removal, coloured text that is too wide, and each way in which `LivePrompt` can fail to find an answer.
 
 **Each seam** has a test that crosses it. The journey test crosses all of them except real time and the real file system.
@@ -303,4 +315,4 @@ The journey test covers the sequence of the progress line, the fourth kind of ou
 - Every test that gives no `-o` and compares the whole console gives `-oH`, because the default output now starts with the discovery message, and ends with counts of zero where *no tests run at all*. `MillCommandResult` (`plugin.integration`) finds the summary line with `isSummaryLine`, which matches every counts line, so `MillCommandResult` must take the last match.
 - Every test that asserts the old summary line, in the library and in the plugin, has the new text.
 - A library test that asserts the summary line of a consolidation that has not ended must end the module and the consolidation first. The line otherwise has a `+`. `ConsolidatedRuns.stateOfRunFrom` gives such a state.
-- `FileResultWriterSpec` becomes `FileOutputSpec`. It gains a progress file that cannot be created although its parent is a folder, which `FileHandles.clear` does not detect.
+- `FileResultWriterSpec` becomes `FileOutputSpec`. It gains two cases: a progress file that cannot be created although its parent is a folder, which `FileHandles.clear` does not detect; and a write to a progress file that throws a throwable that `NonFatal` does not match, which `FileOutput` keeps and also throws on.
