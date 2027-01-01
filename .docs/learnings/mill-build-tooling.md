@@ -336,20 +336,21 @@ A `Task.Input` with no upstream task starts as soon as the build starts evaluati
 </learning>
 
 <learning>
-date: 2026-12-26
+date: 2027-01-01
 ---
 This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked` in `mill-plugin/`, runs the three modules at the same time, and each module's own tests in parallel. The following failures are then intermittent, and occur even if the change does not affect the tests that fail:
 
 - `EventLogReaderSpec` "the event log file never opens" and `ScalaTestWorkerSpec` "its event log file never becomes readable" exceed their 5 s limit when the three modules run together. Each test makes up to 500 attempts to open a file, with a sleep between attempts, so it takes longer as the load increases.
 - `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" can fail when other `plugin.integration` scenarios run at the same time. It passes when it runs alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
 - Any `plugin.integration` scenario can fail while its fixture build compiles, with `java.lang.Exception: server launch failed (timeout was 10000ms)` from `mill.client.ServerLauncher`. Mill's daemon or its Zinc worker did not start within 10 s, so `scalatest/test` had not run yet.
+- A `plugin.integration` scenario that uses Mill's daemon can fail while its fixture build compiles, with `Mill server process already present (timeout was 100ms)` from `mill.server.Server.tryLockBlock`, although no other daemon is present. The likely cause is a collision that a comment in `tryLockBlock` describes. While Mill 1.3.1's client waits for a new daemon to take its lock, the client probes that lock about once a millisecond, and a probe holds the lock for a moment. The daemon tries to take the lock for only 100 ms. `scalatest/test` had not run yet.
 
-For test evidence that every plugin test passes, run the three modules as three commands, one after the other. This does not prevent the `MillBspServerSpec` failure or the server launch failure.
+For test evidence that every plugin test passes, run the three modules as three commands, one after the other. This does not prevent the `MillBspServerSpec` failure or the two failures to start a server.
 
 If a run has only these failures, run the following again before you treat the change as broken, and report both runs as test evidence:
 
 - `EventLogReaderSpec` or `ScalaTestWorkerSpec`: only the module that failed.
-- A server launch that timed out: the whole of `plugin.integration`.
+- A server launch that timed out, or a daemon that could not take its lock: the whole of `plugin.integration`.
 - `MillBspServerSpec`: only that spec, not the whole of `plugin.integration`, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`.
 
 Treat any other failure, in these specs or elsewhere, as a real one.
