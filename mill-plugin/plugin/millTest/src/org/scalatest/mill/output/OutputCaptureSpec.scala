@@ -21,6 +21,7 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.MillsConsole
 import org.scalatest.mill.OpensMillsConsoles
 import org.scalatest.mill.SelectedModulesConsolidation
+import org.scalatest.mill.TestThreads
 import org.scalatest.mill.modules.ModuleTasks
 import org.scalatest.mill.output.tasks.TaskLabel
 
@@ -99,9 +100,7 @@ final class OutputCaptureSpec extends AnyFreeSpec with should.Matchers with Open
       capturedOnReturn = Some(consolidation.state.attachments.output)
     }
     consolidation.addStarted.await(10, TimeUnit.SECONDS) shouldBe true
-    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-    while (command.getState != Thread.State.BLOCKED && capturedOnReturn.isEmpty && System.nanoTime() < deadline)
-      Thread.sleep(1)
+    TestThreads.awaitBlockedOrEnded(command)
     consolidation.addMayEnd.countDown()
     command.join(10000)
     capturedOnReturn

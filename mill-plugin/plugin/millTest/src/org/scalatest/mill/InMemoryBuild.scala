@@ -15,7 +15,6 @@ import org.scalatest.mill.evaluation.TaskName
 import org.scalatest.mill.modules.ModuleSelectorFailure
 import org.scalatest.mill.modules.SelectedModule
 import scala.annotation.tailrec
-import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
 /**
@@ -94,11 +93,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: T
       .map(_.replaceFirst(InMemoryBuild.ageOfLine, ""))
       .filter(_.nonEmpty)
 
-  /**
-   * Moves only Mill's time. Mill shows a line that is added to its prompt, and hides one that is removed, 250 ms later. After
-   * a second its header changes too, so Mill always redraws the prompt.
-   */
-  def showPromptChanges(): Unit = console.advance(1.second)
+  /** Moves only Mill's time, so no tick runs. */
+  def showPromptChanges(): Unit = console.showPromptChanges()
 
   /** Puts a file in the workspace, as an earlier evaluation of `scalatest/test` can leave one. */
   def addFile(file: os.SubPath, text: String): Unit = os.write(workspace / file, text)

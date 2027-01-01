@@ -3,12 +3,14 @@ package mill.scalatest
 import mill.api.Logger
 import mill.api.SystemStreams
 
-/** The log of the command `scalatest/test`, over the prompt and streams of Mill's console. */
-final class ScalatestCommandLog(commandPrompt: Logger.Prompt, val streams: SystemStreams = Logger.DummyLogger.streams) extends Logger {
+/** The log of the command `scalatest/test`, over `commandPrompt`. It drops what is written to its streams. */
+final class ScalatestCommandLog(commandPrompt: Logger.Prompt) extends Logger {
 
   override private[mill] def logKey: Seq[String] = Seq("4")
 
   private[mill] def prompt: Logger.Prompt = commandPrompt
+
+  def streams: SystemStreams = Logger.DummyLogger.streams
 
   def info(s: String): Unit = ()
 

@@ -1,13 +1,14 @@
 package mill.scalatest
 
+import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.HumanReadableLines
 import org.scalatest.mill.MillsConsole
 import org.scalatest.mill.OpensMillsConsoles
 import org.scalatest.mill.Terminal
-import org.scalatest.wordspec.AnyWordSpec
-import scala.concurrent.duration.DurationInt
+import org.scalatest.mill.TestThreads
 
-final class ProgressLineLoggerSpec extends AnyWordSpec with should.Matchers with OpensMillsConsoles {
+final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with OpensMillsConsoles {
 
   private final class LoggerUnderTest(terminal: Terminal = Terminal.live) {
 
@@ -15,9 +16,8 @@ final class ProgressLineLoggerSpec extends AnyWordSpec with should.Matchers with
 
     val logger: ProgressLineLogger = new ProgressLineLogger(console.log)
 
-    /** Long enough for Mill to show each line that was added, and to hide each line that was removed. */
     def linesBelowHeader: Seq[String] = {
-      console.advance(1.second)
+      console.showPromptChanges()
       console.promptLines.drop(1).map(_.trim).filter(_.nonEmpty)
     }
   }
@@ -26,19 +26,34 @@ final class ProgressLineLoggerSpec extends AnyWordSpec with should.Matchers with
 
   private val reset: String = "\u001b[0m"
 
-  "The progress-line logger" when {
-    "an evaluation ends, and Mill clears its prompt" should {
-      "show the progress line again, with its latest text" in {
+  "The progress-line logger" - {
+    "when an evaluation ends, and Mill clears its prompt" - {
+      "shows the progress line again, with its latest text" in {
         val underTest = new LoggerUnderTest
         underTest.logger.show("1 of 9")
         underTest.logger.show("2 of 9")
         underTest.logger.prompt.clearPromptStatuses()
         underTest.linesBelowHeader shouldBe Seq("1s 2 of 9")
       }
+
+      "keeps a newer text that another thread shows while the line is added again" in {
+        val millsPrompt = new RecordingPrompt
+        val logger = new ProgressLineLogger(new ScalatestCommandLog(millsPrompt))
+        logger.show("1 of 9")
+        val otherThread = new Thread(() => logger.show("2 of 9"))
+        otherThread.setDaemon(true)
+        millsPrompt.onPromptLine = { () =>
+          otherThread.start()
+          TestThreads.awaitBlockedOrEnded(otherThread)
+        }
+        logger.prompt.clearPromptStatuses()
+        otherThread.join(10000)
+        millsPrompt.promptDetails.last.detail shouldBe "2 of 9"
+      }
     }
 
-    "the progress line was removed before Mill clears its prompt" should {
-      "not show the progress line again" in {
+    "when the progress line was removed before Mill clears its prompt" - {
+      "does not show the progress line again" in {
         val underTest = new LoggerUnderTest
         underTest.logger.show("1 of 9")
         underTest.logger.remove()
@@ -47,8 +62,8 @@ final class ProgressLineLoggerSpec extends AnyWordSpec with should.Matchers with
       }
     }
 
-    "the terminal is too short for every line of the prompt" should {
-      "show the progress line above the tasks' lines" in {
+    "when the terminal is too short for every line of the prompt" - {
+      "shows the progress line above the tasks' lines" in {
         // Mill has 3 lines below its header on a terminal of 12 rows.
         val underTest = new LoggerUnderTest(Terminal.live.copy(size = Some((120, 12))))
         (1 to 5).foreach(number => underTest.logger.prompt.setPromptLine(Seq("1", number.toString), keySuffix = "/5", message = s"task$number"))
@@ -57,12 +72,12 @@ final class ProgressLineLoggerSpec extends AnyWordSpec with should.Matchers with
       }
     }
 
-    "a coloured text is wider than the terminal" should {
-      "be cut by Mill where the same text without colour is cut" in {
-        def shownText(colour: String => String): String = {
+    "when a coloured text is wider than the terminal" - {
+      "shows a line that Mill cuts where it cuts the same text without colour" in {
+        def shownText(colour: String => String): Seq[String] = {
           val underTest = new LoggerUnderTest(Terminal.live.copy(size = Some((30, 40))))
           underTest.logger.show(s"Suites: 12/40+: ${ colour("2 failed") }. Tests: 820/850+")
-          underTest.linesBelowHeader.mkString.replaceAll("\u001b\\[[0-9;]*m", "")
+          HumanReadableLines.withoutColourOrIndent(underTest.linesBelowHeader)
         }
         shownText(colour = text => s"$red$text$reset") shouldBe shownText(colour = identity)
       }

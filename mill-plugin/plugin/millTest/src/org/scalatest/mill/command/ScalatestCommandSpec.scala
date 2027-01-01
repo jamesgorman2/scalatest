@@ -43,7 +43,6 @@ import org.scalatest.mill.modules.MillModuleResolver
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.output.ProgressOutput
 import org.scalatest.mill.output.files.FileWriter
-import scala.concurrent.duration.DurationInt
 import scala.util.Try
 
 final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers with OpensMillsConsoles {
@@ -232,7 +231,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers with O
 
           a[LinkageError] should be thrownBy console.whileScalatestTestRuns(command.run(arguments, Arguments.Parsed()))
           tickScheduler.isTicking shouldBe false
-          console.advance(1.second)
+          console.showPromptChanges()
           console.promptLines.mkString should not include "Discovering Suites to run..."
         }
       }

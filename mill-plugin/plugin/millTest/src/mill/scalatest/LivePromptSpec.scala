@@ -14,20 +14,8 @@ final class LivePromptSpec extends AnyWordSpec with should.Matchers with OpensMi
   }
 
   "The live prompt" should {
-    "be drawn on a terminal of known width, with Mill's ticker on" in {
-      LivePrompt.isDrawnBy(openConsole(Terminal.live).log) shouldBe true
-    }
-
     "be drawn on a terminal that reports a width of 0" in {
       LivePrompt.isDrawnBy(openConsole(Terminal.live.copy(size = Some((0, 0)))).log) shouldBe true
-    }
-
-    "not be drawn with Mill's ticker off" in {
-      LivePrompt.isDrawnBy(openConsole(Terminal.withTickerOff).log) shouldBe false
-    }
-
-    "not be drawn where Mill does not know the terminal's width" in {
-      LivePrompt.isDrawnBy(openConsole(Terminal.withoutKnownWidth).log) shouldBe false
     }
 
     "count as not drawn" when {

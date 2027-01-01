@@ -11,11 +11,13 @@ import mill.internal.PrefixLogger
 import mill.internal.PromptLogger
 import mill.scalatest.EvaluationPrompt
 import scala.concurrent.duration.Duration
+import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
 /**
- * Mill's own console logger, which writes to memory. Mill redraws its prompt only when the test moves the time. Close this
- * after the test, to end Mill's threads.
+ * Mill's own console logger, which writes to memory. The text of Mill's prompt changes only when the test moves the time. Mill
+ * can write the same text again after other output, and it clears the prompt while the prompt is paused. Close this after the
+ * test, to end Mill's threads.
  */
 final class MillsConsole(terminal: Terminal = Terminal.withTickerOff, debugOutput: Boolean = false) extends AutoCloseable {
 
@@ -72,6 +74,12 @@ final class MillsConsole(terminal: Terminal = Terminal.withTickerOff, debugOutpu
     currentTime += duration
     if (terminal.isLive) promptLogger.refreshPrompt()
   }
+
+  /**
+   * Moves Mill's time forward by a second. Mill shows a line that is added to its prompt, and hides one that is removed, 250 ms
+   * later. After a second its header changes too, so Mill always redraws the prompt.
+   */
+  def showPromptChanges(): Unit = advance(1.second)
 
   def stdoutLines: Seq[String] = {
     awaitEveryWrite()

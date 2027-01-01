@@ -6,7 +6,6 @@ import org.scalatest.arguments.ParallelRunArgument
 import org.scalatest.arguments.ParallelRunArgument.ThreadCount
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
-import org.scalatest.events.TestName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.arguments.ConsoleOutputArgument
@@ -122,10 +121,8 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
     Mistake("a module selector that names no test module", moduleSelector = "core")
   )
 
-  private def moduleWithTests(name: ModuleName, testCount: Int): InMemoryTestModule = {
-    val tests = (1 to testCount).map(number => TestName(s"test $number"))
-    InMemoryTestModule(name, forkGroups = Seq(Seq(InMemoryTestClass(TestClassName("samples.LedgerSpec"), tests))))
-  }
+  private def moduleWithTests(name: ModuleName, testCount: Int): InMemoryTestModule =
+    InMemoryTestModule(name, forkGroups = Seq(Seq(InMemoryTestClass.withNumberedTests(TestClassName("samples.LedgerSpec"), testCount))))
 
   /** Runs `scalatest/test` on one module, whose only suite has started. */
   private def withRunningSuite(output: Output, testCount: Int, reporter: String = "P")(test: (InMemoryBuild, InMemoryTestWorker) => Unit): Unit =
@@ -174,6 +171,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
   /** The only suite has started, and none of its 2 tests has ended. */
   private def givenTheProgressLineShowsNoTestEnded(keyword: String => Unit, build: InMemoryBuild): Unit = {
     keyword("the progress line shows `Suites: 0/1. Tests: 0/2`")
+    advanceToNextTick(build)
     build.showPromptChanges()
   }
 
@@ -228,8 +226,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
             gainCountsLine(build, ago = output.interval)
             val earlierLines = output.linesOn(build)
 
-            When("a test succeeds")
-            succeedNextTests(worker, 1)
+            whenATestSucceeds(worker)
 
             Then(s"${ output.name } should gain the line `Suites: 0/1. Tests: 2/9: 2 succeeded` at once")
             output.linesGainedDuring(build)(advanceToNextTick(build)) shouldBe Seq("Suites: 0/1. Tests: 2/9: 2 succeeded")
@@ -267,8 +264,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
             advanceToNextTick(build)
             advanceWithoutLastTick(build, output.mostOfInterval)
 
-            When("a test succeeds")
-            succeedNextTests(worker, 1)
+            whenATestSucceeds(worker)
 
             Then(s"${ output.name } should not gain a line until ${ output.interval } after that line")
             val restOfInterval = output.interval - output.mostOfInterval

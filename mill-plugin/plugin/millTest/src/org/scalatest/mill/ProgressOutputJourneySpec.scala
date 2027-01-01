@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
-import org.scalatest.events.TestName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.output.ProgressOutput
@@ -12,9 +11,6 @@ final class ProgressOutputJourneySpec extends AnyFreeSpec with JourneyKeywords w
   private val core: ModuleName = ModuleName("core.test")
 
   private val app: ModuleName = ModuleName("app.test")
-
-  private def testClass(name: String, testCount: Int): InMemoryTestClass =
-    InMemoryTestClass(TestClassName(name), tests = (1 to testCount).map(number => TestName(s"test $number")))
 
   private def progressLineShouldShow(line: String, counts: String, build: InMemoryBuild): Unit = {
     Step(s"The $line should show `$counts`")
@@ -27,10 +23,13 @@ final class ProgressOutputJourneySpec extends AnyFreeSpec with JourneyKeywords w
 
     Step("Priya's build has the test modules `core.test` and `app.test`")
     Step("`core.test` has the test classes `CalculatorSuite`, with 3 tests, and `StackSuite`, with 2 tests")
-    val coreTest = InMemoryTestModule(core, forkGroups = Seq(Seq(testClass("CalculatorSuite", testCount = 3), testClass("StackSuite", testCount = 2))))
+    val calculatorSuite = InMemoryTestClass.withNumberedTests(TestClassName("CalculatorSuite"), testCount = 3)
+    val stackSuite = InMemoryTestClass.withNumberedTests(TestClassName("StackSuite"), testCount = 2)
+    val coreTest = InMemoryTestModule(core, forkGroups = Seq(Seq(calculatorSuite, stackSuite)))
 
     Step("`app.test` has the test class `OrderSuite`, with 1 test")
-    val appTest = InMemoryTestModule(app, forkGroups = Seq(Seq(testClass("OrderSuite", testCount = 1))))
+    val orderSuite = InMemoryTestClass.withNumberedTests(TestClassName("OrderSuite"), testCount = 1)
+    val appTest = InMemoryTestModule(app, forkGroups = Seq(Seq(orderSuite)))
 
     InMemoryBuild.withinTerminal(Terminal.live)(coreTest, appTest) { build =>
       Step("Priya runs `scalatest/test` on both modules, on a console that can redraw")
