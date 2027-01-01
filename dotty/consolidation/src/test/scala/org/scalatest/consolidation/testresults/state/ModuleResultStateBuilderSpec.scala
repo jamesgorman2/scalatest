@@ -337,6 +337,14 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.end()
         consolidation.state.coreTest.testClassesNotRun shouldBe empty
       }
+      "have no failure for an unreadable assignment if it ended as not run" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(classes("samples.StackSuite"))
+        module.addUnreadableAssignment("claim.log is locked")
+        module.endAsNotRun()
+        consolidation.state.coreTest.attachments.failures shouldBe empty
+      }
       "list none of them if it ended as not run after its workers had ended" in {
         val consolidation = started()
         val module = consolidation.module(core)
