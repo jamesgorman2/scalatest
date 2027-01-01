@@ -75,7 +75,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
         run.result shouldBe Left("scalatest/test: The tests of core.test failed")
         run.stdoutWithoutColourOrIndent should contain("- balances *** FAILED ***")
         run.stdoutWithoutColourOrIndent.last shouldBe
-          "Suites: 3 of 3 completed, 0 aborted. Tests: 6 of 6 run: succeeded 5, failed 1, canceled 0, ignored 0, pending 0"
+          "Suites: 3/3: 2 succeeded, 1 failed. Tests: 6/6: 5 succeeded, 1 failed"
       }
     }
 

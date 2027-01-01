@@ -231,18 +231,10 @@ final class ConsolidatedTestResultStateBuilderSpec extends AnyWordSpec with shou
       "reuse the state of a run that no write has changed" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, "run: RunStarting")
-        val apiRun = consolidation.module(api).addRun(None)
-        val earlier = consolidation.state.onlyRunOfCoreTest
-        apiRun.add(stdout("api"))
-        consolidation.state.onlyRunOfCoreTest should be theSameInstanceAs earlier
-      }
-      "build again the state of a run that a write has changed" in {
-        val consolidation = started()
-        val run = runOfCoreGiven(consolidation, "run: RunStarting")
-        val earlier = consolidation.state.onlyRunOfCoreTest
-        run.add(stdout("core"))
-        consolidation.state.onlyRunOfCoreTest.output shouldBe Vector(RunOutput.Captured(stdout("core")))
-        earlier.output shouldBe empty
+        val otherRun = consolidation.module(core).addRun(None)
+        val earlier = consolidation.state.coreTest.runs.head
+        otherRun.add(stdout("other"))
+        consolidation.state.coreTest.runs.head should be theSameInstanceAs earlier
       }
     }
 

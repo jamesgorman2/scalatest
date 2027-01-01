@@ -94,6 +94,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
   private def comparable(execution: Option[NodeExecution], event: TestEvent): ComparableEvent = {
     val (message, throwable) = event match {
       case failed: TestEvent.TestFailed => (failed.message, failed.throwable)
+      case canceled: TestEvent.TestCanceled => (canceled.message, canceled.throwable)
       case aborted: TestEvent.SuiteAborted => (aborted.message, aborted.throwable)
       case info: TestEvent.InfoMessage => (info.message, info.throwable)
       case _ => ("", None)
@@ -114,6 +115,34 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
         worker.startNextTestClass()
         worker.completeTestClass()
       } shouldBe realWorkerLog(haltOnFailure = false, ledger, statement)
+    }
+
+    "if a test is canceled, the next test is ignored, and the worker does not halt on failure" in {
+      inMemoryWorkerLog(haltOnFailure = false, canceledAndIgnoredLedger, statement) { worker =>
+        worker.cancel(worker.startNextTest())
+        worker.finishTestClass()
+        worker.startNextTestClass()
+        worker.completeTestClass()
+      } shouldBe realWorkerLog(haltOnFailure = false, canceledAndIgnoredLedger, statement)
+    }
+
+    "if a test is canceled and the worker halts on failure" in {
+      inMemoryWorkerLog(haltOnFailure = true, canceledAndIgnoredLedger, statement)(worker => worker.cancel(worker.startNextTest())) shouldBe
+        realWorkerLog(haltOnFailure = true, canceledAndIgnoredLedger, statement)
+    }
+
+    "if a nested suite starts in a step of its own" in {
+      inMemoryWorkerLog(haltOnFailure = false, ledger) { worker =>
+        worker.fail(worker.startNextTest())
+        worker.startNextNestedSuite()
+      } shouldBe realWorkerLog(haltOnFailure = false, ledger)
+    }
+
+    "if the run stops before the first test of a nested suite starts" in {
+      inMemoryWorkerLog(haltOnFailure = false, stoppingInNestedSuite, statement) { worker =>
+        worker.startNextNestedSuite()
+        worker.requestStop()
+      } shouldBe realWorkerLog(haltOnFailure = false, stoppingInNestedSuite, statement)
     }
 
     "if a test class aborts and the worker halts on failure" in {
@@ -160,6 +189,10 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
   "An in-memory test worker gives Mill the same result as a worker that uses ScalaTest's own runner" - {
     "if a test fails, and the tests of a scope and a nested suite succeed" in {
       inMemoryWorkerResult(ledger)(worker => worker.fail(worker.startNextTest())) shouldBe realWorkerResult(ledger)
+    }
+
+    "if a test is canceled and the next test is ignored" in {
+      inMemoryWorkerResult(canceledAndIgnoredLedger)(worker => worker.cancel(worker.startNextTest())) shouldBe realWorkerResult(canceledAndIgnoredLedger)
     }
 
     "if a test class aborts" in {

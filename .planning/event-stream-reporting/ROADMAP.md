@@ -33,7 +33,7 @@ Builds on feature 5, and on [JVM runs that do not complete](https://github.com/j
 
 Enables:
 
-- `SPECIFICATION.md` R-167 to R-169 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-185, R-186, R-188 to R-192, R-194 to R-197, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` R-167, R-168 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-185, R-186, R-188 to R-192, R-194 to R-197, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Scala.js), `ARCHITECTURE-MODULES.md` § Mill plugin (Scala.js launcher; launcher written once per evaluation of `scalatest/test` and swapped in; Event log reading and Process capture from launchers' files; Test manifest, on Scala.js), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument and the `runStarted` event under `NodeJs`; the module's one event log file under `NodeJs`; launcher folder created afresh; end of the event stream from the launcher's header; each pair tied to its run by PID), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (the test classes the process was assigned, on Scala.js), `ARCHITECTURE-DATA-FLOW.md` (Scala.js and Native bullet: `testOnly` or `testForked`, `jsEnvConfig` and `testReportXml`; the module's test classes, on Scala.js), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (Scala.js test adapter; `destroyForcibly()`)
 
 Settles:
@@ -64,7 +64,7 @@ Risks:
 
 Enables:
 
-- `SPECIFICATION.md` R-167 to R-169 (`JsDom` accepted), and under `JsDom`: R-185, R-186, R-188 to R-192, R-194 to R-197, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` R-167, R-168 (`JsDom` accepted), and under `JsDom`: R-185, R-186, R-188 to R-192, R-194 to R-197, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § Mill plugin (Event log reading of launchers' stdout files), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Runner argument: prefix and nonce), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (`JsDom` window code does not have `require` or `process`)
 
 Settles:
@@ -138,7 +138,7 @@ Risks:
 
 ## 6. Supported Mill releases
 
-Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release `scalatest/test` warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the behaviour of `scalatest/test` on such a release is undefined. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
+Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release `scalatest/test` warns, naming the running Mill version: on the console and in each file of progress output without the `t` formatting character, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the behaviour of `scalatest/test` on such a release is undefined. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
 
 Enables:
 
@@ -153,7 +153,7 @@ Settles:
 
 Risks:
 
-- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output…" (a linkage error below the built-against release)
+- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output that is not only terse progress…" (a linkage error below the built-against release)
 - `decisions/event-log-contract.md` "Every release of the Mill plugin is a release of the fork." (Costs)
 - `research/mill-command-lifetime.md` § 7
 

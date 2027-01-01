@@ -18,7 +18,7 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
   private val died = runAssignedLedger(ending = None, workerWroteResult = false)
   private val halted = stopped.copy(notRun = Set(ledger))
 
-  private def moduleOf(runs: RunTestClasses*): ModuleTestClasses = ModuleTestClasses.none.copy(planned = Set(ledger), runs = runs.toVector)
+  private def moduleOf(runs: RunTestClasses*): ModuleTestClasses = ModuleTestClasses.none.copy(planned = Some(Set(ledger)), runs = runs.toVector)
 
   private def reasonsListed(module: ModuleTestClasses, halted: Boolean = false): Vector[NotRunReason] =
     notRunAndFailure(module, halted)._1.map(_.reason)
@@ -85,7 +85,7 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the test classes assigned to a worker cannot be read" should {
-      val unreadable = moduleOf().copy(planned = Set(ledger, invoice), unreadableAssignments = Vector("claim.log is locked"))
+      val unreadable = moduleOf().copy(planned = Some(Set(ledger, invoice)), unreadableAssignments = Vector("claim.log is locked"))
 
       "give a failure that names each test class with no known worker, and not list it, even if the build tool had halted" in {
         notRunAndFailure(unreadable, halted = true) shouldBe ((

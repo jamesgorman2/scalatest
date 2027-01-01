@@ -9,6 +9,8 @@ import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.HumanReadable
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.Json
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.Noop
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.Progress
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.ProgressAndHumanReadable
 import org.scalatest.wordspec.AnyWordSpec
 
 final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
@@ -16,6 +18,10 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
   private val humanReadable: HumanReadable = HumanReadable(Set.empty, Set.empty)
 
   private val json: Json = Json(Set.empty)
+
+  private val withoutColour: Set[OutputFormatting] = Set(OutputFormatting.WithoutColour)
+
+  private val withoutColourWithDurations: Set[OutputFormatting] = Set(OutputFormatting.WithoutColour, OutputFormatting.Durations)
 
   private val coreTest: Seq[ModuleSelectorArgument] = Seq(ModuleSelectorArgument("core.test"))
 
@@ -102,7 +108,7 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
       }
 
       "hold them all on one argument" in {
-        consoleReporter("-oHwdcxeomr") shouldBe HumanReadable(OutputFormatting.values.toSet, OutputFilter.values.toSet)
+        consoleReporter("-oHwdcxeomr") shouldBe HumanReadable(withoutColourWithDurations, OutputFilter.values.toSet)
       }
 
       "hold them on an -fH" in {
@@ -117,6 +123,39 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
 
       "hold the filtering characters on an -fJ" in {
         fileReporter("-fJcxeomr") shouldBe Json(OutputFilter.values.toSet)
+      }
+    }
+
+    "given P on an output argument" should {
+      "hold no formatting where no character follows it" in {
+        consoleReporter("-oP") shouldBe Progress(Set.empty)
+        fileReporter("-fP") shouldBe Progress(Set.empty)
+      }
+
+      "hold w on an -oP" in {
+        consoleReporter("-oPw") shouldBe Progress(withoutColour)
+      }
+
+      "read t as terse progress on an -fP, alone or beside w" in {
+        fileReporter("-fPt") shouldBe Progress(Set(OutputFormatting.Terse))
+        fileReporter("-fPwt") shouldBe Progress(Set(OutputFormatting.WithoutColour, OutputFormatting.Terse))
+      }
+    }
+
+    "given H and P on an output argument" should {
+      "read them as H with P in either order" in {
+        for (reporters <- Seq("HP", "PH")) {
+          consoleReporter(s"-o$reporters") shouldBe ProgressAndHumanReadable(Set.empty, Set.empty)
+          fileReporter(s"-f$reporters") shouldBe ProgressAndHumanReadable(Set.empty, Set.empty)
+        }
+      }
+
+      "hold every character that H takes on an -oHP" in {
+        consoleReporter("-oHPwdcxeomr") shouldBe ProgressAndHumanReadable(withoutColourWithDurations, OutputFilter.values.toSet)
+      }
+
+      "hold every character that H takes, and t, on an -fHP" in {
+        fileReporter("-fHPwdtcxeomr") shouldBe ProgressAndHumanReadable(OutputFormatting.values.toSet, OutputFilter.values.toSet)
       }
     }
 
@@ -211,6 +250,30 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
 
       "reject an -fJ holding formatting characters, naming them" in {
         rejection("core.test", "-fJwdc", "tests.txt") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Json, "wd")
+      }
+
+      "reject a P holding d, naming the d" in {
+        rejection("core.test", "-oPd") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressOnConsole, "d")
+        rejection("core.test", "-fPd", "tests.txt") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Progress, "d")
+      }
+
+      "reject an -oP holding filtering characters, naming them" in {
+        rejection("core.test", "-oPwcxeomr") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressOnConsole, "cxeomr")
+      }
+
+      "reject an -oH holding t, naming the t" in {
+        rejection("core.test", "-oHt") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.HumanReadable, "t")
+      }
+
+      "reject an -fJ holding t, naming the t" in {
+        rejection("core.test", "-fJt", "tests.json") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Json, "t")
+      }
+
+      "reject H with P holding J, naming the J" in {
+        rejection("core.test", "-oHPJ") shouldBe
+          ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadableOnConsole, "J")
+        rejection("core.test", "-fPHJ", "tests.txt") shouldBe
+          ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadable, "J")
       }
 
       "reject an -f that does not name an output, naming it" in {

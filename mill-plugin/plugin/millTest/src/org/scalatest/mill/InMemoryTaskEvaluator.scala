@@ -3,6 +3,7 @@ package org.scalatest.mill
 import mill.api.Logger
 import mill.api.Result
 import mill.api.Task
+import mill.scalatest.EvaluationPrompt
 import org.scalatest.mill.evaluation.EvaluatedTasks
 import org.scalatest.mill.evaluation.TaskEvaluator
 import org.scalatest.mill.evaluation.TaskName
@@ -24,7 +25,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, d
   def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: Option[() => Unit]): Either[Throwable, EvaluatedTasks[Task[?]]] = {
     val evaluation = new Evaluation(tasks, logger, onTaskFailure)
     threads.locked { latestEvaluation = Some(evaluation) }
-    evaluation.awaitEnd()
+    evaluation.awaitResult()
   }
 
   def waitingTasks: Seq[Task[?]] = threads.locked(latestEvaluation.toSeq.flatMap(_.waiting))
@@ -55,6 +56,10 @@ private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, d
 
     private var fatalError: Option[Throwable] = None
 
+    private val prompt: EvaluationPrompt = new EvaluationPrompt(logger, taskCount = UpstreamTasks.atOrUpstreamOf[Task[?]](tasks, _.inputs).size)
+
+    def awaitResult(): Either[Throwable, EvaluatedTasks[Task[?]]] = prompt.whileEvaluationRuns(awaitEnd())
+
     def run(task: Task[?]): Unit = {
       require(waiting.contains(task), s"$task is not waiting")
       queueStep(Seq(task))(() => valueOf(task))
@@ -77,7 +82,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, d
 
     /** Starts the threads here, so that they inherit the caller's output streams. */
     @tailrec
-    def awaitEnd(): Either[Throwable, EvaluatedTasks[Task[?]]] = {
+    private def awaitEnd(): Either[Throwable, EvaluatedTasks[Task[?]]] = {
       threads.waitUntil(queuedSteps.nonEmpty || (waiting.isEmpty && unfinishedSteps == 0))
       threads.locked(queuedSteps.removeHeadOption()) match {
         case Some(step) =>
@@ -100,7 +105,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, d
 
     private def outcomeOf(task: Task[?], inputs: IndexedSeq[Any]): Option[TaskOutcome] =
       try {
-        task.evaluate(new SampleTaskCtx(dest, args = inputs, log = logger)) match {
+        prompt.whileTaskRuns(task.toString)(log => task.evaluate(new SampleTaskCtx(dest, args = inputs, log = log))) match {
           case Result.Success(value) => Some(TaskOutcome.Succeeded(value))
           case failure: Result.Failure => Some(TaskOutcome.Failed(failure.error))
         }

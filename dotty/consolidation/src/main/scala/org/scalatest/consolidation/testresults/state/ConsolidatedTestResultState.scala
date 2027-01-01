@@ -26,6 +26,12 @@ final case class ConsolidatedTestResultState private[consolidation](
   lazy val outcome: Option[NodeResultState] = Option.when(attachments.failures.nonEmpty)(NodeResultState.Aborted(AbortCause.FailureAttached))
 
   lazy val complete: Boolean = duration.endedAt.nonEmpty
+
+  /**
+   * The modules whose results human-readable output, the counts line and terse progress show: every module except those
+   * in which no test matched.
+   */
+  private[consolidation] def shownModules: Vector[ModuleResultState] = modules.filterNot(_.outcome.contains(NodeResultState.NoTestsMatched))
 }
 
 object ConsolidatedTestResultState {

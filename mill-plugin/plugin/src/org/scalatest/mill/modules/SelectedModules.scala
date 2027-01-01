@@ -18,7 +18,9 @@ private[mill] final class SelectedModules(
   modules:              Seq[SelectedModule],
 ) {
 
-  def runTests(capturingLogger: ModuleTasks => Logger): Either[ScalatestCommandException, Unit] =
+  def runTests(capturingLogger: ModuleTasks => Logger): Either[ScalatestCommandException, Unit] = {
+    // The counts must allow for the test classes of a module whose tests have not started.
+    modules.foreach(module => consolidationBuilder.module(module.name))
     moduleRunChecker.check(modules, capturingLogger) match {
       case Left(thrown) =>
         Right(failRoot(thrown))
@@ -32,6 +34,7 @@ private[mill] final class SelectedModules(
           moduleRunner.run(checkResult.runnable, runTasks => capturingLogger(ownTasks ++ runTasks)).left.foreach(failRoot)
         Right(())
     }
+  }
 
   // The output of a task that the tests of two modules depend on goes to the root, even where the check of one failed.
   private def ownTasks: ModuleTasks = modules.map(module => module.name -> module.tasks).toMap

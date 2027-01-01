@@ -287,14 +287,25 @@ object Scalatest {
       def w: R = withFormatting(OutputFormatting.WithoutColour)
     }
 
-    /** A reporter that can show each test's duration. Only the reporters that write human-readable output can. */
+    /** A reporter that can show durations. Only the reporters that write human-readable output can. */
     sealed trait DurationsOption[R] extends FormattingOptions[R] {
 
-      /** Show each test's duration. */
+      /** Show the duration of each node that has one, such as a suite or a test. */
       def d: R = withFormatting(OutputFormatting.Durations)
     }
 
-    /** A reporter that can leave things out of its output. Every reporter can, except the progress reporter alone. */
+    /** A reporter that can write terse progress. Only the reporters that write progress output can. */
+    sealed trait TerseOption[R] {
+
+      /**
+       * Write terse progress in place of counts lines. Terse progress is one character for each test that ends, each suite
+       * or run that aborts, and each module that fails for a reason other than a failed child. Only `.f` takes the
+       * reporter that this returns.
+       */
+      def t: R
+    }
+
+    /** A reporter that can leave things out of its output. Every reporter that writes human-readable or JSON output can. */
     sealed trait FilterOptions[R] {
 
       /** Leave out tests that succeeded. */
@@ -333,24 +344,43 @@ object Scalatest {
       private[mill] def defaultFileName: String = Consolidation.textFileName
 
       protected def withFormatting(formatting: OutputFormatting): HumanReadable =
-        new HumanReadable(argument.copy(outputFormatting = argument.outputFormatting + formatting))
+        new HumanReadable(argument.withFormatting(formatting))
 
       protected def withFilter(filter: OutputFilter): HumanReadable =
-        new HumanReadable(argument.copy(outputFilters = argument.outputFilters + filter))
+        new HumanReadable(argument.withFilter(filter))
     }
 
     /** The reporter that writes progress output, with the options given so far. It has no default file. */
     final class Progress private[Consolidation] (private[mill] val argument: ConsolidationReporterArgument.Progress)
         extends ConsoleReporter,
           FileReporter,
-          NoColourOption[Progress] {
+          NoColourOption[Progress],
+          TerseOption[TerseProgress] {
 
       /** Also write human-readable output, keeping the options given so far. */
       def H: HumanReadableAndProgress =
-        new HumanReadableAndProgress(ConsolidationReporterArgument.ProgressAndHumanReadable(argument.outputFormatting, Set.empty))
+        new HumanReadableAndProgress(argument.withHumanReadable)
+
+      def t: TerseProgress = new TerseProgress(argument.withFormatting(OutputFormatting.Terse))
 
       protected def withFormatting(formatting: OutputFormatting): Progress =
-        new Progress(argument.copy(outputFormatting = argument.outputFormatting + formatting))
+        new Progress(argument.withFormatting(formatting))
+    }
+
+    /** The reporter that writes terse progress, with the options given so far. It writes only to a file, and has no default file. */
+    final class TerseProgress private[Consolidation] (private[mill] val argument: ConsolidationReporterArgument.Progress)
+        extends FileReporter,
+          NoColourOption[TerseProgress],
+          TerseOption[TerseProgress] {
+
+      /** Also write human-readable output, keeping the options given so far. */
+      def H: HumanReadableAndTerseProgress =
+        new HumanReadableAndTerseProgress(argument.withHumanReadable)
+
+      def t: TerseProgress = this
+
+      protected def withFormatting(formatting: OutputFormatting): TerseProgress =
+        new TerseProgress(argument.withFormatting(formatting))
     }
 
     /** The reporter that writes JSON output, with the options given so far. It writes only to a file. */
@@ -361,7 +391,7 @@ object Scalatest {
       private[mill] def defaultFileName: String = "consolidated.json"
 
       protected def withFilter(filter: OutputFilter): Json =
-        new Json(argument.copy(outputFilters = argument.outputFilters + filter))
+        new Json(argument.withFilter(filter))
     }
 
     /** The reporter that writes both human-readable and progress output, with the options given so far. */
@@ -371,15 +401,42 @@ object Scalatest {
           FileReporterWithDefaultFile,
           NoColourOption[HumanReadableAndProgress],
           DurationsOption[HumanReadableAndProgress],
+          TerseOption[HumanReadableAndTerseProgress],
           FilterOptions[HumanReadableAndProgress] {
+
+      def t: HumanReadableAndTerseProgress =
+        new HumanReadableAndTerseProgress(argument.withFormatting(OutputFormatting.Terse))
 
       private[mill] def defaultFileName: String = Consolidation.textFileName
 
       protected def withFormatting(formatting: OutputFormatting): HumanReadableAndProgress =
-        new HumanReadableAndProgress(argument.copy(outputFormatting = argument.outputFormatting + formatting))
+        new HumanReadableAndProgress(argument.withFormatting(formatting))
 
       protected def withFilter(filter: OutputFilter): HumanReadableAndProgress =
-        new HumanReadableAndProgress(argument.copy(outputFilters = argument.outputFilters + filter))
+        new HumanReadableAndProgress(argument.withFilter(filter))
+    }
+
+    /**
+     * The reporter that writes both human-readable output and terse progress, with the options given so far. It writes only
+     * to a file.
+     */
+    final class HumanReadableAndTerseProgress private[Consolidation] (
+        private[mill] val argument: ConsolidationReporterArgument.ProgressAndHumanReadable
+    ) extends FileReporterWithDefaultFile,
+          NoColourOption[HumanReadableAndTerseProgress],
+          DurationsOption[HumanReadableAndTerseProgress],
+          TerseOption[HumanReadableAndTerseProgress],
+          FilterOptions[HumanReadableAndTerseProgress] {
+
+      def t: HumanReadableAndTerseProgress = this
+
+      private[mill] def defaultFileName: String = Consolidation.textFileName
+
+      protected def withFormatting(formatting: OutputFormatting): HumanReadableAndTerseProgress =
+        new HumanReadableAndTerseProgress(argument.withFormatting(formatting))
+
+      protected def withFilter(filter: OutputFilter): HumanReadableAndTerseProgress =
+        new HumanReadableAndTerseProgress(argument.withFilter(filter))
     }
 
     private val textFileName: String = "consolidated.txt"

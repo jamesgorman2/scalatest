@@ -30,8 +30,8 @@ final case class MillCommandResult(eval: IntegrationTester.EvalResult) {
 
   def colourMarkedTreeLines: Seq[String] = colourMarkedHumanReadableLines.take(prefixedTreeLines.size)
 
-  def summaryLinesAnywhereOnTheConsole: Seq[String] =
-    consoleLines.map(MillCommandResult.withoutMillPrefix).filter(MillCommandResult.isSummaryLine)
+  def countsLinesAnywhereOnTheConsole: Seq[String] =
+    consoleLines.map(MillCommandResult.withoutMillPrefix).filter(MillCommandResult.isCountsLine)
 
   def colourMarkedSummaryLine: Option[String] = colourMarkedHumanReadableLines.drop(prefixedTreeLines.size).headOption
 
@@ -44,10 +44,10 @@ final case class MillCommandResult(eval: IntegrationTester.EvalResult) {
       }
 
   private def prefixedSummaryLine: Option[String] =
+    // Progress output writes counts lines before the human-readable output, whose summary line is the last counts line.
     stdoutLines
-      .drop(stdoutLines.indexOfSlice(prefixedTreeLines) + prefixedTreeLines.size)
-      .headOption
-      .filter(line => prefixedTreeLines.nonEmpty && MillCommandResult.isSummaryLine(MillCommandResult.withoutMillPrefix(line)))
+      .filter(line => prefixedTreeLines.nonEmpty && MillCommandResult.isCountsLine(MillCommandResult.withoutMillPrefix(line)))
+      .lastOption
 
   def colourMarkedHumanReadableLines: Seq[String] = {
     // `eval.out` has its ANSI escape sequences stripped; the process's own output keeps them.
@@ -99,7 +99,7 @@ object MillCommandResult {
 
   private def isModuleLine(unprefixed: String): Boolean = unprefixed.startsWith("[")
 
-  private def isSummaryLine(unprefixed: String): Boolean = unprefixed.startsWith("Suites: ")
+  private def isCountsLine(unprefixed: String): Boolean = unprefixed.startsWith("Suites: ")
 
   // Mill colours its prefix where it colours its own console output.
   private val colouredMillPrefix: Regex = "^(?:\u001b\\[[0-9;]*m)*[0-9][0-9-]*\\](?:\u001b\\[[0-9;]*m)* ".r

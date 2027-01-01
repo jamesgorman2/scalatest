@@ -79,7 +79,7 @@ The area tags and `Core` are in `org.scalatest.mill.tags`, in `mill-plugin/plugi
 | `Modules` | Resolving module selectors, checking that each selected module can run, a module's failures (a failed dependency, a failed compile or a failed earlier goal), and what `--halt-on-failure` does after a failure. |
 | `Workers` | Laying out fork groups, starting workers, the environment each worker receives, and what happens when a worker exits or halts after a failure. |
 | `Capture` | Capturing task and worker output and attaching it to the root of the consolidated output or to a module, and the output left on Mill's console. |
-| `HumanReadable` | The human-readable output on stdout and in `-fH` files. |
+| `HumanReadable` | The human-readable output on stdout and in `-fH` files, and the progress output in `-fP` and `-fPt` files. |
 | `Json` | The JSON output in `-fJ` files. |
 | `MillCoexistence` | The plugin alongside Mill: adding it in the build header, Mill's own test tasks and BSP server working as before, and test modules on other Scala versions. |
 | `ConsolidatedTest` | [`ConsolidatedTest` modules](mill-plugin/README.md#consolidatedtest-modules) and the [argument value](mill-plugin/README.md#the-argument-value). |

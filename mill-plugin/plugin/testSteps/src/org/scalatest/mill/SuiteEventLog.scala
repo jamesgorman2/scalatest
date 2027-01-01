@@ -12,8 +12,9 @@ private[mill] final case class NestedSuite(className: String, tests: Seq[String]
 /**
  * The lines of an event log that describe one suite. The line of an event takes the event's time, in milliseconds.
  *
- * @param className the suite's class name, such as `samples.StackSuite`
- * @param testClass the class that the run built the suite from, if the suite is a wrapper
+ * @param className    the suite's class name, such as `samples.StackSuite`
+ * @param testClass    the class that the run built the suite from, if the suite is a wrapper
+ * @param ignoredTests those of `tests` that the suite marks as ignored
  */
 private[mill] final class SuiteEventLog(
     className: String,
@@ -21,7 +22,8 @@ private[mill] final class SuiteEventLog(
     scopes: Seq[TestScope] = Nil,
     nested: Seq[NestedSuite] = Nil,
     outer: Option[SuiteEventLog] = None,
-    testClass: Option[TestClassName] = None
+    testClass: Option[TestClassName] = None,
+    ignoredTests: Set[String] = Set.empty
 ) {
 
   private val name: String = className.split('.').last
@@ -58,30 +60,31 @@ private[mill] final class SuiteEventLog(
 
   def testPending(test: String)(timeStamp: Long): String = testEvent(test, """"event":"TestPending"""", timeStamp)
 
-  /** The test fails at line 1 of the suite's source file. */
-  def testFailed(test: String, message: String)(timeStamp: Long): String = {
-    val stackDepth = s"""{"fileName":${ quoted(s"$name.scala") },"lineNumber":1}"""
-    val thrown =
-      s"""{"id":1,"className":"org.scalatest.exceptions.TestFailedException","message":${ quoted(message) },"stackDepth":$stackDepth,"stackTrace":[]}"""
-    testEvent(test, s""""event":"TestFailed","message":${ quoted(message) },"throwable":$thrown""", timeStamp)
-  }
+  def testIgnored(test: String)(timeStamp: Long): String = testEvent(test, """"event":"TestIgnored"""", timeStamp)
+
+  def testFailed(test: String, message: String)(timeStamp: Long): String = testEndedBy("TestFailedException", "TestFailed", test, message, timeStamp)
+
+  def testCanceled(test: String, message: String)(timeStamp: Long): String =
+    testEndedBy("TestCanceledException", "TestCanceled", test, message, timeStamp)
 
   private def nodes(positionInOuter: Int): Seq[String] = {
     val parentOfSuite = outer.fold("")(suite => s""""parent":${ suite.id },"position":$positionInOuter,""")
     val builtFrom = testClass.fold("")(wrappedClass => s""","testClass":${ quoted(wrappedClass.value) }""")
     val suiteNode =
       s"""{"id":$id,"kind":"suite",$parentOfSuite"name":${ quoted(name) },"suiteId":${ quoted(className) },"className":${ quoted(className) }$builtFrom}"""
-    val testNodes = tests.zipWithIndex.map((test, position) => testNode(test, fullName = test, parent = id, position))
+    val testNodes = tests.zipWithIndex.map((test, position) => testNode(test, fullName = test, parent = id, position, ignored = ignoredTests(test)))
     val scopeNodes = scopes.zipWithIndex.flatMap { (scope, index) =>
       s"""{"id":${ scopeId(scope) },"kind":"scope","parent":$id,"position":${ tests.size + index },"name":${ quoted(scope.name) },"label":${ quoted(scope.name) }}""" +:
-        scope.tests.zipWithIndex.map((test, position) => testNode(test, testNameIn(scope, test), scopeId(scope), position))
+        scope.tests.zipWithIndex.map((test, position) => testNode(test, testNameIn(scope, test), scopeId(scope), position, ignored = false))
     }
     val nestedNodes = nestedSuites.zipWithIndex.flatMap((suite, index) => suite.nodes(tests.size + scopes.size + index))
     (suiteNode +: testNodes) ++ scopeNodes ++ nestedNodes
   }
 
-  private def testNode(test: String, fullName: String, parent: String, position: Int): String =
-    s"""{"id":${ testId(fullName) },"kind":"test","parent":$parent,"position":$position,"name":${ quoted(test) },"label":${ quoted(s"- $test") }}"""
+  private def testNode(test: String, fullName: String, parent: String, position: Int, ignored: Boolean): String = {
+    val ignoredField = if (ignored) ""","ignored":true""" else ""
+    s"""{"id":${ testId(fullName) },"kind":"test","parent":$parent,"position":$position,"name":${ quoted(test) },"label":${ quoted(s"- $test") }$ignoredField}"""
+  }
 
   private def testNameIn(scope: TestScope, test: String): String = s"${ scope.name } $test"
 
@@ -96,6 +99,14 @@ private[mill] final class SuiteEventLog(
 
   private def scopeEvent(scope: TestScope, event: String, timeStamp: Long): String =
     eventOf(scopeId(scope), depth = places.size + 1, s""""event":"$event"""", timeStamp)
+
+  /** @param exception the name of the ScalaTest exception that the test throws, at line 1 of the suite's source file */
+  private def testEndedBy(exception: String, event: String, test: String, message: String, timeStamp: Long): String = {
+    val stackDepth = s"""{"fileName":${ quoted(s"$name.scala") },"lineNumber":1}"""
+    val thrown =
+      s"""{"id":1,"className":"org.scalatest.exceptions.$exception","message":${ quoted(message) },"stackDepth":$stackDepth,"stackTrace":[]}"""
+    testEvent(test, s""""event":"$event","message":${ quoted(message) },"throwable":$thrown""", timeStamp)
+  }
 
   private def testEvent(test: String, fields: String, timeStamp: Long, scope: Option[TestScope] = None): String =
     eventOf(testId(scope.fold(test)(testNameIn(_, test))), depth = places.size + scope.size + 1, fields, timeStamp)

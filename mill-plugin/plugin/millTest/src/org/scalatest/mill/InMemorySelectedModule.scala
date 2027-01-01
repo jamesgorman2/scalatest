@@ -28,6 +28,7 @@ import org.scalatest.mill.workers.WorkerProvider
  * @param wrapper        the class name of the wrapper suite that runs the class's tests, if the class has the annotation
  *                       `WrapWith`
  * @param isDiscoverable false if the class has the annotation `DoNotDiscover`
+ * @param ignoredTests   those of `tests` that the class marks as ignored
  */
 private[mill] final case class InMemoryTestClass(
     name: TestClassName,
@@ -35,12 +36,16 @@ private[mill] final case class InMemoryTestClass(
     scopes: Seq[TestScope] = Nil,
     nestedSuites: Seq[NestedSuite] = Nil,
     wrapper: Option[TestClassName] = None,
-    isDiscoverable: Boolean = true
+    isDiscoverable: Boolean = true,
+    ignoredTests: Set[TestName] = Set.empty
 )
 
 private[mill] object InMemoryTestClass {
 
   def withOneTest(name: TestClassName): InMemoryTestClass = InMemoryTestClass(name, tests = Seq(TestName("the only test")))
+
+  def withNumberedTests(name: TestClassName, testCount: Int): InMemoryTestClass =
+    InMemoryTestClass(name, tests = (1 to testCount).map(number => TestName(s"test $number")))
 }
 
 /**
@@ -164,7 +169,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       },
       haltOnFirstFailure = haltOnFirstFailure
     ).run()
-    SelectedModule.finishTestRun(name, consolidation, settings.progressWriters)
+    SelectedModule.resultOf(name, consolidation)
   }
 
   private def workerProviderFor(plan: WorkPlan, moduleDirectory: os.Path): WorkerProvider = {

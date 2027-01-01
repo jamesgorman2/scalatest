@@ -1,6 +1,6 @@
 ---
 kind: mill-build-tooling
-description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, reading a nested evaluation's logger calls, probing Mill internals, inspecting a meta-build's classpath, or fixing a compile error that contradicts the source.
+description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, reading a nested evaluation's logger calls, probing Mill internals, inspecting a meta-build's classpath, trusting a test that checks if code compiles, or fixing a compile error that contradicts the source.
 ---
 
 <learning>
@@ -86,13 +86,16 @@ To drive Mill 1.3.1's BSP server from a test:
 </learning>
 
 <learning>
-date: 2026-11-17
+date: 2027-01-01
 ---
 With its ticker on, Mill 1.3.1 re-renders each line a task writes through `Task.log.streams.out` when it adds its prefix (such as `1] `):
 
 - where Mill colours its console output, the prefix itself is coloured, as `ESC[34m1]ESC[39m `;
 - an ANSI reset `ESC[0m` in the task's line comes out as `ESC[39m`;
-- a reset directly followed by another colour is dropped: `ESC[36mAESC[0mESC[31mB` comes out as `ESC[36mAESC[31mB`; each character keeps its colour.
+- a reset directly followed by another colour is dropped: `ESC[36mAESC[0mESC[31mB` comes out as `ESC[36mAESC[31mB`; each character keeps its colour;
+- a colour that repeats the one already in effect is dropped: `ESC[36mAESC[0mESC[36mB` comes out as `ESC[36mAB`.
+
+Text that must have the same colour sequences on Mill's console as in a file must not have adjacent pieces of one colour. Join them before rendering. The resets still differ.
 
 The task's own colours reach stdout under `--color false` too. `mill.testkit.IntegrationTester` runs with `--ticker false`, which hides these effects, so pass `--ticker true` to test what a user sees. A test comparing colours on prefixed lines must:
 
@@ -102,7 +105,7 @@ The task's own colours reach stdout under `--color false` too. `mill.testkit.Int
 </learning>
 
 <learning>
-date: 2026-11-18
+date: 2027-01-01
 ---
 `mill.testkit.IntegrationTester` (Mill 1.3.1) runs Mill with `--ticker false`. Without the ticker, Mill puts no prefix such as `1] ` on the lines a task writes, so a test of what a user sees at a console misses the prefix.
 
@@ -112,7 +115,7 @@ To test the prefix, pass `--ticker true` ahead of the task in the arguments to `
 - Mill writes to stderr, with the task's prefix, a line naming the task when it starts and again with its duration when it ends (`1] mymodule/mytask`, `1] mymodule/mytask 3s`).
 - When checking which lines carry a task's prefix, allow those task-name lines on stderr by matching them exactly: the prefix and the task's name, optionally followed by a space and a duration. Matching on the prefix and task name alone also passes the task's own first line, which carries the task's name too.
 
-`--ticker true` does not make Mill draw its progress prompt: without a terminal, Mill prints no prompt, and the only status line is the final one (`146/146, 1 FAILED] …`). `testForked` still writes its task's progress line naming the class it runs (`146] core.test.testForked Running Test Class samples.QueueFlatSpec`) to stderr, but never a count such as `1/1 completed`. A test can show the class-name progress line, but cannot assert that Mill's progress count is absent; observe it under a pseudo-terminal.
+`--ticker true` does not make Mill redraw its progress prompt: without a terminal, Mill prints the whole prompt to stderr as plain lines once every 60 s. In a run shorter than that, the only status line is the final one (`146/146, 1 FAILED] …`). `testForked` still writes its task's progress line naming the class it runs (`146] core.test.testForked Running Test Class samples.QueueFlatSpec`) to stderr, but never a count such as `1/1 completed`. A test can show the class-name progress line, but cannot assert that Mill's progress count is absent; observe it under a pseudo-terminal.
 </learning>
 
 <learning>
@@ -235,12 +238,12 @@ A plugin that matches `testOnly`'s failures must decide, for each of these cases
 </learning>
 
 <learning>
-date: 2026-11-26
+date: 2027-01-01
 ---
-In Mill 1.3.1 with the ticker on (`--ticker true`) and output that is not a terminal, such as a testkit `IntegrationTester` run, Mill's prompt logger dumps its prompt lines to the console at intervals while tasks run. Each line shows a running task's prompt key, its name, its time and the detail `logger.ticker` last set, such as `1-144] Task.Anon@6342ff7f(<enclosing method>) 3s samples.QueueFlatSpec`.
+In Mill 1.3.1 with the ticker on (`--ticker true`) and output that is not a terminal, such as a testkit `IntegrationTester` run, Mill's prompt logger prints its prompt lines to stderr every 60 s while tasks run. Each line shows a running task's prompt key, its name, its time and the detail `logger.ticker` last set, such as `1-144] Task.Anon@6342ff7f(<enclosing method>) 3s samples.QueueFlatSpec`.
 
-- Every non-exclusive task gets a prompt line, anonymous tasks included, and so does each `Task.fork.async` body. A `ticker` call on that task's or body's logger therefore reaches the console.
-- An exclusive command gets no prompt line. A `ticker` call on its logger prints nothing, even inside a nested `Evaluator.execute`.
+- Every task gets a prompt line, anonymous tasks and exclusive commands included, and so does each `Task.fork.async` body. A `ticker` call on that task's or body's logger therefore reaches the console.
+- Each `Evaluator.execute`, a nested one included, ends by clearing every prompt line. A `ticker` call on the logger of an exclusive command therefore shows nothing after the command's first nested `execute` has ended, on a terminal too. To keep a line through several nested evaluations, pass each `execute` a logger whose prompt calls `setPromptLine` again after `clearPromptStatuses`.
 - `TestModuleUtil.runTestFuture`, where it runs a worker on the calling thread, calls `ticker` with each test class the worker claims, on the logger of the `TaskCtx` it was built with.
 
 To keep test class names off the console, a plugin that runs Mill's test workers inside an anonymous task of its exclusive command must build `TestModuleUtil` with a `TaskCtx` whose logger:
@@ -333,20 +336,21 @@ A `Task.Input` with no upstream task starts as soon as the build starts evaluati
 </learning>
 
 <learning>
-date: 2026-12-26
+date: 2027-01-01
 ---
 This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked` in `mill-plugin/`, runs the three modules at the same time, and each module's own tests in parallel. The following failures are then intermittent, and occur even if the change does not affect the tests that fail:
 
 - `EventLogReaderSpec` "the event log file never opens" and `ScalaTestWorkerSpec` "its event log file never becomes readable" exceed their 5 s limit when the three modules run together. Each test makes up to 500 attempts to open a file, with a sleep between attempts, so it takes longer as the load increases.
 - `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" can fail when other `plugin.integration` scenarios run at the same time. It passes when it runs alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
 - Any `plugin.integration` scenario can fail while its fixture build compiles, with `java.lang.Exception: server launch failed (timeout was 10000ms)` from `mill.client.ServerLauncher`. Mill's daemon or its Zinc worker did not start within 10 s, so `scalatest/test` had not run yet.
+- A `plugin.integration` scenario that uses Mill's daemon can fail while its fixture build compiles, with `Mill server process already present (timeout was 100ms)` from `mill.server.Server.tryLockBlock`. The new daemon could not take its lock within 100 ms, so `scalatest/test` had not run yet. The cause is not known. A daemon that is still running for the same build gives the same message, so if the failure occurs again in the second run, treat it as real.
 
-For test evidence that every plugin test passes, run the three modules as three commands, one after the other. This does not prevent the `MillBspServerSpec` failure or the server launch failure.
+For test evidence that every plugin test passes, run the three modules as three commands, one after the other. This does not prevent the `MillBspServerSpec` failure or the two failures to start a server.
 
 If a run has only these failures, run the following again before you treat the change as broken, and report both runs as test evidence:
 
 - `EventLogReaderSpec` or `ScalaTestWorkerSpec`: only the module that failed.
-- A server launch that timed out: the whole of `plugin.integration`.
+- A server launch that timed out, or a daemon that could not take its lock: the whole of `plugin.integration`.
 - `MillBspServerSpec`: only that spec, not the whole of `plugin.integration`, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`.
 
 Treat any other failure, in these specs or elsewhere, as a real one.
@@ -399,4 +403,12 @@ date: 2026-12-30
 If a module does not compile, Mill does not run `<module>.testForked` or `<module>.testOnly`. The results of the module's last test run stay in `out/<module>/`: `testForked.json`, and `test-report.xml` in the task's `.dest` folder. After a compile failure, these old results can be mistaken for a pass of the new code.
 
 Check the command's exit code before reading its results from `out/`.
+</learning>
+
+<learning>
+date: 2027-01-01
+---
+A test that checks if code compiles, such as ScalaTest's `assertTypeError("…")`, can pass on an old result. The compiler checks the code in the string while it compiles the test, but Zinc does not see the names in the string. If the test file names an API only inside such strings, Mill does not compile the file again when only that API changes, and the test gives the result for the API as it was.
+
+Run `mill clean <test module>.compile` before relying on such a test after a change to the API that it checks.
 </learning>

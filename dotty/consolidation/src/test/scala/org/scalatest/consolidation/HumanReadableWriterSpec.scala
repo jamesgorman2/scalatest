@@ -17,5 +17,11 @@ final class HumanReadableWriterSpec extends AnyWordSpec with should.Matchers wit
         withoutColour.linesWithoutSummaryLine shouldBe Vector("[core.test]", "  CalculatorSuite:", "    - adds *** FAILED ***")
       }
     }
+
+    "given `t`" should {
+      "write what it writes without `t`" in {
+        linesWrittenWith(OutputFormatting.Terse).lines shouldBe linesWrittenWith().lines
+      }
+    }
   }
 }

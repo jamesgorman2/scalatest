@@ -2,12 +2,12 @@ package org.scalatest.mill.output
 
 import org.scalatest.consolidation.ConsolidatedWriter
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
-import org.scalatest.mill.output.files.{FileResultWriter, OutputFileFailure}
+import org.scalatest.mill.output.files.{FileOutput, OutputFileFailure}
 
 private[mill] type ResultWriter = ConsolidatedWriter
 
 private[mill] final case class ResultWriters(
-  private val files:  Seq[FileResultWriter],
+  private val files:  Seq[FileOutput],
   private val stdout: Option[ResultWriter],
 ) {
 

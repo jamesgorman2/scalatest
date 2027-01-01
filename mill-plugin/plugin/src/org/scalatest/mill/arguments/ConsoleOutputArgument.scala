@@ -12,7 +12,7 @@ private[mill] object ConsoleOutputArgument {
   val flag: String = "-o"
 
   /** What `scalatest/test` writes where it is not given an `-o`. */
-  val default: ConsoleOutputArgument = ConsoleOutputArgument(HumanReadable(Set.empty, Set.empty))
+  val default: ConsoleOutputArgument = ConsoleOutputArgument(ProgressAndHumanReadable(Set.empty, Set.empty))
 
   final class Parser extends PrefixMatchingParser {
 
@@ -25,10 +25,10 @@ private[mill] object ConsoleOutputArgument {
     ): ConsolidationArgumentParseResult =
       Some(
         (value match {
-          case "" => ReporterParser.noop
-          case ProgressAndHumanReadable.Flag(characters) => ReporterParser.progressAndHumanReadable(characters)
-          case Progress.Flag(characters) => ReporterParser.progress(characters)
-          case HumanReadable.Flag(characters) => ReporterParser.humanReadable(characters)
+          case "" => ReporterParser.Console.noop
+          case ProgressAndHumanReadable.Flag(characters) => ReporterParser.Console.progressAndHumanReadable(characters)
+          case Progress.Flag(characters) => ReporterParser.Console.progress(characters)
+          case HumanReadable.Flag(characters) => ReporterParser.Console.humanReadable(characters)
           case _ => Left(UnexpectedArgument(s"$flag$value"))
         })
           .flatMap(parsedArguments.withConsoleOutput)

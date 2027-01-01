@@ -20,11 +20,16 @@ final class RecordingPrompt(override val debugEnabled: Boolean = false) extends 
 
   @volatile var headers: Vector[String] = Vector.empty
 
+  /** Called each time a line is set, before the caller of `setPromptLine` continues. */
+  @volatile var onPromptLine: () => Unit = () => ()
+
   override private[mill] def logPrefixedLine(key: Seq[String], logMsg: ByteArrayOutputStream, logToOut: Boolean): Unit =
     prefixedLines :+= PrefixedLineCall(key, logMsg.toString(StandardCharsets.UTF_8), logToOut)
 
-  override private[mill] def setPromptLine(key: Seq[String], keySuffix: String, message: String): Unit =
+  override private[mill] def setPromptLine(key: Seq[String], keySuffix: String, message: String): Unit = {
     promptLines :+= PromptLineCall(key, keySuffix, message)
+    onPromptLine()
+  }
 
   override private[mill] def setPromptDetail(key: Seq[String], s: String): Unit =
     promptDetails :+= PromptDetailCall(key, s)

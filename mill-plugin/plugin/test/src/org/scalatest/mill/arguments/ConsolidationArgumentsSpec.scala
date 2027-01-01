@@ -5,13 +5,18 @@ import org.scalatest.consolidation.OutputFormatting
 import org.scalatest.consolidation.Writer
 import org.scalatest.matchers.should
 import org.scalatest.mill.ConsolidationUnderTest
+import org.scalatest.mill.RecordingProgressLine
 import org.scalatest.mill.RecordingWriter
+import org.scalatest.mill.SteppedTickScheduler
 import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.HumanReadable
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.Json
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.Progress
 import org.scalatest.mill.filesystem.FilesystemTest
+import org.scalatest.mill.output.ProgressLine
 import org.scalatest.mill.output.ResultWriters
 import org.scalatest.mill.output.files.FileHandles
+import org.scalatest.mill.output.files.FileWriter
 import org.scalatest.mill.output.files.OutputFileFailure
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -49,8 +54,15 @@ final class ConsolidationArgumentsSpec extends AnyWordSpec with should.Matchers 
   ): (FileHandles, ResultWriters) =
     fileOutputs
       .foldLeft(ConsolidationArguments()) { case (arguments, (reporter, file)) => arguments.withFileOutput(reporter, os.FilePath(file)) }
-      .writers(stdout, workspace) match {
+      .writers(stdout, progressLine = None, workspace, new SteppedTickScheduler, FileWriter.openNew) match {
       case Right((files, _, resultWriters)) => (files, resultWriters)
+      case Left(failure) => fail(failure.message)
+    }
+
+  private def startProgressOutput(formatting: Set[OutputFormatting], stdout: Writer, progressLine: Option[ProgressLine]): Unit =
+    ConsolidationArguments(consoleOutputArgument = Some(ConsoleOutputArgument(Progress(formatting))))
+      .writers(stdout, progressLine, os.pwd, new SteppedTickScheduler, FileWriter.openNew) match {
+      case Right((_, progressOutput, _)) => progressOutput.start(new ConsolidationUnderTest().consolidation)
       case Left(failure) => fail(failure.message)
     }
 
@@ -64,6 +76,28 @@ final class ConsolidationArgumentsSpec extends AnyWordSpec with should.Matchers 
   private def writtenBy(consolidation: ConsolidationUnderTest): String = consolidation.output.map(_ + System.lineSeparator()).mkString
 
   "The writers of consolidation arguments" when {
+    "the console has progress output without a formatting character" should {
+      "write progress output in colour" in {
+        val stdout = new RecordingWriter
+        startProgressOutput(formatting = Set.empty, stdout, progressLine = None)
+        stdout.lines shouldBe Seq("\u001b[36mDiscovering Suites to run...\u001b[0m")
+      }
+    }
+
+    "Mill can redraw the console, which has progress output" should {
+      "show the progress line in colour, if `-o` has no formatting character" in {
+        val progressLine = new RecordingProgressLine
+        startProgressOutput(formatting = Set.empty, new RecordingWriter, Some(progressLine))
+        progressLine.shownText shouldBe Some("\u001b[36mDiscovering Suites to run...\u001b[0m")
+      }
+
+      "show the progress line without colour, if `-o` has the formatting character `w`" in {
+        val progressLine = new RecordingProgressLine
+        startProgressOutput(formatting = Set(OutputFormatting.WithoutColour), new RecordingWriter, Some(progressLine))
+        progressLine.shownText shouldBe Some("Discovering Suites to run...")
+      }
+    }
+
     "their files are cleared" should {
       "delete the file of a human-readable output and the file of a JSON output" in {
         withWorkspace { workspace =>

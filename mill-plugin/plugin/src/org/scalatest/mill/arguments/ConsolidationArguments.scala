@@ -3,7 +3,10 @@ package org.scalatest.mill.arguments
 import org.scalatest.consolidation.Writer
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.output.*
-import org.scalatest.mill.output.files.{FileHandles, FileResultWriter, FileWriter}
+import org.scalatest.mill.output.files.{FileHandles, FileOutput, FileWriter}
+
+import java.io.BufferedWriter
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
 private[mill] final case class ConsolidationArguments(
   consoleOutputArgument:   Option[ConsoleOutputArgument] = None,
@@ -36,25 +39,45 @@ private[mill] final case class ConsolidationArguments(
   }
 
   /**
-   * Create the writers of the console and file outputs. A file is not opened until it is first written to.
+   * Create the writers of the console and file outputs. This does not create or open any file.
    *
    * @param stdout        write to Mill's console
+   * @param progressLine  the line of Mill's prompt that progress output updates, if the console can redraw it
    * @param workspaceRoot the directory that a relative output file path resolves against
+   * @param tickScheduler gives progress output the time, and runs its ticks
+   * @param openFile      create and open a new file at the path
    * @return a failure where an output file's path is not valid, or two outputs have the same file
    */
-  def writers(stdout: Writer, workspaceRoot: os.Path): Either[ScalatestCommandException, (FileHandles, ProgressWriters, ResultWriters)] =
+  def writers(
+    stdout:        Writer,
+    progressLine:  Option[ProgressLine],
+    workspaceRoot: os.Path,
+    tickScheduler: TickScheduler,
+    openFile:      os.Path => BufferedWriter,
+  ): Either[ScalatestCommandException, (FileHandles, ProgressOutput, ResultWriters)] =
     fileOutputArgument.fold(Right(Seq.empty))(_.resolvedAgainst(workspaceRoot)).map { fileOutputs =>
       val (consoleProgressWriter, consoleResultWriter) =
-        consoleOutputArgument.getOrElse(ConsoleOutputArgument.default).reporter.toWriters(stdout)
-      val (files, fileProgressWriters, fileResultWriters) = fileOutputs.map { (reporter, path) =>
-        val file = new FileWriter(path)
-        val (progressWriter, resultWriter) = reporter.toWriters(file)
-        (file, progressWriter, resultWriter.map(new FileResultWriter(file, _)))
-      }.unzip3
+        consoleOutputArgument
+          .getOrElse(ConsoleOutputArgument.default)
+          .reporter
+          .toWriters(stdout, progressLine, ConsolidationArguments.consoleInterval, () => tickScheduler.now)
+      val files = fileOutputs.map { (reporter, path) =>
+        val fileWriter = new FileWriter(path, openFile)
+        val (progressWriter, resultWriter) =
+          reporter.toWriters(fileWriter, progressLine = None, ConsolidationArguments.fileInterval, () => tickScheduler.now)
+        new FileOutput(fileWriter, progressWriter, resultWriter)
+      }
       (
         FileHandles(files),
-        ProgressWriters((consoleProgressWriter +: fileProgressWriters).flatten),
-        ResultWriters(files = fileResultWriters.flatten, stdout = consoleResultWriter),
+        new ProgressOutput(files, otherWriters = consoleProgressWriter.toSeq, progressLine, tickScheduler),
+        ResultWriters(files, stdout = consoleResultWriter),
       )
     }
+}
+
+private[mill] object ConsolidationArguments {
+
+  private val consoleInterval: FiniteDuration = 10.seconds
+
+  private val fileInterval: FiniteDuration = 1.second
 }

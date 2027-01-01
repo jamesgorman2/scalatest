@@ -44,6 +44,10 @@ _Avoid_: Test group, partition
 The test classes that a module's test manifest names. A planned test class need not be assigned to a worker. A test class that the suite matchers or Mill's test discovery leave out is not planned.
 _Avoid_: Expected classes
 
+**Waiting test class**:
+A planned test class that no run of its module has started on or reported as a suite, while the module's workers, the module and the consolidation have not ended. Once any of these has ended, the class is either *not run* or left out.
+_Avoid_: Pending class, queued class, unclaimed class
+
 **Assigned test classes**:
 The test classes a process running tests was to run: on the JVM, those its worker claimed from its fork group's queue or, where the module sets `testBatchFrameworkTasks`, the whole class list its worker was given; on Scala.js and Native, every test class of the module. A run *ran* an assigned test class where it started on that class or, where the run's test event log is lost, where the worker's result names that class.
 _Avoid_: Claimed classes, scheduled classes
@@ -141,8 +145,31 @@ An `-o` or `-f` argument of `scalatest/test`: an `-o` names the stdout of `scala
 _Avoid_: Output flag, output option, reporter argument
 
 **Output formatting**:
-A change an output argument makes to how its human-readable and progress output is written: without colour or with durations. Its key is its *formatting character* on the output argument, `w` or `d`, which is not a ScalaTest reporter configuration character.
+A change an output argument makes to how its human-readable and progress output is written: without colour, with durations or, for progress output in a file, as terse progress. Its key is its *formatting character* on the output argument, `w`, `d` or `t`, which is not a ScalaTest reporter configuration character.
 _Avoid_: Format flag, formatting option
+
+**Counts line**:
+The line that gives how many suites and tests are expected to run, how many of each have ended, and how those ended. Progress output that is not terse progress writes it, and human-readable output ends with it.
+_Avoid_: Status line, totals
+
+**Progress line**:
+The one line that progress output updates in place on a console where Mill redraws its prompt. It shows the latest counts line or, before there are counts, a message that suites are being discovered.
+_Avoid_: Prompt line, status line
+_Context_: The console; not a counts line that progress output adds to a file or to a console that cannot redraw
+
+**Summary line**:
+The counts line that human-readable output ends with. It gives the final counts.
+_Avoid_: Footer, final progress output
+_Context_: Human-readable output of `scalatest/test`; not ScalaTest's end-of-run summary
+
+**Counted as succeeded, failed or aborted**:
+How a counts line classifies a suite that has ended. The suite counts as *aborted* if its outcome is aborted, as *failed* if it is any other failed node, and as *succeeded* otherwise. A suite that never ran has not ended, so it counts only among the suites expected.
+_Avoid_: Completed suite
+_Context_: A suite in a counts line. *Succeeded* and *failed* are not outcomes of a suite.
+
+**Terse progress**:
+Progress output that is one character for each test that ends, each suite or run that aborts, and each module that fails for a reason other than a failed child, in place of counts lines. Only a file can have it.
+_Avoid_: Dots, compact progress, character stream
 
 **Output filter**:
 A rule of an output argument that omits one kind of node or message from its human-readable or JSON output; the filter *matches* the nodes or messages it omits. Its key is its *filtering character* on the output argument, `c`, `x`, `e`, `o`, `m` or `r`, which is distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.

@@ -6,7 +6,7 @@ import org.scalatest.events.TestClassName
 /**
  * What is known of a module's test classes.
  *
- * @param planned                the test classes that the module is to run
+ * @param planned                the test classes that the module is to run, or `None` if they are not known
  * @param assignedWithoutRun     the test classes assigned to a worker in which no run existed
  * @param unreadableAssignments  for each worker whose assigned test classes are unknown, the message that says why
  * @param haltedWhenWorkersEnded true if the build tool had halted on a failure when the module's last worker ended. Empty
@@ -14,15 +14,19 @@ import org.scalatest.events.TestClassName
  * @param runs                   what each of the module's runs says of its test classes
  */
 private[state] final case class ModuleTestClasses(
-  planned: Set[TestClassName],
+  planned: Option[Set[TestClassName]],
   assignedWithoutRun: Set[TestClassName],
   unreadableAssignments: Vector[String],
   haltedWhenWorkersEnded: Option[Boolean],
   runs: Vector[RunTestClasses]
 ) {
 
-  private lazy val neitherRanNorReported: Vector[TestClassName] =
-    planned.filterNot(testClass => runs.exists(_.ranOrReported(testClass))).toVector.sortBy(_.value)
+  lazy val neitherRanNorReported: Vector[TestClassName] =
+    planned.getOrElse(Set.empty).diff(runs.flatMap(_.ranOrReported).toSet).toVector.sortBy(_.value)
+
+  def withPlanned(classes: Iterable[TestClassName]): ModuleTestClasses = copy(planned = Some(planned.getOrElse(Set.empty) ++ classes))
+
+  def areKnown: Boolean = planned.nonEmpty
 
   def workersHaveEnded: Boolean = haltedWhenWorkersEnded.nonEmpty
 
@@ -60,5 +64,5 @@ private[state] final case class ModuleTestClasses(
 
 private[state] object ModuleTestClasses {
 
-  val none: ModuleTestClasses = ModuleTestClasses(Set.empty, Set.empty, Vector.empty, haltedWhenWorkersEnded = None, runs = Vector.empty)
+  val none: ModuleTestClasses = ModuleTestClasses(planned = None, Set.empty, Vector.empty, haltedWhenWorkersEnded = None, runs = Vector.empty)
 }

@@ -254,12 +254,13 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       consolidation.module(api).noTestsMatched()
 
       When("the library consolidates them")
-      val output = humanReadableOutputOf(consolidation.state)
+      Vector(module, api).foreach(consolidation.module(_).end())
+      val output = humanReadableOutputOf(consolidation.endInto())
 
       Then("the output shows only `core.test`")
       output.plainTreeLines shouldBe Vector("[core.test]", "  Beta:", "    - t")
       And("its summary line counts only Beta")
-      output.plainSummaryLine should startWith("Suites: 1 of 1 completed")
+      output.summaryLineParts.suites.endedOfExpected shouldBe "1/1"
     }
   }
 

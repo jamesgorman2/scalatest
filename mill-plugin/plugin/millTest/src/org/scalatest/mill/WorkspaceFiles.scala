@@ -15,7 +15,7 @@ private[mill] final class WorkspaceFiles(workspace: os.Path) {
 
   def text(file: String): String = os.read(pathOf(file))
 
-  def linesWithoutColourOrIndent(file: String): Seq[String] = HumanReadableLines.withoutColourOrIndent(os.read.lines(pathOf(file)))
+  def linesWithoutColourOrIndent(file: String): Seq[String] = OutputText.withoutColourOrIndent(os.read.lines(pathOf(file)))
 
   def jsonRoot(file: String): JsonOutputRoot = JsonOutputRoot.read(text(file))
 }

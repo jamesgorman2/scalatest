@@ -42,9 +42,15 @@ final class ScalatestCommandExceptionSpec extends AnyWordSpec with should.Matche
     "an output argument holds unexpected characters" should {
       "name the output and each character" in {
         ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.HumanReadable, "J").message shouldBe
-          "scalatest/test: human readable output does not take J"
+          "scalatest/test: human-readable output does not take J"
         ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Progress, "cx").message shouldBe
           "scalatest/test: progress output does not take c or x"
+        ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressOnConsole, "t").message shouldBe
+          "scalatest/test: progress output on the console does not take t"
+        ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadable, "J").message shouldBe
+          "scalatest/test: progress and human-readable output does not take J"
+        ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadableOnConsole, "t").message shouldBe
+          "scalatest/test: progress and human-readable output on the console does not take t"
         ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Json, "HPy").message shouldBe
           "scalatest/test: JSON output does not take H, P, or y"
       }
@@ -245,6 +251,13 @@ final class ScalatestCommandExceptionSpec extends AnyWordSpec with should.Matche
       "name the path and the cause" in {
         ScalatestCommandException.OutputFileNotDeleted(jsonPath, new IOException("locked")).message shouldBe
           s"scalatest/test: cannot delete $jsonPath: java.io.IOException: locked"
+      }
+    }
+
+    "an output file is not created" should {
+      "name the path and the cause" in {
+        ScalatestCommandException.OutputFileNotCreated(jsonPath, new IOException("access denied")).message shouldBe
+          s"scalatest/test: cannot create $jsonPath: java.io.IOException: access denied"
       }
     }
   }

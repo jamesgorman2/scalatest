@@ -378,8 +378,8 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           whenATestOfTheLedgerFails(build)
 
-          Then("the summary line should count 2 of 5 suites as completed")
-          summaryLineOf(build.finish()) should startWith("Suites: 2 of 5 completed,")
+          Then("the summary line should count 2 of 5 suites as ended")
+          summaryLineOf(build.finish()) should startWith("Suites: 2/5:")
         }
       }
 
@@ -397,8 +397,8 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           whenATestOfTheLedgerFails(build)
 
-          Then("the summary line should count 1 of 2 suites as completed")
-          summaryLineOf(build.finish()) should startWith("Suites: 1 of 2 completed,")
+          Then("the summary line should count 1 of 2 suites as ended")
+          summaryLineOf(build.finish()) should startWith("Suites: 1/2:")
         }
       }
 
@@ -446,8 +446,8 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           When("that test of `core.LedgerSpec` fails")
           worker.fail(firstTest)
 
-          Then("the summary line should count 1 of 3 tests as run")
-          summaryLineOf(build.finish()) should include("Tests: 1 of 3 run:")
+          Then("the summary line should count 1 of 3 tests as ended")
+          summaryLineOf(build.finish()) should include("Tests: 1/3:")
         }
       }
 

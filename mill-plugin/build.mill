@@ -87,7 +87,8 @@ object plugin extends PluginScalaModule, PublishModule {
   // classes at run time, and of the argument value's methods that take an os-lib path or a Mill test module. They need the
   // Mill classes that the plugin compiles against at run time, so they are kept out of `plugin.test`, where they would
   // compile but fail.
-  // `mill-core-internal` gives the tests Mill's `PrefixLogger`, which Mill's evaluation puts over the logger it is passed.
+  // `mill-core-internal` gives the tests Mill's `PromptLogger`, which draws the prompt on the user's console, and the
+  // loggers that Mill puts around it, such as `PrefixLogger`.
   // `mill-testkit` gives them Mill's evaluator, for the tests that run the whole of `scalatest/test` over a sample build.
   object millTest extends SharedStepsTests {
     def mvnDeps: T[Seq[Dep]] = Task {

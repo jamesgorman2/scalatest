@@ -23,7 +23,7 @@ private[state] final case class RunTestClasses(
   workerWroteResult: Boolean
 ) {
 
-  def ranOrReported(testClass: TestClassName): Boolean = ran.contains(testClass) || reportedAsSuites.contains(testClass)
+  lazy val ranOrReported: Set[TestClassName] = ran ++ reportedAsSuites
 
   /** A run records a test class as not run only if the class is assigned to its worker. */
   def isKnownToBeAssigned(testClass: TestClassName): Boolean = assigned.contains(testClass) || notRun.contains(testClass)

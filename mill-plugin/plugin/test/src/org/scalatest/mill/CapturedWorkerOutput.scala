@@ -55,7 +55,7 @@ private[mill] final class CapturedWorkerOutput(suite: SucceedingSuite) {
 private[mill] object CapturedWorkerOutput {
 
   def underRunOne(lines: Seq[String]): Seq[String] = {
-    val run = lines.indexWhere(line => HumanReadableLines.withoutColourOrIndent(Seq(line)) == Seq("Run 1:"))
+    val run = lines.indexWhere(line => OutputText.withoutColourOrIndent(Seq(line)) == Seq("Run 1:"))
     lines.drop(run + 1).takeWhile(line => indentOf(line) > indentOf(lines(run)))
   }
 

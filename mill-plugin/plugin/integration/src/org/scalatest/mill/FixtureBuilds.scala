@@ -79,11 +79,6 @@ trait FixtureBuildSteps extends FixtureBuilds with BackgroundSteps { this: shoul
   protected def whenScalatestTestIsInvokedWith(arguments: String): Unit =
     When(s"scalatest/test is invoked with $arguments")
 
-  protected def whenScalatestTestIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): MillCommandResult = {
-    whenScalatestTestIsInvokedWith(theModuleSelectors(selectors))
-    runScalatestTestWithTwoJobsWritingJsonOutput(build)(selectors*)
-  }
-
   protected def andNoFileShouldExistInTheMarkers(build: FixtureBuild): Unit = {
     And("no file exists in <markers>")
     build.markers shouldBe empty
@@ -93,7 +88,7 @@ trait FixtureBuildSteps extends FixtureBuilds with BackgroundSteps { this: shoul
     keyword("stdout should hold no consolidated output")
     withClue(result.debugString) {
       result.treeLines shouldBe empty
-      result.summaryLinesAnywhereOnTheConsole shouldBe empty
+      result.countsLinesAnywhereOnTheConsole shouldBe empty
     }
   }
 

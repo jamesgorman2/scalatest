@@ -1,5 +1,6 @@
 package org.scalatest.mill
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import mill.api.Task
@@ -13,8 +14,8 @@ import org.scalatest.mill.command.ScalatestCommand
 import org.scalatest.mill.evaluation.TaskName
 import org.scalatest.mill.modules.ModuleSelectorFailure
 import org.scalatest.mill.modules.SelectedModule
-import org.scalatest.mill.output.OutputCapture
 import scala.annotation.tailrec
+import scala.concurrent.duration.FiniteDuration
 
 /**
  * Runs the real `ScalatestCommand` on a build of several modules, without Mill's evaluator and without a forked JVM.
@@ -22,11 +23,15 @@ import scala.annotation.tailrec
  * Nothing runs by itself. The test runs or fails each task, and controls each test worker, in the order that it chooses.
  * Each step returns after all its effects have finished.
  */
-private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Seq[InMemoryTestModule]) {
+private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: Terminal, modules: Seq[InMemoryTestModule]) {
 
   val threads: InMemoryBuildThreads = new InMemoryBuildThreads
 
-  private val console: MillsConsole = new MillsConsole
+  val tickScheduler: SteppedTickScheduler = new SteppedTickScheduler
+
+  private val console: MillsConsole = new MillsConsole(terminal)
+
+  private val files: BreakableFiles = new BreakableFiles
 
   private val evaluator: InMemoryTaskEvaluator = new InMemoryTaskEvaluator(threads, workspace, nameOf)
 
@@ -51,12 +56,15 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       createModuleResolver = settings => selectModules(_, settings),
       taskEvaluator = evaluator,
       now = () => Instant.EPOCH,
-      outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
+      log = console.log,
+      charset = StandardCharsets.UTF_8,
       workspaceRoot = workspace,
-      moduleTestOutputRoot = outputRoot
+      moduleTestOutputRoot = outputRoot,
+      tickScheduler = tickScheduler,
+      openFile = files.open
     )
     threads.start("in-memory scalatest/test") {
-      val result = command.run(consolidationArguments, testArguments)
+      val result = console.whileScalatestTestRuns(command.run(consolidationArguments, testArguments))
       threads.locked { commandResult = Some(result) }
     }
     threads.awaitIdle()
@@ -65,9 +73,42 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   def selectedModule(name: ModuleName): InMemorySelectedModule =
     threads.locked(selectedModules).find(_.name == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on ${ name.value }"))
 
+  /** Moves the time forward. Each tick that falls due runs, and Mill then redraws its prompt once. */
+  def advance(duration: FiniteDuration): Unit = {
+    tickScheduler.advance(duration)
+    console.advance(duration)
+  }
+
+  /** What `scalatest/test` has written to stdout until now. */
+  def stdoutLines: Seq[String] = console.stdoutLines
+
+  /** The lines of Mill's live prompt as Mill last drew it, with Mill's header first. */
+  def promptLines: Seq[String] = console.promptLines
+
+  /** The text of each prompt line that is neither Mill's header nor a task's line, without its colour, prefix and age. */
+  def progressLines: Seq[String] =
+    OutputText
+      .withoutColourOrIndent(promptLines.drop(1))
+      .filterNot(_.matches(InMemoryBuild.taskLine))
+      .filter(_.nonEmpty)
+      .map(_.replaceFirst(InMemoryBuild.prefixAndAge, ""))
+
+  /** Moves only Mill's time, so no tick runs. */
+  def showPromptChanges(): Unit = console.showPromptChanges()
+
+  /** Puts a file in the workspace, as an earlier evaluation of `scalatest/test` can leave one. */
+  def addFile(file: os.SubPath, text: String): Unit = os.write(workspace / file, text)
+
+  /** From now on, `scalatest/test` can neither create the file nor write to it. */
+  def breakFile(file: os.SubPath, error: Throwable = new IOException("no space left")): Unit = files.breakWith(workspace / file, error)
+
+  def linesOf(file: os.SubPath): Seq[String] = os.read.lines(workspace / file)
+
+  def textOf(file: os.SubPath): String = os.read(workspace / file)
+
   def hasWritten(file: os.SubPath): Boolean = os.exists(workspace / file)
 
-  def jsonRoot(file: os.SubPath): JsonOutputRoot = JsonOutputRoot.read(os.read(workspace / file))
+  def jsonRoot(file: os.SubPath): JsonOutputRoot = JsonOutputRoot.read(textOf(file))
 
   def run(task: Task[?]): Unit = evaluator.run(task)
 
@@ -100,6 +141,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   def finish(): CommandRun =
     threads.locked(commandResult) match {
       case Some(result) =>
+        // Mill shows its prompt again once the command ends. Redraw it, so that `promptLines` does not give an older prompt.
+        showPromptChanges()
         CommandRun(result.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
       case None =>
         val step = nextStep(_.runToEnd()).getOrElse(throw nothingLeftToRunError)
@@ -146,12 +189,18 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
 private[mill] object InMemoryBuild {
 
-  def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
+  private val taskLine: String = "[0-9]+(-[0-9]+)*\\].*"
+
+  private val prefixAndAge: String = "^scalatest\\]( ([0-9]+[hms])+)? ?"
+
+  def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A = withinTerminal(Terminal.withTickerOff)(modules*)(test)
+
+  def withinTerminal[A](terminal: Terminal)(modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
     TemporaryFolder.within("in-memory-build-") { workspace =>
-      val build = new InMemoryBuild(workspace, modules)
+      val build = new InMemoryBuild(workspace, terminal, modules)
       // If closing the build threw a fatal error, `Using.resource` would throw that error instead of the test's failure.
       val result = resultOf(test(build))
-      InMemoryBuildThreads.throwFirst(result.left.toSeq ++ build.close())
+      InMemoryBuildThreads.throwFirst(result.left.toSeq ++ build.close() ++ resultOf(build.console.close()).left.toSeq)
       result.fold(throw _, identity)
     }
 

@@ -19,10 +19,10 @@ Paths are from `mill-plugin/plugin/src/org/scalatest/mill/`, except that a path 
 | `MillCoexistence` | the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
 | `Arguments`, `Modules` | `ScalatestCommandException` |
 | `Arguments`, `Workers` | `workers/WorkPlanner` |
-| `Capture`, `HumanReadable` | `arguments/ConsoleOutputArgument`; `HumanReadableOutput`, `HumanReadableWriter` and `OutputFormatting` in the library |
+| `Capture`, `HumanReadable` | `arguments/ConsoleOutputArgument`; `CountsLine`, `HumanReadableOutput`, `HumanReadableWriter`, `OutputFormatting`, `Segment` and `SuiteAndTestCounts` in the library; `LivePrompt` and `ProgressLineLogger` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Capture`, `Modules` | `modules/ModuleRunChecker`, `modules/ModuleRunner`, `modules/SelectedModules`; `evaluation/UpstreamTasks` |
 | `Capture`, `Workers` | `eventlog/`; `workers/JvmTestModuleInputs`, `workers/ModuleDirectoryTaskCtx`, `workers/ScalaTestWorker`, `workers/TestDiscovery`, `workers/WorkerProvider`, `workers/WorkerTaskCtx`; `TickerDroppingLogger`, `DelegatingLogger` and `DelegatingPrompt` in `mill-plugin/plugin/src/mill/scalatest/` |
-| `HumanReadable`, `Json` | `arguments/ReporterKind`, `arguments/ReporterParser`; `output/ProgressWriters`, `output/ResultWriters`; `ConsolidatedWriter`, `OutputFilter` and `NodeTreeFilter` in the library |
+| `HumanReadable`, `Json` | `arguments/ReporterKind`, `arguments/ReporterParser`; `output/CountsLines`, `output/MonotonicTickScheduler`, `output/ProgressLine`, `output/ProgressOutput`, `output/ProgressWriter`, `output/RedrawnCounts`, `output/ResultWriters`, `output/TerseProgress`, `output/TickScheduler`; `ConsolidatedWriter`, `NodeTreeFilter`, `OutputFilter` and `TerseResults` in the library |
 | `Modules`, `Workers` | `workers/HaltOnFirstFailure` |
 | `Arguments`, `Capture`, `Workers` | `workers/JvmTestModuleRunner` |
 | `Capture`, `MillCoexistence`, `Modules` | `ConsolidatedScalatestModule`, other than the `test` command's name and parameters |

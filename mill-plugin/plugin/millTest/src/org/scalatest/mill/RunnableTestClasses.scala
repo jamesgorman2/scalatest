@@ -29,8 +29,20 @@ private[mill] object RunnableTestClasses {
 
   val statement: InMemoryTestClass = InMemoryTestClass(nameOf[StatementSuite], Seq(TestName("prints a statement")))
 
+  val canceledAndIgnoredLedger: InMemoryTestClass = {
+    val closes = TestName("closes the ledger")
+    InMemoryTestClass(nameOf[CanceledAndIgnoredLedgerSuite], Seq(opens, closes), ignoredTests = Set(closes))
+  }
+
   val stopping: InMemoryTestClass =
     InMemoryTestClass(nameOf[StoppingSuite], Seq(TestName("stops the run"), TestName("closes the ledger")))
+
+  val stoppingInNestedSuite: InMemoryTestClass =
+    InMemoryTestClass(
+      nameOf[StoppingInNestedSuite],
+      tests = Nil,
+      nestedSuites = Seq(NestedSuite(nameOf[StoppingBeforeTestsSuite].value, Seq("closes the ledger")))
+    )
 
   val unreadable: InMemoryTestClass = InMemoryTestClass(nameOf[UnreadableSuite], tests = Nil)
 
@@ -76,6 +88,14 @@ private final class LockedLedgerSuite extends AnyFunSpec with BeforeAndAfterEach
 }
 
 @DoNotDiscover
+private final class CanceledAndIgnoredLedgerSuite extends AnyFunSpec {
+
+  it("opens the ledger") { cancel("opens the ledger canceled") }
+
+  ignore("closes the ledger") {}
+}
+
+@DoNotDiscover
 private final class StatementSuite extends AnyFunSpec {
 
   override protected def runTests(testName: Option[String], args: Args): Status = SucceededStatus
@@ -92,6 +112,23 @@ private final class StoppingSuite extends AnyFunSpec {
   }
 
   it("stops the run") {}
+
+  it("closes the ledger") {}
+}
+
+@DoNotDiscover
+private final class StoppingInNestedSuite extends AnyFunSpec {
+
+  override def nestedSuites: IndexedSeq[Suite] = Vector(new StoppingBeforeTestsSuite)
+}
+
+@DoNotDiscover
+private final class StoppingBeforeTestsSuite extends AnyFunSpec {
+
+  override protected def runTests(testName: Option[String], args: Args): Status = {
+    args.stopper.requestStop()
+    super.runTests(testName, args)
+  }
 
   it("closes the ledger") {}
 }

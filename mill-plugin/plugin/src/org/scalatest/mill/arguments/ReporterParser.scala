@@ -2,35 +2,75 @@ package org.scalatest.mill.arguments
 
 import org.scalatest.consolidation.{OutputFilter, OutputFormatting}
 import org.scalatest.mill.ScalatestCommandException
-import org.scalatest.mill.arguments.ConsolidationReporterArgument.{HumanReadable, Json, Noop}
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.{HumanReadable, Json, Noop, Progress, ProgressAndHumanReadable}
 
-private[mill] object ReporterParser {
-  val noop: Either[ScalatestCommandException, ConsolidationReporterArgument] = Right(Noop)
+private[mill] sealed abstract class ReporterParser(
+  progressKind:                 ReporterKind,
+  progressAndHumanReadableKind: ReporterKind,
+  progressFormattings:          Set[OutputFormatting]
+) {
 
-  def progress(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] = ???
+  def progress(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] =
+    ReporterParser.parse(characters, progressKind, progressFormattings, Set.empty) { (formattings, _) =>
+      Progress(formattings)
+    }
 
-  def progressAndHumanReadable(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] = ???
+  def progressAndHumanReadable(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] =
+    ReporterParser.parse(
+      characters,
+      progressAndHumanReadableKind,
+      progressFormattings ++ ReporterParser.humanReadableFormattings,
+      ReporterParser.everyFilter
+    )(ProgressAndHumanReadable(_, _))
 
   def humanReadable(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] =
-    rejectUnexpectedCharacters(characters, formattingCharacters ++ filterCharacters, ReporterKind.HumanReadable)
-      .map(_ => HumanReadable(formattingIn(characters), filtersIn(characters)))
+    ReporterParser.parse(characters, ReporterKind.HumanReadable, ReporterParser.humanReadableFormattings, ReporterParser.everyFilter)(
+      HumanReadable(_, _)
+    )
+}
 
-  def json(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] =
-    rejectUnexpectedCharacters(characters, filterCharacters, ReporterKind.Json)
-      .map(_ => Json(filtersIn(characters)))
+private[mill] object ReporterParser {
 
-  private val formattingCharacters: Set[Char] = OutputFormatting.values.map(_.character).toSet
+  object Console
+      extends ReporterParser(
+        progressKind = ReporterKind.ProgressOnConsole,
+        progressAndHumanReadableKind = ReporterKind.ProgressAndHumanReadableOnConsole,
+        progressFormattings = Set(OutputFormatting.WithoutColour)
+      ) {
+    val noop: Either[ScalatestCommandException, ConsolidationReporterArgument] = Right(Noop)
+  }
 
-  private val filterCharacters: Set[Char] = OutputFilter.values.map(_.character).toSet
+  object File
+      extends ReporterParser(
+        progressKind = ReporterKind.Progress,
+        progressAndHumanReadableKind = ReporterKind.ProgressAndHumanReadable,
+        progressFormattings = Set(OutputFormatting.WithoutColour, OutputFormatting.Terse)
+      ) {
+    def json(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] =
+      parse(characters, ReporterKind.Json, Set.empty, everyFilter)((_, filters) => Json(filters))
+  }
 
-  private def formattingIn(characters: String): Set[OutputFormatting] =
-    OutputFormatting.values.filter(formatting => characters.contains(formatting.character)).toSet
+  private val humanReadableFormattings: Set[OutputFormatting] = Set(OutputFormatting.WithoutColour, OutputFormatting.Durations)
 
-  private def filtersIn(characters: String): Set[OutputFilter] =
-    OutputFilter.values.filter(filter => characters.contains(filter.character)).toSet
+  private val everyFilter: Set[OutputFilter] = OutputFilter.values.toSet
 
-  private def rejectUnexpectedCharacters(characters: String, accepted: Set[Char], reporter: ReporterKind) = {
+  private def parse(
+    characters:          String,
+    reporter:            ReporterKind,
+    acceptedFormattings: Set[OutputFormatting],
+    acceptedFilters:     Set[OutputFilter]
+  )(
+    toArgument: (Set[OutputFormatting], Set[OutputFilter]) => ConsolidationReporterArgument
+  ): Either[ScalatestCommandException, ConsolidationReporterArgument] = {
+    val accepted = acceptedFormattings.map(_.character) ++ acceptedFilters.map(_.character)
     val unexpected = characters.filterNot(accepted.contains).distinct
-    Either.cond(unexpected.isEmpty, (), ScalatestCommandException.UnexpectedOutputCharacters(reporter, unexpected))
+    Either.cond(
+      unexpected.isEmpty,
+      toArgument(
+        acceptedFormattings.filter(formatting => characters.contains(formatting.character)),
+        acceptedFilters.filter(filter => characters.contains(filter.character))
+      ),
+      ScalatestCommandException.UnexpectedOutputCharacters(reporter, unexpected)
+    )
   }
 }

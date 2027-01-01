@@ -23,6 +23,7 @@ import org.scalatest.mill.SampleTaskCtx
 import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.SuiteEventLog
 import org.scalatest.mill.TemporaryFolder
+import org.scalatest.mill.TestThreads
 import org.scalatest.mill.arguments.RunArguments
 import org.scalatest.mill.workers.WorkPlanFailure.ForkGroupsShareFolders
 import org.scalatest.wordspec.AnyWordSpec
@@ -417,7 +418,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
             if (event.canFailNode) {
               eventAdded.countDown()
               // Wait until the module's thread has recorded the fatal error, or is blocked by the lock that this thread holds.
-              while (!module.state.failed && moduleThread.getState != Thread.State.BLOCKED) Thread.onSpinWait()
+              TestThreads.awaitBlockedOrEnded(moduleThread, orUntil = module.state.failed)
             }
           }
         )

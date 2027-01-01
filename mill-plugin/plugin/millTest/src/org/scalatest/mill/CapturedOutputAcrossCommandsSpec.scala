@@ -23,7 +23,7 @@ final class CapturedOutputAcrossCommandsSpec
         world.build.scalatestTest("core.test").result shouldBe Left("scalatest/test: The tests of core.test failed")
         When("the test is changed back to succeed, and scalatest/test runs core.test again")
         world.build.changeTestModule("core.test")(_.copy(suites = Seq(calculatorSuite)))
-        val run = world.build.scalatestTest("core.test")
+        val run = world.build.scalatestTest("core.test", "-oH")
 
         Then("the second human-readable output is Run 1:, holding the suite and the test's line, alone")
         run.stdoutWithoutColourOrIndent.dropRight(1) shouldBe

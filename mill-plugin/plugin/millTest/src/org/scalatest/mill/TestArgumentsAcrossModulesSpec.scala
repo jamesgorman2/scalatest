@@ -119,7 +119,7 @@ final class TestArgumentsAcrossModulesSpec
         givenTheTestArgumentsBackground(world)
         Given("compiling alpha.test writes the line [warn] unused import to stdout")
         world.build.changeTestModule("alpha.test")(_.copy(beforeCompile = () => println("[warn] unused import")))
-        val run = whenInvokedOnBothModulesWith(world, "--", "-w", "samples.Gamma")
+        val run = whenInvokedOnBothModulesWith(world, "-oH", "--", "-w", "samples.Gamma")
 
         Then("Mill's console shows the line [warn] unused import")
         run.stdout.linesIterator.toSeq shouldBe Seq("[warn] unused import")

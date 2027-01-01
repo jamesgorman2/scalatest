@@ -104,12 +104,12 @@ Its own components are:
     - A test class that is *not run* has one node under its module, however many workers it was assigned to.
     - Where an unreadable assignment (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record) leaves the library unable to tell what became of a planned test class, the library does not show the class, and attaches to the module a failure that names it.
   - Each node gives whether it failed beside its outcome (`SPECIFICATION.md` R-046c).
-- **Writers** — `HumanReadableWriter` and `JsonWriter`, which write the human-readable and JSON output from a consolidated test result state (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Write). They take no lock. A writer of progress output is not built yet ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)).
+- **Writers** — `HumanReadableWriter` and `JsonWriter`, which write the human-readable and JSON output from a consolidated test result state (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Write). They take no lock. The text of progress output comes from the library too (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Write), and the Mill plugin decides when and where that text is written.
   - They write each node's outcome, and whether the node failed, as the state gives them, and never derive either (`SPECIFICATION.md` R-148, R-149; `decisions/architecture-library-and-modules.md` "The consolidated test result state gives each node's outcome, and whether the node failed…").
   - The JSON writer writes the whole node tree, less what its filtering characters omit. No filtering character omits a run (`SPECIFICATION.md` R-127a, R-127b), so every run is a run node in the JSON output.
   - The human-readable writer leaves out a module whose outcome is `NoTestsMatched`, with its runs and the output captured against it (`SPECIFICATION.md` R-106c, R-106e). The JSON writer writes that module's node.
   - The human-readable writer leaves out the line of a run that carries nothing but other nodes, and writes that run's top-level suites directly under its module's line (`SPECIFICATION.md` R-144). A run carries something of its own where output is captured against it, where it has an outcome, or where it was assigned test classes and ran none of them.
-  - The human-readable output ends with a summary line (`SPECIFICATION.md` R-141), whose counts, text and colours come from `SummaryLine`.
+  - The human-readable output ends with a summary line (`SPECIFICATION.md` R-141). One function of the library gives the counts line (`.docs/ubiquitous-language.md` **Counts line**), with its text and colours, for both the summary line and progress output.
 
 ## Mill plugin
 
@@ -166,7 +166,9 @@ Its own components are:
     5. the consolidation's lock.
   - `JvmTestModuleRunner` holds its lock as it adds an event to a run and then reads the module's state, and as it ends a module after a fatal error. It never takes its lock while it holds one of the first three locks above. It releases its lock before it halts `scalatest/test`, so the queues are drained outside that lock (`ARCHITECTURE-DATA-FLOW.md`).
   - The consolidation's lock covers recording and reading the state (§ Consolidation library, Recording). The library reads the caller's clock under it, so the clock takes none of the locks above and writes nothing to a stream or a Mill logger. No writer runs under the consolidation's lock.
-  - `ProgressWriters` has a lock of its own, so that two modules that end together write progress output one after the other. `scalatest/test` reads the state before it takes this lock, and holds none of the locks above as it takes it. A progress writer, which runs under it, writes to Mill's console or a file and never to a stream that the capture binds.
+  - Progress output never writes to a stream that the capture binds. It has two locks of its own:
+    - the lock of progress output as a whole, which comes before every lock above;
+    - the lock of the progress line's text, which comes after the first and before the lock of Mill's `PromptLogger`. A thread that holds it takes none of the locks above.
 - **Scala.js launcher** (not built yet: `ROADMAP.md` features 11 and 12) — starts every Scala.js VM, under `NodeJs` and `JsDom` alike, in place of the `executable` in the module's `jsEnvConfig`. It carries the module's launcher folder and the original `executable`, which it starts with the arguments and environment it receives: the config's `args` and `env`.
   - The Scala.js launcher writes the VM's stdout and stderr to its own pair of files in the module's launcher folder. The stdout file's first line is a header that carries the VM's PID and a start time that matches `ProcessHandle`'s, except on Linux after the system clock is stepped.
   - On Windows it is a small C program that runs the executable in a job object, so killing the launcher kills the VM. The plugin's own Mill build compiles it for x86-64 and ships it as a resource in the plugin jar; Windows on ARM64 runs it under emulation.

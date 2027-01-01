@@ -123,6 +123,23 @@ final class ArgumentsSetByAModuleSpec
           world.files.jsonRoot(jsonReport).moduleNodeNames shouldBe Seq(coreIt)
         }
       }
+
+      Scenario("A `ConsolidatedTest` module can choose a terse file") {
+        ScalatestCommandWorld.within { world =>
+          Given("the `ConsolidatedTest` module `fast` sets terse progress in `terse.txt`")
+          val fast = NamedArgumentValue(ArgumentValueName("fast"), Consolidation.select(coreIt).f(Consolidation.P.t, "terse.txt"))
+
+          And("`fast` runs 2 tests, which succeed")
+          val suite = SampleSuite("LedgerIt", Seq(SampleTest("opens the ledger"), SampleTest("closes the ledger")))
+          world.build.addTestModule(coreIt, ScenarioTestModule(suites = Seq(suite)))
+
+          When("Priya runs `fast`")
+          runConsolidatedTestModule(world, fast.name)(fast.arguments)
+
+          Then("`terse.txt` should hold only `..`")
+          OutputText.withoutColour(world.files.text("terse.txt")) shouldBe ".."
+        }
+      }
     }
 
     Rule("A `ConsolidatedTest` module can start from an argument value that the build defines elsewhere") {
@@ -209,6 +226,16 @@ final class ArgumentsSetByAModuleSpec
           Then("the build should fail to compile")
           errors should not be empty
         }
+      }
+
+      Scenario("A `ConsolidatedTest` module that sets terse progress on the console fails to compile") {
+        Given("the `ConsolidatedTest` module `fast` sets terse progress on the console")
+        val terseProgress = Consolidation.P.t
+
+        val errors = whenPriyaCompilesTheBuild(typeCheckErrors("""Consolidation.select("core.it").o(terseProgress)"""))
+
+        Then("the build should fail to compile")
+        errors should not be empty
       }
 
       Scenario("A `ConsolidatedTest` module that sets a thread count below 1 fails before any test runs") {
@@ -305,6 +332,10 @@ final class ArgumentsSetByAModuleSpec
 
   private def whenPriyaRunsTheConsolidatedTestModule(world: ScalatestCommandWorld, name: ArgumentValueName)(arguments: => Arguments): CommandRun = {
     When(s"Priya runs the `ConsolidatedTest` module `${name.value}`")
+    runConsolidatedTestModule(world, name)(arguments)
+  }
+
+  private def runConsolidatedTestModule(world: ScalatestCommandWorld, name: ArgumentValueName)(arguments: => Arguments): CommandRun = {
     world.build.addConsolidatedTest(name.value, arguments)
     world.build.run(Seq(name.value))
   }

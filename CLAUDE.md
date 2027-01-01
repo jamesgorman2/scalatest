@@ -32,9 +32,9 @@ the repo, are not visible to the user, and accumulate as garbage.
 
 - Single-quote an argument holding `*` or `{`: `'package.Prefix*'`.
 - On GitBash,
-  - quote an argument containing spaces as `'"…"'`: `-z '"AC-007 An expected"'`.
+  - quote an argument containing spaces as `'"…"'`: `-z '"AC-007 An expected"'`. An sbt command is the exception: pass it as one plain single-quoted argument, `sbt.bat 'project/testOnly package.Prefix*'`, because `sbt.bat` fails on `'"…"'`.
   - always write `^` as `^^^^`.
-  - always write `!` as `"\!"`. You must escape and you double quotes.
+  - always write `!` as `"\!"`: escaped and in double quotes.
 
 ## Running bash
 

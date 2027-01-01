@@ -275,13 +275,14 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = outputOfRunFrom(eventLog)
+      val output = outputOfEndedModuleAfterRunOf(eventLog)
 
       Then("the marked test shows `!!! IGNORED !!!` in yellow, and the unmarked one `*** NOT RUN ***` in red")
       output.unindentedTreeLines should contain allOf ("{yellow}- peeks !!! IGNORED !!!{reset}", "{red}- pops *** NOT RUN ***{reset}")
 
       And("the summary line counts the marked test as ignored, and the unmarked one as expected and not run")
-      output.plainSummaryLineParts should contain allOf ("ignored 1", "Tests: 1 of 2 run")
+      output.summaryLineParts.tests.byEnding should contain("1 ignored")
+      output.summaryLineParts.tests.endedOfExpected shouldBe "2/3"
     }
 
     Scenario("The count line of a suite that did not start leaves its marked test out") {
@@ -289,7 +290,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       val collectionSuites = suiteNode("CollectionSuites")(heapFunSuiteThatDidNotStart)
 
       When("the library consolidates it")
-      val output = outputOfRunHolding(collectionSuites)
+      val output = humanReadableOutputOf(endedStateOf(builtModule(Vector(runHolding(collectionSuites)))))
 
       Then("the suite is not run, and its count line counts only the unmarked test")
       output.plainSubtreeAt("HeapFunSuite:") shouldBe
@@ -298,7 +299,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
           |  (1 test not run)""".stripExpectedMargin
 
       And("the summary line counts the marked test as ignored, though its suite did not start")
-      output.plainSummaryLineParts should contain("ignored 1")
+      output.summaryLineParts.tests.byEnding should contain("1 ignored")
     }
 
     Scenario("A suite that did not start, whose only test is marked ignored, shows no count line") {
@@ -334,13 +335,13 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = outputOfRunFrom(eventLog)
+      val output = outputOfEndedModuleAfterRunOf(eventLog)
 
       Then("the test shows `!!! IGNORED !!!`, in yellow")
       output.unindentedTreeLines should contain("{yellow}- peeks !!! IGNORED !!!{reset}")
 
       And("the summary line counts the test as ignored")
-      output.plainSummaryLineParts should contain("ignored 1")
+      output.summaryLineParts.tests.byEnding should contain("1 ignored")
     }
 
     Scenario("A marked test that succeeded shows its execution's outcome") {
@@ -359,13 +360,13 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = outputOfRunFrom(eventLog)
+      val output = outputOfEndedModuleAfterRunOf(eventLog)
 
       Then("the test's line is its label alone, in green")
       output.unindentedTreeLines should contain("{green}- peeks{reset}")
 
       And("the summary line counts the test as succeeded, not as ignored")
-      output.plainSummaryLineParts should contain allOf ("succeeded 1", "ignored 0")
+      output.summaryLineParts.tests.byEnding shouldBe Vector("1 succeeded")
     }
   }
 }
