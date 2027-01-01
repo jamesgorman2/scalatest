@@ -6,7 +6,7 @@ import org.scalatest.events.TestClassName
 /**
  * What is known of a module's test classes.
  *
- * @param planned                the test classes that the module is to run. Empty if they are not known.
+ * @param planned                the test classes that the module is to run, or `None` if they are not known
  * @param assignedWithoutRun     the test classes assigned to a worker in which no run existed
  * @param unreadableAssignments  for each worker whose assigned test classes are unknown, the message that says why
  * @param haltedWhenWorkersEnded true if the build tool had halted on a failure when the module's last worker ended. Empty

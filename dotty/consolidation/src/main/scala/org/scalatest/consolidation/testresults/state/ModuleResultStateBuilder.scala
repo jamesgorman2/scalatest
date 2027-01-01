@@ -7,16 +7,15 @@ import org.scalatest.events.TestClassName
 /**
  * Records the result of one module.
  *
- * Until the module's test workers, the module or the consolidation have ended, the module's state lists each planned test
- * class that is waiting: no run has started on it or reported it as a suite.
+ * The module's state lists each planned test class that is waiting: no run has started on it or reported it as a suite.
+ * Once the module's test workers, the module or the consolidation have ended, no test class is waiting. The state then
+ * lists each planned test class that is not run, with the reason.
  *
- * Once the module's test workers, the module or the consolidation have ended, the module's state lists each planned test
- * class that is not run, with the reason. If `addUnreadableAssignment` was called, it can then be impossible to tell
- * whether a planned test class ran. The list of test classes that are not run does not contain such a test class.
- * Instead, the module has one failure that names every such test class and contains every message given to
- * `addUnreadableAssignment`.
+ * If `addUnreadableAssignment` was called, it can be impossible to tell whether a planned test class ran. Once no test
+ * class is waiting, the state does not list such a test class. Instead, the module has one failure that names every such
+ * test class and contains every message given to `addUnreadableAssignment`.
  *
- * If the module ends as not run, the list of test classes that are not run is empty and there is no such failure.
+ * If the module ends as not run, the state lists no test classes and there is no such failure.
  */
 trait ModuleResultStateBuilder extends AddIO {
 

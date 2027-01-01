@@ -25,7 +25,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     module
   }
 
-  /** Compares a module that was read before the write with one that was not, so that a part of the earlier state that was kept shows. */
+  /** The expected state is that of a module that was not read before the write, so it contains nothing kept from an earlier read. */
   private def assertNewStateAfter[Builder](write: Builder => Unit)(builderIn: ConsolidatedTestResultStateBuilder => Builder): Assertion = {
     val readBefore = started()
     val builderReadBefore = builderIn(readBefore)
@@ -251,12 +251,12 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     }
 
     "given planned test classes" should {
-      "have test classes that are known, even if there are none" in {
+      "have test classes that are known, even if it was given an empty list" in {
         val consolidation = started()
         consolidation.module(core).addTestClasses(Vector.empty)
         consolidation.state.coreTest.testClassesAreKnown shouldBe true
       }
-      "have as waiting, in order of class name, those that no open or ended run started on or reported as a suite" in {
+      "list as waiting, in order of class name, those that no run started on or reported as a suite" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(
@@ -277,7 +277,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
           "the consolidation has ended" -> ((consolidation, _) => consolidation.end())
         )
       ) {
-        s"have none of them as waiting once $moment, and still have test classes that are known" in {
+        s"list none of them as waiting once $moment, and still have test classes that are known" in {
           val consolidation = started()
           val module = consolidation.module(core)
           module.addTestClasses(classes("samples.StackSuite"))
@@ -323,13 +323,13 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val state = consolidation.state.coreTest
         (state.runs, state.complete, state.outcome) shouldBe ((Vector.empty, false, None))
       }
-      "list none of them until its workers have ended" in {
+      "list none of them as not run until its workers, the module or the consolidation have ended" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(classes("samples.StackSuite"))
         consolidation.state.coreTest.testClassesNotRun shouldBe empty
       }
-      "list none of them if it ended as not run" in {
+      "list none of them as not run if it ended as not run itself" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(classes("samples.StackSuite"))
@@ -345,7 +345,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.endAsNotRun()
         consolidation.state.coreTest.attachments.failures shouldBe empty
       }
-      "list none of them if it ended as not run after its workers had ended" in {
+      "list none of them as not run if it ended as not run itself after its workers had ended" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(classes("samples.StackSuite"))
