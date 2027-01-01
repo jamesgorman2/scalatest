@@ -70,7 +70,7 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
     }
 
     "a test runs again in a second run of its module" should {
-      "give a character for each run" in {
+      "give the test's character in each run" in {
         val consolidation = started()
         val results = new TerseResults
         calculatorRunWhereAddsSucceeded.addedTo(consolidation.module(core))
@@ -102,13 +102,13 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
     }
 
     "a test has the same path in two modules whose runs have equal workers" should {
-      "give a character for each module" in {
+      "give the test's character in each module" in {
         val run = calculatorRunWhereAddsSucceeded.copy(worker = Some(workerAt(0, 0)))
         charactersOf(consolidationOf(Vector(builtModule(Vector(run), name = api), builtModule(Vector(run), name = core)))) shouldBe ".."
       }
     }
 
-    "a run is added before a run that has already closed" should {
+    "a run is added before a run that has already ended" should {
       "give only the characters of the added run" in {
         val consolidation = started()
         val results = new TerseResults
@@ -121,8 +121,8 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
       }
     }
 
-    "a run was closed in an earlier state and its module is still open" should {
-      // The library never changes the suites of a closed run. The change here shows that the run is not walked again.
+    "a run had ended in an earlier state and its module is still open" should {
+      // The library never changes the suites of a run that has ended. The change here shows that they are not read again.
       "not look for results in the run again" in {
         val results = new TerseResults
         results.newIn(stateOfRuns(calculatorRunWhereAddsSucceeded))
@@ -160,8 +160,8 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
       }
     }
 
-    "a module was closed in an earlier state" should {
-      "give no character for the module again" in {
+    "a module had ended in an earlier state" should {
+      "not give any character of the module or its tests again" in {
         val suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded), testNode("divides", BuiltExecution.ignored))
         val state = stateOfEndedModuleWithFailure(runHolding(suite))
         val results = new TerseResults
@@ -217,7 +217,7 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
         charactersOf(stateOfRunHolding(openSuite, endedSuite)) shouldBe ".AR"
       }
 
-      "give a module's results without an end time by run, then its ignored tests, then its own failure" in {
+      "give those without an end time in the order: each run's suites and then its abort, the module's ignored tests, the module's failure" in {
         def runWithOpenSuite(suite: String): BuiltRun =
           runHolding(suiteNode(suite, BuiltExecution.unclosed)(testNode("divides", BuiltExecution.ignored)))
         charactersOf(stateOfEndedModuleWithFailure(runWithOpenSuite("AuditSuite"), runWithOpenSuite("LedgerSuite"))) shouldBe "ARARIIM"

@@ -25,7 +25,7 @@ private[scalatest] final class TerseResults {
 
   private val modules = mutable.Map.empty[ModuleName, TerseResultsOfModule]
 
-  /** One character for each result that is in this state and was not in an earlier one, in the order in which to write them. */
+  /** The characters that this state adds to those already given, in the order in which to write them. */
   def newIn(consolidation: ConsolidatedTestResultState): Vector[Segment] =
     consolidation.shownModules
       .flatMap(module => modules.getOrElseUpdate(module.name, new TerseResultsOfModule).newIn(module))
@@ -61,7 +61,8 @@ private final class TerseResultsOfRun {
   private var closed = false
 
   /**
-   * Leaves out the ignored tests that have no event, which only the end of the module settles.
+   * Leaves out the ignored tests that have no event. Their characters wait until the module or the consolidation has
+   * ended, because until then the module can turn out to have no test that matched.
    *
    * @param closesRun true if the run, its module or the consolidation has ended
    */
@@ -81,8 +82,9 @@ private final class TerseResultsOfRun {
       }
     }
 
-  // The executions of one node share its path, and their order in the tree can change. They are therefore counted, and
-  // not told apart. Each is given at the first look after it ends, so those given before are the earliest to have ended.
+  // The executions of a suite or test share a node path, and their order in the tree can change. They are therefore
+  // counted, and not told apart. Each character is given in the first state read after its execution ends, so those
+  // already given belong to the executions that ended earliest.
   private def alreadyGiven(results: Vector[TerseResultOfNode]): Vector[TerseResultOfNode] =
     results.groupBy(_.characterOfNode).toVector.flatMap { (characterOfNode, executions) =>
       val earliestEndedFirst = executions.sortBy(_.result)(TerseResult.byEndTime)
@@ -116,7 +118,7 @@ private final case class TerseResultOfNode(path: NodeId, result: TerseResult) {
   def characterOfNode: CharacterOfNode = CharacterOfNode(path, result.character)
 }
 
-/** @param endedAt empty if the result has its place by its position in the tree, and not by a time */
+/** @param endedAt empty if the result is ordered by its position in the tree */
 private final case class TerseResult(character: Segment, endedAt: Option[Instant])
 
 private object TerseResult {
