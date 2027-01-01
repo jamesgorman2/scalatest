@@ -14,7 +14,7 @@ final class FileHandlesSpec extends AnyWordSpec with should.Matchers {
 
   private def outputTo(path: os.Path): FileOutput = outputTo(new FileWriter(path, FileWriter.openNew))
 
-  /** Two files with unflushed text. Closing a file writes its text, and so throws the error that the file is broken with. */
+  /** Two files with unflushed text. Closing a file writes its text, so closing a broken file throws its error. */
   private def withUnflushedFiles(test: (Seq[os.Path], BreakableFiles, FileHandles) => Unit): Unit =
     TemporaryFolder.within("file-handles") { folder =>
       val paths = Seq(folder / "progress.txt", folder / "report.json")
@@ -58,18 +58,14 @@ final class FileHandlesSpec extends AnyWordSpec with should.Matchers {
 
     "closed" should {
       "leave each file holding the text printed to it without a flush" in {
-        TemporaryFolder.within("file-handles") { folder =>
-          val paths = Seq(folder / "tests.txt", folder / "report.json")
-          val writers = paths.map(path => new FileWriter(path, FileWriter.openNew))
-          writers.foreach(writer => writer.print(flush = false)(s"written to ${writer.path.last}"))
+        withUnflushedFiles { (paths, _, fileHandles) =>
+          fileHandles.close()
 
-          FileHandles(writers.map(outputTo(_))).close()
-
-          paths.map(path => os.read(path)) shouldBe Seq("written to tests.txt", "written to report.json")
+          paths.map(path => os.read(path)) shouldBe Seq("written to progress.txt", "written to report.json")
         }
       }
 
-      "throw the error that closing a file throws, but only once it has closed the files after it" in {
+      "close every file, and then throw the error that closing one of them threw" in {
         withUnflushedFiles { (paths, files, fileHandles) =>
           val fatal = new OutOfMemoryError("Java heap space")
           files.breakWith(paths.head, fatal)

@@ -9,7 +9,7 @@ import java.nio.file.{Files, StandardOpenOption}
 import scala.annotation.tailrec
 import scala.util.Try
 
-/** @param open create the file at the path, which must not exist, and open it */
+/** @param open create and open a new file at the path */
 private[mill] final class FileWriter(val path: os.Path, open: os.Path => BufferedWriter) extends Writer {
 
   override def print(flush: Boolean)(line: String): Unit = {

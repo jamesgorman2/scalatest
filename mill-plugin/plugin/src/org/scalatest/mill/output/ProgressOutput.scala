@@ -14,8 +14,8 @@ import scala.concurrent.duration.{DurationInt, FiniteDuration}
  * Its lock comes before every other lock that `scalatest/test` takes. Never call it from code that holds another one.
  *
  * @param files        the file of each `-f`, with or without progress output
- * @param otherWriters write to the outputs that are not files. They write after every file, so an error in one of them does
- *                     not keep the same progress from a file.
+ * @param otherWriters write to the outputs that are not files. The files are written first, so that an error in one of these
+ *                     writers does not stop the files from getting the same progress.
  */
 private[mill] final class ProgressOutput(files: Seq[FileOutput], otherWriters: Seq[ProgressWriter], tickScheduler: TickScheduler)
   extends AutoCloseable {

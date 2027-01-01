@@ -114,7 +114,7 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "fails, naming the path and the cause, where something else has put a file at the path" in {
+    "fails to create its file, naming the path and the cause, where something else has put a file at the path" in {
       TemporaryFolder.within("file-output") { folder =>
         val path = folder / "progress.txt"
         os.write(path, "put there since the file was cleared")
@@ -203,7 +203,7 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "throws a fatal error in writing progress, and then also fails with it" in {
+    "throws a fatal error in writing progress, and later fails with that error instead of writing the result" in {
       withProgressFile { progressFile =>
         import progressFile.*
         val fatal = new OutOfMemoryError("Java heap space")

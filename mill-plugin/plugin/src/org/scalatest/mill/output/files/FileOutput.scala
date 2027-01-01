@@ -9,8 +9,8 @@ import scala.util.control.NonFatal
 /**
  * Everything that one `-f` writes to its file: progress output, a result, or progress output and then a result.
  *
- * This keeps the first error in writing either, and then writes nothing more to the file. `write` and `close` delete a file
- * whose error is kept. An error in writing progress does not stop the tests.
+ * This keeps the first error in writing either, and then writes nothing more to the file. An error in writing progress does
+ * not stop the tests, unless it is fatal and is thrown before they start.
  *
  * @param file the file, which `unguardedProgressWriter` and `resultWriter` write to
  */
@@ -22,7 +22,7 @@ private[mill] final class FileOutput(
 
   private var keptError: Option[Throwable] = None
 
-  /** Writes the progress output, if the `-f` has it. Throws an error only if `NonFatal` does not match it. */
+  /** Writes the progress output, if the `-f` has it. A write throws only a fatal error. */
   val progressWriter: Option[ProgressWriter] = unguardedProgressWriter.map(new ErrorKeepingWriter(_))
 
   def clear(): Either[ScalatestCommandException, Unit] = file.clear()
@@ -34,8 +34,8 @@ private[mill] final class FileOutput(
   def discard(): Unit = file.discard()
 
   /**
-   * Write the result, if there is one, and close the file. Where either fails, or writing progress did, delete the file if it
-   * is partly written. Throws an error only if `NonFatal` does not match it, and then `close` deletes the file.
+   * Write the result, if there is one, and close the file. If either fails, or writing progress has failed, delete the file
+   * if this created it. Throws only a fatal error, and then leaves the file for `close` to delete.
    */
   def write(result: ConsolidatedTestResultState): Either[OutputFileFailure, Unit] = {
     keepingError {
@@ -46,9 +46,8 @@ private[mill] final class FileOutput(
   }
 
   /**
-   * Close the file, and delete it if writing or closing it has failed. This does not report the failure: `write` does, and
-   * where nothing called `write`, the command already fails for its own reason. Throws an error only if `NonFatal` does not
-   * match it.
+   * Close the file. If writing or closing it has failed, delete the file if this created it. Throws only a fatal error in
+   * closing the file. Only `write` reports any other failure. If `write` was not called, the command has already failed.
    */
   override def close(): Unit =
     try {

@@ -122,7 +122,10 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
   private def advanceToNextTick(build: InMemoryBuild): Unit = build.tickScheduler.advance(ProgressOutput.shortestGap)
 
-  /** Moves the time forward, but leaves the tick at the end of `duration` due, so that it finds what the test does next. */
+  /**
+   * Moves the time forward by `duration`, but does not run the tick that is due at its end. That tick then sees what the test
+   * does next.
+   */
   private def advanceWithoutLastTick(build: InMemoryBuild, duration: FiniteDuration): Unit = {
     build.tickScheduler.advance(duration - ProgressOutput.shortestGap)
     build.tickScheduler.spend(ProgressOutput.shortestGap)

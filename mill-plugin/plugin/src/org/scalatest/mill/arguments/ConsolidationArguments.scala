@@ -45,7 +45,7 @@ private[mill] final case class ConsolidationArguments(
    * @param stdout        write to Mill's console
    * @param workspaceRoot the directory that a relative output file path resolves against
    * @param tickScheduler gives progress output the time, and runs its ticks
-   * @param openFile      create the file at a path, which must not exist, and open it
+   * @param openFile      create and open a new file at the path
    * @return a failure where an output file's path is not valid, or two outputs have the same file
    */
   def writers(

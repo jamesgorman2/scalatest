@@ -23,7 +23,7 @@ import scala.util.Using
  * @param moduleTestOutputRoot the command's own `Task.dest`, which Mill empties before each run. The files of each
  *                             module's test workers go in a subfolder of it.
  * @param tickScheduler        gives progress output the time, and runs its ticks
- * @param openFile             create the file of an `-f`, whose path must not exist, and open it
+ * @param openFile             create and open a new file at the path of an `-f`
  */
 private[mill] final class ScalatestCommand(
   buildTool:            BuildTool,
