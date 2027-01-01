@@ -39,8 +39,7 @@ private[mill] final case class ConsolidationArguments(
   }
 
   /**
-   * Create the writers of the console and file outputs. This does not create or open any file. An `-f` with terse progress
-   * throws.
+   * Create the writers of the console and file outputs. This does not create or open any file.
    *
    * @param stdout        write to Mill's console
    * @param progressLine  the line of Mill's prompt that progress output updates, if the console can redraw it

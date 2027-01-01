@@ -29,6 +29,7 @@ private[mill] final class InMemoryTestWorker(
     onExit: () => Unit
 ) extends WorkerLauncher {
 
+  import InMemoryTestWorker.LoggedNestedSuite
   import InMemoryTestWorker.RunningTestClass
 
   val eventLog: InMemoryWorkerEventLog = new InMemoryWorkerEventLog(threads)
@@ -160,12 +161,17 @@ private[mill] final class InMemoryTestWorker(
   }
 
   def startNextTest(): TestName = {
-    require(!isStopping, s"the run of $directory is stopping")
+    val test = takeNextTest()
     val testClass = runningTestClass
-    val test = testClass.waitingTests.headOption.getOrElse(throw new IllegalStateException(s"no test is waiting in $directory"))
-    currentTestClass = Some(testClass.copy(waitingTests = testClass.waitingTests.tail, runningTests = testClass.runningTests :+ test))
+    currentTestClass = Some(testClass.copy(runningTests = testClass.runningTests :+ test))
     write(testClass.eventLog.testStarting(test.value)(nextTime()))
     test
+  }
+
+  /** Reports the next test as ignored, without starting it. The test class must mark that test as ignored. */
+  def ignoreNextTest(): Unit = {
+    val test = takeNextTest()
+    reportOutcome(test)(_.testIgnored(test.value))
   }
 
   def succeed(test: TestName): Unit = endTest(test)(_.testSucceeded(test.value))
@@ -175,7 +181,24 @@ private[mill] final class InMemoryTestWorker(
     haltAfterFailure()
   }
 
+  def cancel(test: TestName): Unit = {
+    endTest(test)(_.testCanceled(test.value, s"${ test.value } canceled"))
+    haltAfterFailure()
+  }
+
   def pend(test: TestName): Unit = endTest(test)(_.testPending(test.value))
+
+  /**
+   * Runs everything in the running test class that comes before its next nested suite, and then starts that suite. None of
+   * the suite's tests starts.
+   */
+  def startNextNestedSuite(): Unit = {
+    runTestsAndScopes()
+    val testClass = runningTestClass
+    val nestedSuite = testClass.waitingNestedSuites.headOption.getOrElse(throw new IllegalStateException(s"no nested suite is waiting in $directory"))
+    currentTestClass = Some(testClass.copy(waitingNestedSuites = testClass.waitingNestedSuites.tail, runningNestedSuite = Some(nestedSuite)))
+    write(nestedSuite.eventLog.suiteStarting(nextTime()))
+  }
 
   def abortTestClass(): Unit = {
     val testClass = testClassWithNoRunningTest
@@ -196,8 +219,12 @@ private[mill] final class InMemoryTestWorker(
   def finishTestClass(): Unit = {
     runningTestClass.runningTests.foreach(succeed)
     if (!isStopping) {
-      while (runningTestClass.waitingTests.nonEmpty) succeed(startNextTest())
-      runScopesAndNestedSuites(runningTestClass)
+      runTestsAndScopes()
+      finishRunningNestedSuite()
+      while (runningTestClass.waitingNestedSuites.nonEmpty) {
+        startNextNestedSuite()
+        finishRunningNestedSuite()
+      }
     }
     completeTestClass()
   }
@@ -257,16 +284,39 @@ private[mill] final class InMemoryTestWorker(
       testClass.tests.map(_.value),
       testClass.scopes,
       testClass.nestedSuites,
-      testClass = testClass.wrapper.map(_ => testClass.name)
+      testClass = testClass.wrapper.map(_ => testClass.name),
+      ignoredTests = testClass.ignoredTests.map(_.value)
     )
-    currentTestClass = Some(RunningTestClass(testClass, log, waitingTests = testClass.tests, runningTests = Nil))
+    currentTestClass = Some(
+      RunningTestClass(
+        testClass,
+        log,
+        waitingTests = testClass.tests,
+        runningTests = Nil,
+        waitingScopes = testClass.scopes,
+        waitingNestedSuites = log.nestedSuites.zip(testClass.nestedSuites).map(LoggedNestedSuite(_, _)),
+        runningNestedSuite = None
+      )
+    )
     reportStartOn(testClass.name)
     write(log.structure, log.suiteStarting(nextTime()))
   }
 
-  private def runScopesAndNestedSuites(testClass: RunningTestClass): Unit = {
+  private def takeNextTest(): TestName = {
+    require(!isStopping, s"the run of $directory is stopping")
+    val testClass = runningTestClass
+    val test = testClass.waitingTests.headOption.getOrElse(throw new IllegalStateException(s"no test is waiting in $directory"))
+    currentTestClass = Some(testClass.copy(waitingTests = testClass.waitingTests.tail))
+    test
+  }
+
+  private def runTestsAndScopes(): Unit = {
+    while (runningTestClass.waitingTests.nonEmpty) {
+      if (runningTestClass.nextTestIsIgnored) ignoreNextTest() else succeed(startNextTest())
+    }
+    val testClass = runningTestClass
     val log = testClass.eventLog
-    testClass.definition.scopes.foreach { scope =>
+    testClass.waitingScopes.foreach { scope =>
       write(log.scopeOpened(scope)(nextTime()))
       scope.tests.foreach { test =>
         write(log.testStarting(test, Some(scope))(nextTime()), log.testSucceeded(test, Some(scope))(nextTime()))
@@ -274,14 +324,20 @@ private[mill] final class InMemoryTestWorker(
       }
       write(log.scopeClosed(scope)(nextTime()))
     }
-    log.nestedSuites.zip(testClass.definition.nestedSuites).foreach { (nestedLog, nestedSuite) =>
-      write(nestedLog.suiteStarting(nextTime()))
-      nestedSuite.tests.foreach { test =>
-        write(nestedLog.testStarting(test)(nextTime()), nestedLog.testSucceeded(test)(nextTime()))
-        addToResult(testClass.name, s"${ nestedSuite.className }.$test")
+    currentTestClass = Some(testClass.copy(waitingScopes = Nil))
+  }
+
+  private def finishRunningNestedSuite(): Unit = {
+    val testClass = runningTestClass
+    testClass.runningNestedSuite.foreach { nestedSuite =>
+      val log = nestedSuite.eventLog
+      nestedSuite.definition.tests.foreach { test =>
+        write(log.testStarting(test)(nextTime()), log.testSucceeded(test)(nextTime()))
+        addToResult(testClass.name, s"${ nestedSuite.definition.className }.$test")
       }
-      write(nestedLog.suiteCompleted(nextTime()))
+      write(log.suiteCompleted(nextTime()))
     }
+    currentTestClass = Some(testClass.copy(runningNestedSuite = None))
   }
 
   private def haltAfterFailure(): Unit =
@@ -303,6 +359,11 @@ private[mill] final class InMemoryTestWorker(
     val testClass = runningTestClass
     require(testClass.runningTests.contains(test), s"the test ${ test.value } is not running in $directory")
     currentTestClass = Some(testClass.copy(runningTests = testClass.runningTests.filterNot(_ == test)))
+    reportOutcome(test)(event)
+  }
+
+  private def reportOutcome(test: TestName)(event: SuiteEventLog => Long => String): Unit = {
+    val testClass = runningTestClass
     write(event(testClass.eventLog)(nextTime()))
     addToResult(testClass.name, test.value)
   }
@@ -324,9 +385,16 @@ private[mill] object InMemoryTestWorker {
       definition: InMemoryTestClass,
       eventLog: SuiteEventLog,
       waitingTests: Seq[TestName],
-      runningTests: Seq[TestName]
+      runningTests: Seq[TestName],
+      waitingScopes: Seq[TestScope],
+      waitingNestedSuites: Seq[LoggedNestedSuite],
+      runningNestedSuite: Option[LoggedNestedSuite]
   ) {
 
     def name: TestClassName = definition.name
+
+    def nextTestIsIgnored: Boolean = waitingTests.headOption.exists(definition.ignoredTests)
   }
+
+  private final case class LoggedNestedSuite(eventLog: SuiteEventLog, definition: NestedSuite)
 }

@@ -29,6 +29,11 @@ private[mill] object RunnableTestClasses {
 
   val statement: InMemoryTestClass = InMemoryTestClass(nameOf[StatementSuite], Seq(TestName("prints a statement")))
 
+  val skippedLedger: InMemoryTestClass = {
+    val closes = TestName("closes the ledger")
+    InMemoryTestClass(nameOf[SkippedLedgerSuite], Seq(opens, closes), ignoredTests = Set(closes))
+  }
+
   val stopping: InMemoryTestClass =
     InMemoryTestClass(nameOf[StoppingSuite], Seq(TestName("stops the run"), TestName("closes the ledger")))
 
@@ -73,6 +78,14 @@ private final class LockedLedgerSuite extends AnyFunSpec with BeforeAndAfterEach
   it("opens the ledger") {}
 
   it("closes the ledger") {}
+}
+
+@DoNotDiscover
+private final class SkippedLedgerSuite extends AnyFunSpec {
+
+  it("opens the ledger") { cancel("opens the ledger canceled") }
+
+  ignore("closes the ledger") {}
 }
 
 @DoNotDiscover

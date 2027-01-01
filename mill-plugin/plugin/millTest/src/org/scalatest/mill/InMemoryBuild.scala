@@ -104,9 +104,11 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: T
 
   def linesOf(file: os.SubPath): Seq[String] = os.read.lines(workspace / file)
 
+  def textOf(file: os.SubPath): String = os.read(workspace / file)
+
   def hasWritten(file: os.SubPath): Boolean = os.exists(workspace / file)
 
-  def jsonRoot(file: os.SubPath): JsonOutputRoot = JsonOutputRoot.read(os.read(workspace / file))
+  def jsonRoot(file: os.SubPath): JsonOutputRoot = JsonOutputRoot.read(textOf(file))
 
   def run(task: Task[?]): Unit = evaluator.run(task)
 

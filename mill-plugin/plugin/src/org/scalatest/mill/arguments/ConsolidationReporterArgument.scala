@@ -1,7 +1,7 @@
 package org.scalatest.mill.arguments
 
 import org.scalatest.consolidation.*
-import org.scalatest.mill.output.{CountsLines, ProgressLine, ProgressWriter, RedrawnCounts, ResultWriter}
+import org.scalatest.mill.output.{CountsLines, ProgressLine, ProgressWriter, RedrawnCounts, ResultWriter, TerseProgress}
 
 import scala.concurrent.duration.FiniteDuration
 
@@ -112,7 +112,7 @@ private[mill] object ConsolidationReporterArgument {
   ): ProgressWriter = {
     val coloured = !outputFormatting.contains(OutputFormatting.WithoutColour)
     if (outputFormatting.contains(OutputFormatting.Terse))
-      ???
+      new TerseProgress(writer, coloured, humanReadableOutputFollows)
     else
       progressLine.fold(new CountsLines(writer, interval, now, coloured, humanReadableOutputFollows))(
         new RedrawnCounts(_, stdout = writer, coloured, humanReadableOutputFollows)

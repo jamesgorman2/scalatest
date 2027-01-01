@@ -4,7 +4,6 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.arguments.Arguments
 import org.scalatest.arguments.ParallelRunArgument
 import org.scalatest.arguments.ParallelRunArgument.ThreadCount
-import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -12,18 +11,16 @@ import org.scalatest.mill.arguments.ConsoleOutputArgument
 import org.scalatest.mill.arguments.ConsolidationArguments
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.Progress
 import org.scalatest.mill.arguments.ModuleSelectorArgument
-import org.scalatest.mill.modules.dependencies.LibraryVersion
-import org.scalatest.mill.modules.dependencies.ResolvedDependency
 import org.scalatest.mill.output.ProgressOutput
 import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
-final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
+final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with ProgressOutputFixture {
 
   /**
    * @param terminal  where the console output goes
-   * @param interval  the shortest time between two counts lines, or between two changes of the progress line
+   * @param interval  the shortest time between two changes of the output while the tests run
    * @param arguments the arguments that choose the output, given its reporter and characters
    * @param textOf    the lines of the output, with any colour
    */
@@ -46,15 +43,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
     }
   }
 
-  private final case class EvaluationWithoutTests(reason: String, modules: Seq[InMemoryTestModule], testArguments: Seq[String] = Nil)(
-      val beforeEnd: InMemoryBuild => Unit
-  )
-
   private final case class Mistake(description: String, moduleSelector: String, testArguments: Arguments.Parsed = Arguments.Parsed())
-
-  private val core: ModuleName = ModuleName("core.test")
-
-  private val app: ModuleName = ModuleName("app.test")
 
   private val discoveryMessage: String = "Discovering Suites to run..."
 
@@ -86,30 +75,18 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       _.linesOf(progressFilePath)
     )
 
+  private val terseFile: Output =
+    Output(
+      "a terse file",
+      Terminal.live,
+      interval = ProgressOutput.shortestGap,
+      reporter => Seq(s"-f${ reporter }t", terseFilePath.toString),
+      _.linesOf(terseFilePath)
+    )
+
   private val outputsThatCannotRedraw: Seq[Output] = Seq(console, progressFile)
 
   private val outputsThatShowCounts: Seq[Output] = outputsThatCannotRedraw :+ liveConsole
-
-  private val noTestMatches: EvaluationWithoutTests =
-    EvaluationWithoutTests(
-      reason = "no test in any module matches",
-      modules = Seq(moduleWithTests(core, testCount = 0), moduleWithTests(app, testCount = 0)),
-      testArguments = Seq("--", "-n", "samples.Slow")
-    ) { build =>
-      build.runChecks()
-      build.startFirstTestClass(core)
-      advanceToNextTick(build)
-    }
-
-  private val moduleCannotBeRun: EvaluationWithoutTests =
-    EvaluationWithoutTests(
-      reason = "a selected module cannot be run",
-      modules = Seq(
-        moduleWithTests(core, testCount = 1),
-        moduleWithTests(app, testCount = 1)
-          .copy(scalaTestDependency = ResolvedDependency.pluginScalaTestVersion.copy(version = LibraryVersion("3.2.19")))
-      )
-    )(beforeEnd = _ => ())
 
   private val mistakes: Seq[Mistake] = Seq(
     Mistake(
@@ -121,26 +98,16 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
     Mistake("a module selector that names no test module", moduleSelector = "core")
   )
 
-  private def moduleWithTests(name: ModuleName, testCount: Int): InMemoryTestModule =
-    InMemoryTestModule(name, forkGroups = Seq(Seq(InMemoryTestClass.withNumberedTests(TestClassName("samples.LedgerSpec"), testCount))))
-
   /** Runs `scalatest/test` on one module, whose only suite has started. */
   private def withRunningSuite(output: Output, testCount: Int, reporter: String = "P")(test: (InMemoryBuild, InMemoryTestWorker) => Unit): Unit =
     InMemoryBuild.withinTerminal(output.terminal)(moduleWithTests(core, testCount)) { build =>
       test(build, runScalatestTestUntilFirstSuiteStarts(build, output.arguments(reporter)*))
     }
 
-  private def givenUnknownTestClasses(output: Output)(test: InMemoryBuild => Unit): Unit =
-    InMemoryBuild.withinTerminal(output.terminal)(moduleWithTests(core, testCount = 1), moduleWithTests(app, testCount = 1)) { build =>
-      // Nothing to do: a module's test classes become known only when the test runs the task of its tests.
-      Given("the test classes of every selected module are unknown")
-      test(build)
-    }
-
   /** Runs the checks of two modules. The first has 12 test classes, which are not yet known. */
   private def withWaitingTestClasses(output: Output)(test: InMemoryBuild => Unit): Unit = {
     val twelveTestClasses = (1 to 12).map(number => InMemoryTestClass.withOneTest(TestClassName(s"samples.Suite$number")))
-    val modules = Seq(InMemoryTestModule(core, forkGroups = Seq(twelveTestClasses)), moduleWithTests(app, testCount = 1))
+    val modules = Seq(moduleWithTestClasses(core, twelveTestClasses*), moduleWithTests(app, testCount = 1))
     InMemoryBuild.withinTerminal(output.terminal)(modules*) { build =>
       build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments("P")*)
       build.runChecks()
@@ -153,10 +120,6 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
     build.runChecks()
     build.startFirstTestClass(core)
   }
-
-  private def succeedNextTests(worker: InMemoryTestWorker, count: Int): Unit = (1 to count).foreach(_ => worker.succeed(worker.startNextTest()))
-
-  private def advanceToNextTick(build: InMemoryBuild): Unit = build.advance(ProgressOutput.shortestGap)
 
   /**
    * Moves the time forward by `duration`, but does not run the tick that is due at its end. That tick then sees what the test
@@ -223,7 +186,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       }
 
       Scenario("The progress line starts with a prefix that names ScalaTest") {
-        givenUnknownTestClasses(liveConsole) { build =>
+        givenUnknownTestClasses(liveConsole.terminal) { build =>
           When("Priya runs the tests on a console that can redraw")
           build.startScalatestTest(Seq(core.value, app.value) ++ liveConsole.arguments("P")*)
 
@@ -336,7 +299,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
       outputsThatShowCounts.foreach { output =>
         Scenario(s"Progress output starts with the discovery message: ${ output.name }") {
-          givenUnknownTestClasses(output) { build =>
+          givenUnknownTestClasses(output.terminal) { build =>
             When(s"Priya runs the tests with progress output on ${ output.name }")
             build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments("P")*)
 
@@ -496,11 +459,9 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         Scenario(s"Counts of zero end progress output when no tests run at all: $chosen, ${ output.name }, ${ evaluation.reason }") {
           InMemoryBuild.withinTerminal(output.terminal)(evaluation.modules*) { build =>
             Given(s"Priya is running the tests with $chosen on ${ output.name }")
-            build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments(reporter) ++ evaluation.testArguments*)
+            startEvaluationWithoutTests(build, evaluation, output.arguments(reporter))
 
-            When(s"`scalatest/test` ends because ${ evaluation.reason }")
-            evaluation.beforeEnd(build)
-            build.finish()
+            whenScalatestTestEndsWithoutTests(build, evaluation)
 
             Then(s"the last line of progress output on ${ output.name } should be `$countsOfZero`")
             output.linesOn(build).last shouldBe countsOfZero
@@ -541,7 +502,42 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         }
       }
 
-      Seq("the console" -> console, "a progress file" -> progressFile).foreach { (name, output) =>
+      Scenario("Outputs of every kind can be written by one command") {
+        InMemoryBuild.within(moduleWithTests(core, testCount = 1)) { build =>
+          Given("Priya is running the only test with an output of each kind")
+          val humanReadableFile = os.sub / "tests.txt"
+          val jsonFile = os.sub / "report.json"
+          val otherFiles = Seq("-fH", humanReadableFile.toString, "-fJ", jsonFile.toString)
+          val worker = runScalatestTestUntilFirstSuiteStarts(build, Seq(console, progressFile, terseFile).flatMap(_.arguments("P")) ++ otherFiles*)
+          val test = worker.startNextTest()
+
+          And("the test has succeeded")
+          worker.succeed(test)
+
+          When("the last module ends")
+          build.finish()
+
+          Then(
+            """each output should hold its own content:
+               |  | output                                 | content                                                           |
+               |  | the console, with progress output only | the last line `Suites: 1/1: 1 succeeded. Tests: 1/1: 1 succeeded` |
+               |  | a progress file                        | the last line `Suites: 1/1: 1 succeeded. Tests: 1/1: 1 succeeded` |
+               |  | a terse file                           | `.`                                                               |
+               |  | a file of human-readable output        | a line that names the test                                        |
+               |  | a file of JSON output                  | a test that succeeded                                             |""".stripMargin
+          )
+          Seq(console, progressFile).foreach(_.linesOn(build).last shouldBe "Suites: 1/1: 1 succeeded. Tests: 1/1: 1 succeeded")
+          terseFile.linesOn(build) shouldBe Seq(".")
+          HumanReadableLines.withoutColourOrIndent(build.linesOf(humanReadableFile)) should contain(s"- ${ test.value }")
+          build.jsonRoot(jsonFile).testNode(test.value).outcome shouldBe Some("succeeded")
+        }
+      }
+
+      Seq(
+        ("the console", console, "1 failed"),
+        ("a progress file", progressFile, "1 failed"),
+        ("a terse file", terseFile, "F")
+      ).foreach { (name, output, failure) =>
         Scenario(s"Progress output has no colour where the user turns colour off: $name") {
           // The character `w` turns colour off before the tests start.
           withRunningSuite(output, testCount = 2, reporter = "Pw") { (build, worker) =>
@@ -552,7 +548,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
             Then(s"$name should show the failure without colour")
             advanceToNextTick(build)
-            output.textOf(build).last should (include("1 failed") and not include "\u001b")
+            output.textOf(build).last should (include(failure) and not include "\u001b")
           }
         }
       }

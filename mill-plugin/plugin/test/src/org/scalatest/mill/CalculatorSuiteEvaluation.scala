@@ -20,6 +20,8 @@ private[mill] final class CalculatorSuiteEvaluation(testCount: Int) {
 
   private var waitingTests: Seq[String] = tests
 
+  private var workerHasDied: Boolean = false
+
   val consolidation: ConsolidatedTestResultStateBuilder = SelectedModulesConsolidation.start(Nil)
 
   private val module = consolidation.module(ModuleName("core.test"))
@@ -37,15 +39,26 @@ private[mill] final class CalculatorSuiteEvaluation(testCount: Int) {
 
   def failNextTest(): Unit = endNextTest(eventLog.testFailed(_, "2 did not equal 3")(timeStamp = 0))
 
-  /** Runs everything that is left. Every test that runs succeeds. */
-  def end(): ConsolidatedTestResultState = {
-    if (!suiteHasStarted) startSuite()
-    while (waitingTests.nonEmpty) succeedNextTest()
-    add(eventLog.suiteCompleted(timeStamp = 0))
+  /** Ends the run without running what is left of it. */
+  def killWorker(): Unit = {
+    workerHasDied = true
+    run.workerEnded(result = None)
     run.end()
+  }
+
+  /** Runs everything that is left, unless the worker has died. Every test that runs succeeds. */
+  def end(): ConsolidatedTestResultState = {
+    if (!workerHasDied) completeRun()
     module.end()
     consolidation.end()
     consolidation.state
+  }
+
+  private def completeRun(): Unit = {
+    if (!suiteHasStarted) startSuite()
+    while (waitingTests.nonEmpty) succeedNextTest()
+    add(eventLog.suiteCompleted(timeStamp = 0), EventLogs.runEndedCompleted)
+    run.end()
   }
 
   private def endNextTest(endOf: String => String): Unit = {

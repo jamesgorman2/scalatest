@@ -11,7 +11,7 @@ import scala.concurrent.duration.FiniteDuration
 
 final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
 
-  /** One evaluation of a suite with 5 tests, whose first counts line is written. Each time is counted from that line. */
+  /** One evaluation of a suite with 5 tests. Each time is counted from the first tick after its test class became known. */
   private final class Timeline(progressOutputTo: (TimedWriter, SteppedTickScheduler) => ProgressOutput) {
 
     val evaluation: CalculatorSuiteEvaluation = new CalculatorSuiteEvaluation(testCount = 5)
@@ -27,13 +27,13 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
     evaluation.addTestClasses()
     tickScheduler.advance(ProgressOutput.shortestGap)
 
-    private val firstCountsLineAt: FiniteDuration = tickScheduler.now
+    private val testClassSeenAt: FiniteDuration = tickScheduler.now
 
-    def advanceTo(time: FiniteDuration): Unit = tickScheduler.advance(firstCountsLineAt + time - tickScheduler.now)
+    def advanceTo(time: FiniteDuration): Unit = tickScheduler.advance(testClassSeenAt + time - tickScheduler.now)
 
     def end(): Unit = progressOutput.end(evaluation.end())
 
-    def writes: Seq[(FiniteDuration, String)] = output.writes.map((writtenAt, text) => (writtenAt - firstCountsLineAt) -> text)
+    def writes: Seq[(FiniteDuration, String)] = output.writes.map((writtenAt, text) => (writtenAt - testClassSeenAt) -> text)
   }
 
   "Over a whole evaluation, progress output" - {
@@ -92,6 +92,25 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
         3600.millis -> "Suites: 0/1. Tests: 2/5: 1 succeeded, 1 failed",
         3800.millis -> "Suites: 1/1: 1 failed. Tests: 5/5: 4 succeeded, 1 failed"
       )
+    }
+
+    "in a terse file writes the characters of the results since the last tick in one write, and nothing where there are none" in {
+      val timeline = new Timeline((file, tickScheduler) =>
+        new ProgressOutput(files = Seq(InMemoryProgressFile.writingTerseProgressTo(file)), otherWriters = Nil, progressLine = None, tickScheduler)
+      )
+      import timeline.*
+
+      evaluation.startSuite()
+      evaluation.succeedNextTest()
+      evaluation.succeedNextTest()
+      advanceTo(100.millis)
+      evaluation.failNextTest()
+      advanceTo(200.millis)
+      evaluation.killWorker()
+      advanceTo(300.millis)
+      end()
+
+      writes shouldBe Seq(100.millis -> "..", 200.millis -> "F", 300.millis -> "AR")
     }
   }
 }
