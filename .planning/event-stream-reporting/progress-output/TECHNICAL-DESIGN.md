@@ -50,7 +50,7 @@ The third rule is what makes the counts correct in an open run. In an open run, 
 
 - the number of suites expected has a `+`;
 - a module has a waiting test class;
-- a suite has no outcome, no start time and no end time, and no suite above it has ended. Such a suite is a test class whose suite the run is still building, or a nested suite that has not started. A suite whose `run` method is called directly never reports that it started, so it meets this condition until a suite above it, or its run, ends.
+- a suite has no outcome, no start time and no end time, and no suite above it has ended. Such a suite is a test class whose suite the run is still building, or a nested suite that has not started. A suite whose `run` method is called directly never reports that it started, so it meets this condition even while it runs.
 
 **The cases that the state already settles.** Each of these is decided once, in the state, so `CountsLine` does not need a rule for any of them:
 
@@ -282,7 +282,7 @@ The journey test covers the sequence of the progress line, the fourth kind of ou
 
 **Other programmer tests**, for what no scenario names:
 
-- `SummaryCountsSpec` becomes `SuiteAndTestCountsSpec`, and keeps its cases on scopes, nested suites and several runs. It gains cases for a test class whose suite is still being built, a nested suite that has not started, and a module without a matched test.
+- `SummaryCountsSpec` becomes `SuiteAndTestCountsSpec`, and keeps its cases on scopes, nested suites and several runs. It gains cases for a test class whose suite is still being built, a nested suite that has not started, a nested suite that has not started when the suite around it ends, and a module without a matched test.
 - `TerseResultsSpec` (library): an ignored test that has no event, the same test in a module in which no test matched, a test that runs twice, a run that reports its abort while suites are open, and the order of results that share a state.
 - `ModuleResultStateBuilderSpec`: the two new facts, before and after the workers end, and after the module ends as *not run*. It also tests that a read after each kind of write gives the new state, and not the one that was kept.
 - `ProgressOutputTicksSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): a slow look, which makes the gap longer and does not bring two lines closer together than the interval; an error that a look throws, which the command reports after the other outputs are written; and *close* after an error that escapes, which removes the progress line.

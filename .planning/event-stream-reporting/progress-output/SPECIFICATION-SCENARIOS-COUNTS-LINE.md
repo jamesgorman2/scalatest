@@ -75,7 +75,7 @@ Feature: Counts line
         | test  | ignored    | yellow |
         | test  | pending    | yellow |
 
-  Rule: A number expected is marked with a plus sign until every test class is known and every suite has started
+  Rule: A number expected is marked with a plus sign until every test class is known and no suite is still to start
 
     Scenario: S-007 The suites expected are marked while a module's test classes are unknown
       Given Priya is running the tests of `core.test` and `app.test`
