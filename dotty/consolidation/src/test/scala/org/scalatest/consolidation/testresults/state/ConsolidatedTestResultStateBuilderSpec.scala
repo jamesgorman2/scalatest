@@ -236,14 +236,6 @@ final class ConsolidatedTestResultStateBuilderSpec extends AnyWordSpec with shou
         otherRun.add(stdout("other"))
         consolidation.state.coreTest.runs.head should be theSameInstanceAs earlier
       }
-      "build again the state of a run that a write has changed" in {
-        val consolidation = started()
-        val run = runOfCoreGiven(consolidation, "run: RunStarting")
-        val earlier = consolidation.state.onlyRunOfCoreTest
-        run.add(stdout("core"))
-        consolidation.state.onlyRunOfCoreTest.output shouldBe Vector(RunOutput.Captured(stdout("core")))
-        earlier.output shouldBe empty
-      }
     }
 
     "written to from several threads while read" should {

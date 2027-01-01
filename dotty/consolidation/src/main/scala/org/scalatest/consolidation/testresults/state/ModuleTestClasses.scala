@@ -21,7 +21,6 @@ private[state] final case class ModuleTestClasses(
   runs: Vector[RunTestClasses]
 ) {
 
-  /** The planned test classes that no run started on or reported as a suite, ordered by class name. */
   lazy val neitherRanNorReported: Vector[TestClassName] =
     planned.getOrElse(Set.empty).filterNot(testClass => runs.exists(_.ranOrReported(testClass))).toVector.sortBy(_.value)
 

@@ -11,13 +11,12 @@ import org.scalatest.events.TestClassName
  * class that is waiting: no run has started on it or reported it as a suite.
  *
  * Once the module's test workers, the module or the consolidation have ended, the module's state lists each planned test
- * class that is not run, with the reason.
+ * class that is not run, with the reason. If `addUnreadableAssignment` was called, it can then be impossible to tell
+ * whether a planned test class ran. The list of test classes that are not run does not contain such a test class.
+ * Instead, the module has one failure that names every such test class and contains every message given to
+ * `addUnreadableAssignment`.
  *
- * If `addUnreadableAssignment` was called, it can be impossible to tell whether a planned test class ran. The state does
- * not list such a test class. Instead, the module has one failure that names every such test class and contains every
- * message given to `addUnreadableAssignment`.
- *
- * If the module ends as not run, the list is empty and there is no such failure.
+ * If the module ends as not run, the list of test classes that are not run is empty and there is no such failure.
  */
 trait ModuleResultStateBuilder extends AddIO {
 
@@ -151,13 +150,14 @@ object ModuleResultStateBuilder {
     private def build(): ModuleResultState = {
       val current = testClasses.copy(runs = runs.map(_.testClasses))
       val waitingHasEnded = testClasses.workersHaveEnded || module.complete || module.consolidationEndedFirst
-      val accountedFor = if (waitingHasEnded && !module.endedAsNotRun) current else ModuleTestClasses.none
+      val reportsNotRun = waitingHasEnded && !module.endedAsNotRun
+      val failure = if (reportsNotRun) current.failure else None
       module.copy(
-        attachments = accountedFor.failure.fold(module.attachments)(module.attachments.withFailure),
+        attachments = failure.fold(module.attachments)(module.attachments.withFailure),
         runs = runs.map(_.state),
         testClassesAreKnown = current.areKnown,
         waitingTestClasses = if (waitingHasEnded) Vector.empty else current.neitherRanNorReported,
-        testClassesNotRun = accountedFor.notRun
+        testClassesNotRun = if (reportsNotRun) current.notRun else Vector.empty
       )
     }
 
