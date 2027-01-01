@@ -7,15 +7,14 @@ import org.scalatest.mill.modules.ModuleRunChecker
 import org.scalatest.mill.modules.RunnableModule
 import org.scalatest.mill.modules.ScalaTestModule
 import org.scalatest.mill.modules.SelectedModule
-import org.scalatest.mill.output.ProgressWriters
 
 private[mill] object SampleSelectedModule {
 
-  /** Select a module of the build at `workspace`, with no test arguments and no progress output. */
+  /** Select a module of the build at `workspace`, with no test arguments. */
   def of(module: ScalaTestModule, workspace: os.Path): SelectedModule =
     new SelectedModule.Impl(
       module,
-      SelectedModule.Settings(Arguments.Parsed(), ProgressWriters(Nil), workspace / "modules", filesystemIgnoresCase = false, haltOnFailure = false)
+      SelectedModule.Settings(Arguments.Parsed(), workspace / "modules", filesystemIgnoresCase = false, haltOnFailure = false)
     )
 
   def readyToRun(module: ScalaTestModule, workspace: os.Path, taskEvaluator: TaskEvaluator): RunnableModule =

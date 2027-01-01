@@ -14,9 +14,12 @@ import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunnerArgument
 import org.scalatest.consolidation.testresults.state.BuildTool
+import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.ConsolidatedTest
+import org.scalatest.mill.InMemoryBuild
+import org.scalatest.mill.InMemoryTestModule
 import org.scalatest.mill.JsonOutputRoot
 import org.scalatest.mill.MillsConsole
 import org.scalatest.mill.SampleBuild
@@ -25,12 +28,19 @@ import org.scalatest.mill.SampleSuite
 import org.scalatest.mill.SampleTest
 import org.scalatest.mill.SampleTestName
 import org.scalatest.mill.Scalatest
+import org.scalatest.mill.SteppedTickScheduler
+import org.scalatest.mill.TemporaryFolder
+import org.scalatest.mill.arguments.ConsoleOutputArgument
 import org.scalatest.mill.arguments.ConsolidationArguments
+import org.scalatest.mill.arguments.ConsolidationReporterArgument
 import org.scalatest.mill.arguments.ModuleSelectorArgument
+import org.scalatest.mill.evaluation.EvaluatedTasks
 import org.scalatest.mill.evaluation.MillTaskEvaluator
+import org.scalatest.mill.evaluation.TaskEvaluator
 import org.scalatest.mill.modules.MillModuleResolver
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.output.OutputCapture
+import org.scalatest.mill.output.ProgressOutput
 import scala.util.Try
 
 final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
@@ -132,7 +142,8 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
               now = () => Instant.now(),
               outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
               workspaceRoot = build.workspace,
-              moduleTestOutputRoot = os.temp.dir(dir = build.workspace, deleteOnExit = false)
+              moduleTestOutputRoot = os.temp.dir(dir = build.workspace, deleteOnExit = false),
+              tickScheduler = new SteppedTickScheduler
             )
             val modules = Seq("app.test", "core.test").map(ModuleSelectorArgument(_))
             Try(command.run(ConsolidationArguments(moduleSelectorArguments = modules), Arguments.Parsed()))
@@ -141,6 +152,56 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             noException should be thrownBy logOfAppTestsCompile.info("closing 2 test workers")
             console.lines should not contain "closing 2 test workers"
           }
+        }
+      }
+    }
+
+    "if an error stops progress output while the tests run" - {
+      "writes the human-readable output and the JSON output, and then throws the error" in {
+        InMemoryBuild.within(InMemoryTestModule.withOneTestClass(ModuleName("core.test"), TestClassName("core.LedgerSpec"))) { build =>
+          build.startScalatestTest("core.test", "-oHPw", "-fJ", "report.json")
+          build.runChecks()
+          build.tickScheduler.throwOnNextRead(new LinkageError("no such method"))
+          build.tickScheduler.advance(ProgressOutput.shortestGap)
+
+          the[LinkageError] thrownBy build.finish() should have message "no such method"
+          build.stdoutLines.last shouldBe "Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded"
+          build.hasWritten(os.sub / "report.json") shouldBe true
+        }
+      }
+    }
+
+    "if an error escapes while progress output is running" - {
+      "stops progress output" in {
+        TemporaryFolder.within("scalatest-command-") { workspace =>
+          val tickScheduler = new SteppedTickScheduler
+          val command = new ScalatestCommand(
+            buildTool = BuildTool("Mill", "1.3.1"),
+            createModuleResolver = _ => _ => Right(Nil),
+            taskEvaluator = new ThrowingTaskEvaluator(new LinkageError("no such method")),
+            now = () => Instant.EPOCH,
+            outputCapture = new OutputCapture(new MillsConsole().log, StandardCharsets.UTF_8),
+            workspaceRoot = workspace,
+            moduleTestOutputRoot = workspace,
+            tickScheduler = tickScheduler
+          )
+          val arguments = ConsolidationArguments(
+            consoleOutputArgument = Some(ConsoleOutputArgument(ConsolidationReporterArgument.Progress(Set.empty))),
+            moduleSelectorArguments = Seq(ModuleSelectorArgument("core.test"))
+          )
+
+          a[LinkageError] should be thrownBy command.run(arguments, Arguments.Parsed())
+          tickScheduler.isTicking shouldBe false
+        }
+      }
+    }
+
+    "if a module selector names no test module" - {
+      "does not write progress output" in {
+        InMemoryBuild.within() { build =>
+          build.startScalatestTest("core.test", "-oP")
+
+          build.finish().stdout shouldBe empty
         }
       }
     }
@@ -173,6 +234,10 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
     }
 
   private def reportOf(build: SampleBuild): JsonOutputRoot = JsonOutputRoot.read(os.read(build.workspace / "report.json"))
+}
+
+private final class ThrowingTaskEvaluator(error: Throwable) extends TaskEvaluator {
+  def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: Option[() => Unit]): Either[Throwable, EvaluatedTasks[Task[?]]] = throw error
 }
 
 private val stackSuite: SampleSuite = SampleSuite("StackSuite", Seq(SampleTest("pushes", stdoutLines = Seq("pushing"))))

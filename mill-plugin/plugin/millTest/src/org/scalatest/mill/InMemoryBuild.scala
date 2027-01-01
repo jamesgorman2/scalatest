@@ -26,6 +26,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   val threads: InMemoryBuildThreads = new InMemoryBuildThreads
 
+  val tickScheduler: SteppedTickScheduler = new SteppedTickScheduler
+
   private val console: MillsConsole = new MillsConsole
 
   private val evaluator: InMemoryTaskEvaluator = new InMemoryTaskEvaluator(threads, workspace, nameOf)
@@ -53,7 +55,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       now = () => Instant.EPOCH,
       outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
       workspaceRoot = workspace,
-      moduleTestOutputRoot = outputRoot
+      moduleTestOutputRoot = outputRoot,
+      tickScheduler = tickScheduler
     )
     threads.start("in-memory scalatest/test") {
       val result = command.run(consolidationArguments, testArguments)
@@ -64,6 +67,9 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   def selectedModule(name: ModuleName): InMemorySelectedModule =
     threads.locked(selectedModules).find(_.name == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on ${ name.value }"))
+
+  /** What `scalatest/test` has written to stdout until now. */
+  def stdoutLines: Seq[String] = console.stdoutLines
 
   def hasWritten(file: os.SubPath): Boolean = os.exists(workspace / file)
 

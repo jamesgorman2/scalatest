@@ -1,5 +1,6 @@
 package org.scalatest.consolidation
 
+import org.scalatest.Resources
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.tools.AnsiColor
 import org.scalatest.tools.AnsiCyan
@@ -15,6 +16,16 @@ private[scalatest] object CountsLine {
     val counts = SuiteAndTestCounts.of(consolidation)
     withEqualColoursJoined(suiteSegments(counts) ++ (cyan(". ") +: testSegments(counts)))
   }
+
+  /** What progress output shows before there are counts. */
+  val discoveryMessage: Vector[Segment] = Vector(cyan(Resources.doingDiscovery))
+
+  /**
+   * The text that progress output shows: the discovery message while the consolidation is open and no module's test
+   * classes are known, and the counts line otherwise.
+   */
+  def orDiscoveryMessage(consolidation: ConsolidatedTestResultState): Vector[Segment] =
+    if (consolidation.complete || consolidation.modules.exists(_.testClassesAreKnown)) of(consolidation) else discoveryMessage
 
   // When Mill adds its prefix to a line, it removes each colour sequence that repeats the current colour. Joining leaves
   // none to remove, so the line has the same colour sequences on Mill's console as in a file. Only its resets differ.

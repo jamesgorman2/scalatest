@@ -22,7 +22,7 @@ Paths are from `mill-plugin/plugin/src/org/scalatest/mill/`, except that a path 
 | `Capture`, `HumanReadable` | `arguments/ConsoleOutputArgument`; `CountsLine`, `HumanReadableOutput`, `HumanReadableWriter`, `OutputFormatting` and `SuiteAndTestCounts` in the library |
 | `Capture`, `Modules` | `modules/ModuleRunChecker`, `modules/ModuleRunner`, `modules/SelectedModules`; `evaluation/UpstreamTasks` |
 | `Capture`, `Workers` | `eventlog/`; `workers/JvmTestModuleInputs`, `workers/ModuleDirectoryTaskCtx`, `workers/ScalaTestWorker`, `workers/TestDiscovery`, `workers/WorkerProvider`, `workers/WorkerTaskCtx`; `TickerDroppingLogger`, `DelegatingLogger` and `DelegatingPrompt` in `mill-plugin/plugin/src/mill/scalatest/` |
-| `HumanReadable`, `Json` | `arguments/ReporterKind`, `arguments/ReporterParser`; `output/ProgressWriters`, `output/ResultWriters`; `ConsolidatedWriter`, `NodeTreeFilter`, `OutputFilter` and `TerseResults` in the library |
+| `HumanReadable`, `Json` | `arguments/ReporterKind`, `arguments/ReporterParser`; `output/CountsLines`, `output/MonotonicTickScheduler`, `output/ProgressOutput`, `output/ProgressWriter`, `output/ResultWriters`, `output/TickScheduler`; `ConsolidatedWriter`, `NodeTreeFilter`, `OutputFilter` and `TerseResults` in the library |
 | `Modules`, `Workers` | `workers/HaltOnFirstFailure` |
 | `Arguments`, `Capture`, `Workers` | `workers/JvmTestModuleRunner` |
 | `Capture`, `MillCoexistence`, `Modules` | `ConsolidatedScalatestModule`, other than the `test` command's name and parameters |

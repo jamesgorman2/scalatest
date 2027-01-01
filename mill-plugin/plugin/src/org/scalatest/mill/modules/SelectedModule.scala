@@ -10,7 +10,6 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.modules.dependencies.{ArtifactName, LibraryVersion, Organization, ResolvedDependency}
-import org.scalatest.mill.output.ProgressWriters
 import org.scalatest.mill.workers.{HaltOnFirstFailure, JvmTestModuleInputs, JvmTestModuleRunner}
 
 private[mill] type ScalaTestModule = mill.javalib.TestModule & JavaModule
@@ -33,7 +32,6 @@ private[mill] object SelectedModule {
 
   final case class Settings(
     testArguments:         Arguments.Parsed,
-    progressWriters:       ProgressWriters,
     moduleTestOutputRoot:  os.Path,
     filesystemIgnoresCase: Boolean,
     haltOnFailure:         HaltOnFailure,
@@ -91,19 +89,17 @@ private[mill] object SelectedModule {
                 taskCtx = ctx,
               )
               .run()
-            finishTestRun(name, consolidation, settings.progressWriters)
+            finishTestRun(name, consolidation)
           }
         }
     }
   }
 
-  def finishTestRun(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder, progressWriters: ProgressWriters): Result[Unit] = {
-    progressWriters.write(consolidation.state)
+  def finishTestRun(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder): Result[Unit] =
     if (consolidation.state.moduleNamed(module).exists(_.failed))
       Result.Failure(s"the tests of ${module.displayName} failed")
     else
       Result.Success(())
-  }
 
   private def resolvedDependencies(resolution: Resolution): Set[ResolvedDependency] =
     resolution.retainedVersions.map { case (library, version) =>

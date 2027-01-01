@@ -9,7 +9,7 @@ import org.scalatest.mill.arguments.TestArguments.testAndSuiteFilterArgs
 import org.scalatest.mill.evaluation.{MillTaskEvaluator, TaskEvaluator}
 import org.scalatest.mill.modules.{MillModuleResolver, ModuleResolver, ModuleSelectors, SelectedModule}
 import org.scalatest.mill.output.files.OutputFileFailure
-import org.scalatest.mill.output.OutputCapture
+import org.scalatest.mill.output.{MonotonicTickScheduler, OutputCapture, ProgressOutput, TickScheduler}
 import org.scalatest.mill.workers.FilesystemCase
 
 import java.nio.charset.Charset
@@ -21,6 +21,7 @@ import scala.util.Using
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.
  * @param moduleTestOutputRoot the command's own `Task.dest`, which Mill empties before each run. The files of each
  *                             module's test workers go in a subfolder of it.
+ * @param tickScheduler        the time that progress output follows
  */
 private[mill] final class ScalatestCommand(
   buildTool:            BuildTool,
@@ -30,16 +31,16 @@ private[mill] final class ScalatestCommand(
   outputCapture:        OutputCapture,
   workspaceRoot:        os.Path,
   moduleTestOutputRoot: os.Path,
+  tickScheduler:        TickScheduler,
 ) {
 
   def run(consolidationArguments: ConsolidationArguments, testArguments: Arguments.Parsed): Either[ScalatestCommandException, Unit] =
     for {
       _ <- consolidationArguments.validate
-      (fileHandles, progressWriters, resultWriters) <- consolidationArguments.writers(outputCapture.stdout, workspaceRoot)
+      (fileHandles, progressOutput, resultWriters) <- consolidationArguments.writers(outputCapture.stdout, workspaceRoot, tickScheduler)
       _ <- TestArguments.validate(testArguments)
       settings = SelectedModule.Settings(
         testArguments = testArguments,
-        progressWriters = progressWriters,
         moduleTestOutputRoot = moduleTestOutputRoot,
         filesystemIgnoresCase = FilesystemCase.ignored(testWith = moduleTestOutputRoot),
         haltOnFailure = consolidationArguments.haltOnFailure,
@@ -51,13 +52,17 @@ private[mill] final class ScalatestCommand(
       )
       _ <- BuildCtx.withFilesystemCheckerDisabled(
         Using.resource(fileHandles)(_ =>
-          for {
-            _ <- fileHandles.clear()
-            result <- runTests(moduleSelectors, testArguments.testAndSuiteFilterArgs)
-            unwrittenFiles = resultWriters.write(result)
-            _ <- failureOf(result, unwrittenFiles).toLeft(())
-          } yield {
-            ()
+          Using.resource(progressOutput) { _ =>
+            val commandResult = for {
+              _ <- fileHandles.clear()
+              result <- runTests(moduleSelectors, testArguments.testAndSuiteFilterArgs, progressOutput)
+              unwrittenFiles = resultWriters.write(result)
+              _ <- failureOf(result, unwrittenFiles).toLeft(())
+            } yield {
+              ()
+            }
+            progressOutput.throwKeptError()
+            commandResult
           }
         )
       )
@@ -65,19 +70,33 @@ private[mill] final class ScalatestCommand(
       ()
     }
 
-  private def runTests(moduleSelectors: ModuleSelectors, testAndSuiteFilterArgs: Seq[String]): Either[ScalatestCommandException, ConsolidatedTestResultState] = {
+  private def runTests(
+    moduleSelectors:        ModuleSelectors,
+    testAndSuiteFilterArgs: Seq[String],
+    progressOutput:         ProgressOutput,
+  ): Either[ScalatestCommandException, ConsolidatedTestResultState] = {
     val consolidation = ConsolidatedTestResultStateBuilder.start(buildTool, now)
     val testsRun = outputCapture.root(consolidation) { capturingLogger =>
-      moduleSelectors(taskEvaluator, consolidation).flatMap(_.runTests(capturingLogger))
+      moduleSelectors(taskEvaluator, consolidation).flatMap { selectedModules =>
+        progressOutput.start(consolidation)
+        selectedModules.runTests(capturingLogger)
+      }
     }
     consolidation.end()
+    val finalState = consolidation.state
     val result = for {
       _ <- testsRun
-      _ <- requireMatchedTests(consolidation.state, testAndSuiteFilterArgs)
+      _ <- requireMatchedTests(finalState, testAndSuiteFilterArgs)
     } yield {
-      consolidation.state
+      finalState
     }
-    result.left.foreach(_ => outputCapture.writeToConsole(consolidation.state))
+    result match {
+      case Right(_) =>
+        progressOutput.end(finalState)
+      case Left(_) =>
+        progressOutput.endWithoutResult(finalState)
+        outputCapture.writeToConsole(finalState)
+    }
     result
   }
 
@@ -115,6 +134,7 @@ private[mill] object ScalatestCommand {
           outputCapture = new OutputCapture(ctx.log, Charset.defaultCharset()),
           workspaceRoot = BuildCtx.workspaceRoot,
           moduleTestOutputRoot = ctx.dest,
+          tickScheduler = new MonotonicTickScheduler,
         ).run(consolidationArguments, testArguments)
       }
       .fold(failure => Result.Failure(failure.message), _ => Result.Success(()))

@@ -164,7 +164,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       },
       haltOnFirstFailure = haltOnFirstFailure
     ).run()
-    SelectedModule.finishTestRun(name, consolidation, settings.progressWriters)
+    SelectedModule.finishTestRun(name, consolidation)
   }
 
   private def workerProviderFor(plan: WorkPlan, moduleDirectory: os.Path): WorkerProvider = {

@@ -1,19 +1,26 @@
 package org.scalatest.mill.arguments
 
 import org.scalatest.consolidation.*
-import org.scalatest.mill.output.{ProgressWriter, ResultWriter}
+import org.scalatest.mill.output.{CountsLines, ProgressWriter, ResultWriter}
+
+import scala.concurrent.duration.FiniteDuration
 
 private[mill] type WritersFromArgument = (Option[ProgressWriter], Option[ResultWriter])
 
 private[mill] sealed trait ConsolidationReporterArgument {
-  def toWriters(writer: Writer): WritersFromArgument
+
+  /**
+   * @param interval the shortest time between two counts lines. Only a reporter with progress output evaluates it.
+   * @param now      the time since a fixed moment
+   */
+  def toWriters(writer: Writer, interval: => FiniteDuration, now: () => FiniteDuration): WritersFromArgument
 
   def args: String
 }
 
 private[mill] object ConsolidationReporterArgument {
   object Noop extends ConsolidationReporterArgument {
-    override def toWriters(writer: Writer): WritersFromArgument = (None, None)
+    override def toWriters(writer: Writer, interval: => FiniteDuration, now: () => FiniteDuration): WritersFromArgument = (None, None)
 
     override def args: String = ""
   }
@@ -23,7 +30,8 @@ private[mill] object ConsolidationReporterArgument {
 
     def withHumanReadable: ProgressAndHumanReadable = ProgressAndHumanReadable(outputFormatting, Set.empty)
 
-    override def toWriters(writer: Writer): WritersFromArgument = (???, None)
+    override def toWriters(writer: Writer, interval: => FiniteDuration, now: () => FiniteDuration): WritersFromArgument =
+      (Some(countsLines(writer, interval, now, outputFormatting, humanReadableOutputFollows = false)), None)
 
     override def args: String = s"${Progress.flag}${formattingCharacters(outputFormatting)}"
   }
@@ -42,7 +50,7 @@ private[mill] object ConsolidationReporterArgument {
 
     def withFilter(filter: OutputFilter): HumanReadable = copy(outputFilters = outputFilters + filter)
 
-    override def toWriters(writer: Writer): WritersFromArgument =
+    override def toWriters(writer: Writer, interval: => FiniteDuration, now: () => FiniteDuration): WritersFromArgument =
       (None, Some(HumanReadableWriter(writer, outputFormatting, outputFilters)))
 
     override def args: String = s"${HumanReadable.flag}${formattingCharacters(outputFormatting)}${filterCharacters(outputFilters)}"
@@ -62,8 +70,11 @@ private[mill] object ConsolidationReporterArgument {
 
     def withFilter(filter: OutputFilter): ProgressAndHumanReadable = copy(outputFilters = outputFilters + filter)
 
-    override def toWriters(writer: Writer): WritersFromArgument =
-      (???, Some(HumanReadableWriter(writer, outputFormatting, outputFilters)))
+    override def toWriters(writer: Writer, interval: => FiniteDuration, now: () => FiniteDuration): WritersFromArgument =
+      (
+        Some(countsLines(writer, interval, now, outputFormatting, humanReadableOutputFollows = true)),
+        Some(HumanReadableWriter(writer, outputFormatting, outputFilters)),
+      )
 
     override def args: String = s"${ProgressAndHumanReadable.flag}${formattingCharacters(outputFormatting)}${filterCharacters(outputFilters)}"
   }
@@ -78,7 +89,7 @@ private[mill] object ConsolidationReporterArgument {
   final case class Json(outputFilters: Set[OutputFilter]) extends ConsolidationReporterArgument {
     def withFilter(filter: OutputFilter): Json = copy(outputFilters = outputFilters + filter)
 
-    override def toWriters(writer: Writer): WritersFromArgument =
+    override def toWriters(writer: Writer, interval: => FiniteDuration, now: () => FiniteDuration): WritersFromArgument =
       (None, Some(JsonWriter(writer, outputFilters)))
 
     override def args: String = s"${Json.flag}${filterCharacters(outputFilters)}"
@@ -89,6 +100,21 @@ private[mill] object ConsolidationReporterArgument {
 
     val Flag: ReporterFlag = new ReporterFlag(flag)
   }
+
+  private def countsLines(
+    writer:                     Writer,
+    interval:                   FiniteDuration,
+    now:                        () => FiniteDuration,
+    outputFormatting:           Set[OutputFormatting],
+    humanReadableOutputFollows: Boolean,
+  ): ProgressWriter =
+    new CountsLines(
+      writer = writer,
+      interval = interval,
+      now = now,
+      coloured = !outputFormatting.contains(OutputFormatting.WithoutColour),
+      humanReadableOutputFollows = humanReadableOutputFollows,
+    )
 
   private def formattingCharacters(formatting: Set[OutputFormatting]): String = formatting.map(_.character.toString).mkString
 

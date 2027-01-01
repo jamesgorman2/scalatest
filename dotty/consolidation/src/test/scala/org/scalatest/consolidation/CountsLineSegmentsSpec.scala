@@ -27,4 +27,17 @@ final class CountsLineSegmentsSpec extends AnyWordSpec with should.Matchers with
       }
     }
   }
+
+  "The text that progress output shows" when {
+
+    "a module has failed to start, and no other module's test classes are known" should {
+      "be the discovery message, as one cyan segment" in {
+        val consolidation = started()
+        consolidation.module(core).failedToStart("core.test did not compile")
+        consolidation.module(ModuleName("app.test")).start()
+
+        CountsLine.orDiscoveryMessage(consolidation.state) shouldBe Vector(Segment("Discovering Suites to run...", AnsiCyan))
+      }
+    }
+  }
 }
