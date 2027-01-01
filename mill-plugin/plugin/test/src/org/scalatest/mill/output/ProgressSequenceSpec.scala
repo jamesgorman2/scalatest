@@ -68,7 +68,7 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
     "in a file writes the first counts at once, then changed counts at least 1 second apart, and the final counts as soon as the evaluation ends" in {
       val timeline = new Timeline((file, tickScheduler) =>
         new ProgressOutput(
-          files = Seq(InMemoryProgressFile.writingTo(file, interval = 1.second, tickScheduler)),
+          files = Seq(InMemoryProgressFile.writingCountsLinesTo(file, interval = 1.second, tickScheduler)),
           otherWriters = Nil,
           progressLine = None,
           tickScheduler

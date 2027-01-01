@@ -10,8 +10,9 @@ private[mill] type WritersFromArgument = (Option[ProgressWriter], Option[ResultW
 private[mill] sealed trait ConsolidationReporterArgument {
 
   /**
-   * @param progressLine the line that progress output updates in place. If `None`, it writes whole lines to `writer`.
-   * @param interval     the shortest time between two whole counts lines
+   * @param progressLine the line in which the latest counts replace the earlier ones. If `None`, the counts are written to
+   *                     `writer` in whole lines. Terse progress always goes to `writer`.
+   * @param interval     the shortest time between two whole counts lines while the tests run
    * @param now          the time since a fixed moment
    */
   def toWriters(writer: Writer, progressLine: Option[ProgressLine], interval: FiniteDuration, now: () => FiniteDuration): WritersFromArgument

@@ -106,11 +106,11 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
   }
 
   /** Runs `scalatest/test` on the modules until their checks have run. */
-  private def withCheckedModules(modules: Seq[InMemoryTestModule], arguments: Seq[String] = Nil, reporter: String = "Pt")(
+  private def withCheckedModules(modules: Seq[InMemoryTestModule], arguments: Seq[String] = Nil, reporter: String = "P")(
       test: InMemoryBuild => Unit
   ): Unit =
     InMemoryBuild.within(modules*) { build =>
-      build.startScalatestTest(modules.map(_.name.value) ++ Seq(s"-f$reporter", terseFilePath.toString) ++ arguments*)
+      build.startScalatestTest(modules.map(_.name.value) ++ terseFileArguments(reporter) ++ arguments*)
       build.runChecks()
       test(build)
     }
@@ -136,7 +136,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     }
   }
 
-  private def withFourResults(reporter: String)(test: InMemoryBuild => Unit): Unit =
+  private def withFourTests(reporter: String)(test: InMemoryBuild => Unit): Unit =
     withCheckedModules(Seq(moduleWithTests(core, testCount = 4)), reporter = reporter)(test)
 
   private def theFileHoldsFourResults(keyword: String => Unit, file: String, build: InMemoryBuild): Unit = {
@@ -225,7 +225,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       Scenario("A terse file does not hold the discovery message") {
         givenUnknownTestClasses(Terminal.withTickerOff) { build =>
           When("Priya runs the tests with terse progress")
-          build.startScalatestTest(core.value, app.value, "-fPt", terseFilePath.toString)
+          build.startScalatestTest(Seq(core.value, app.value) ++ terseFileArguments("P")*)
 
           Then("the terse file should stay empty until the first result")
           build.textOf(terseFilePath) shouldBe empty
@@ -243,7 +243,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     Rule("A terse file does not hold counts of its own") {
 
       Scenario("Terse progress alone ends with the last result") {
-        withFourResults(reporter = "Pt") { build =>
+        withFourTests(reporter = "P") { build =>
           theFileHoldsFourResults(Given, "the terse file", build)
 
           whenTheLastModuleEnds(build)
@@ -257,7 +257,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         Scenario(s"A terse file stays empty when no tests run at all: ${ evaluation.reason }") {
           InMemoryBuild.within(evaluation.modules*) { build =>
             Given("Priya is running the tests with terse progress")
-            startEvaluationWithoutTests(build, evaluation, Seq("-fPt", terseFilePath.toString))
+            startEvaluationWithoutTests(build, evaluation, terseFileArguments("P"))
 
             whenScalatestTestEndsWithoutTests(build, evaluation)
 
@@ -268,7 +268,7 @@ final class TerseProgressSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       }
 
       Scenario("Human-readable output starts on a new line after the characters") {
-        withFourResults(reporter = "HPt") { build =>
+        withFourTests(reporter = "HP") { build =>
           Given("Priya is running the tests with terse progress and human-readable output in one file")
           theFileHoldsFourResults(And, "the file", build)
 

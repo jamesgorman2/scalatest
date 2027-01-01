@@ -161,6 +161,7 @@ private[mill] final class InMemoryTestWorker(
   }
 
   def startNextTest(): TestName = {
+    require(!runningTestClass.nextTestIsIgnored, s"the next test in $directory is marked as ignored")
     val test = takeNextTest()
     val testClass = runningTestClass
     currentTestClass = Some(testClass.copy(runningTests = testClass.runningTests :+ test))
@@ -168,8 +169,9 @@ private[mill] final class InMemoryTestWorker(
     test
   }
 
-  /** Reports the next test as ignored, without starting it. The test class must mark that test as ignored. */
+  /** Reports the next test as ignored, without starting it. */
   def ignoreNextTest(): Unit = {
+    require(runningTestClass.nextTestIsIgnored, s"the next test in $directory is not marked as ignored")
     val test = takeNextTest()
     reportOutcome(test)(_.testIgnored(test.value))
   }
@@ -193,6 +195,8 @@ private[mill] final class InMemoryTestWorker(
    * the suite's tests starts.
    */
   def startNextNestedSuite(): Unit = {
+    require(!isStopping, s"the run of $directory is stopping")
+    requireNothingRunningInTestClass()
     runTestsAndScopes()
     val testClass = runningTestClass
     val nestedSuite = testClass.waitingNestedSuites.headOption.getOrElse(throw new IllegalStateException(s"no nested suite is waiting in $directory"))
@@ -201,7 +205,8 @@ private[mill] final class InMemoryTestWorker(
   }
 
   def abortTestClass(): Unit = {
-    val testClass = testClassWithNoRunningTest
+    requireNothingRunningInTestClass()
+    val testClass = runningTestClass
     write(testClass.eventLog.suiteAborted(s"${ testClass.name.value } aborted")(nextTime()))
     addToResult(testClass.name, (new SuiteSelector).toString)
     currentTestClass = None
@@ -210,21 +215,18 @@ private[mill] final class InMemoryTestWorker(
 
   /** Completes the running test class without running the rest of it. */
   def completeTestClass(): Unit = {
-    val log = testClassWithNoRunningTest.eventLog
-    if (isStopping) write(log.suiteStopping(nextTime()))
-    write(log.suiteCompleted(nextTime()))
+    requireNothingRunningInTestClass()
+    completeSuite(runningTestClass.eventLog)
     currentTestClass = None
   }
 
   def finishTestClass(): Unit = {
     runningTestClass.runningTests.foreach(succeed)
-    if (!isStopping) {
-      runTestsAndScopes()
+    if (!isStopping) runTestsAndScopes()
+    finishRunningNestedSuite()
+    while (!isStopping && runningTestClass.waitingNestedSuites.nonEmpty) {
+      startNextNestedSuite()
       finishRunningNestedSuite()
-      while (runningTestClass.waitingNestedSuites.nonEmpty) {
-        startNextNestedSuite()
-        finishRunningNestedSuite()
-      }
     }
     completeTestClass()
   }
@@ -331,13 +333,20 @@ private[mill] final class InMemoryTestWorker(
     val testClass = runningTestClass
     testClass.runningNestedSuite.foreach { nestedSuite =>
       val log = nestedSuite.eventLog
-      nestedSuite.definition.tests.foreach { test =>
-        write(log.testStarting(test)(nextTime()), log.testSucceeded(test)(nextTime()))
-        addToResult(testClass.name, s"${ nestedSuite.definition.className }.$test")
+      if (!isStopping) {
+        nestedSuite.definition.tests.foreach { test =>
+          write(log.testStarting(test)(nextTime()), log.testSucceeded(test)(nextTime()))
+          addToResult(testClass.name, s"${ nestedSuite.definition.className }.$test")
+        }
       }
-      write(log.suiteCompleted(nextTime()))
+      completeSuite(log)
     }
     currentTestClass = Some(testClass.copy(runningNestedSuite = None))
+  }
+
+  private def completeSuite(log: SuiteEventLog): Unit = {
+    if (isStopping) write(log.suiteStopping(nextTime()))
+    write(log.suiteCompleted(nextTime()))
   }
 
   private def haltAfterFailure(): Unit =
@@ -347,9 +356,9 @@ private[mill] final class InMemoryTestWorker(
       write(EventLogs.haltedOnFailure)
     }
 
-  private def testClassWithNoRunningTest: RunningTestClass = {
+  private def requireNothingRunningInTestClass(): Unit = {
     require(runningTestClass.runningTests.isEmpty, s"a test is running in $directory")
-    runningTestClass
+    require(runningTestClass.runningNestedSuite.isEmpty, s"a nested suite is running in $directory")
   }
 
   private def runningTestClass: RunningTestClass =

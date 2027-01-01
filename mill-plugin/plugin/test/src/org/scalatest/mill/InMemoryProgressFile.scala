@@ -14,7 +14,7 @@ import scala.concurrent.duration.FiniteDuration
 private[mill] object InMemoryProgressFile {
 
   /** @param writer receives each line in place of the file */
-  def writingTo(writer: Writer, interval: FiniteDuration, tickScheduler: SteppedTickScheduler): FileOutput =
+  def writingCountsLinesTo(writer: Writer, interval: FiniteDuration, tickScheduler: SteppedTickScheduler): FileOutput =
     writtenBy(new CountsLines(writer, interval, () => tickScheduler.now, coloured = false, humanReadableOutputFollows = false))
 
   /** @param writer receives the characters in place of the file */

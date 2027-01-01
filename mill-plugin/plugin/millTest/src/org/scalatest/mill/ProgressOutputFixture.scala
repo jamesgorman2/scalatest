@@ -50,6 +50,8 @@ private[mill] trait ProgressOutputFixture { this: GivenWhenThen =>
 
   protected def succeedNextTests(worker: InMemoryTestWorker, count: Int): Unit = (1 to count).foreach(_ => worker.succeed(worker.startNextTest()))
 
+  protected def terseFileArguments(reporter: String): Seq[String] = Seq(s"-f${ reporter }t", terseFilePath.toString)
+
   protected def advanceToNextTick(build: InMemoryBuild): Unit = build.advance(ProgressOutput.shortestGap)
 
   /** Gives a build with the modules `core` and `app`. */

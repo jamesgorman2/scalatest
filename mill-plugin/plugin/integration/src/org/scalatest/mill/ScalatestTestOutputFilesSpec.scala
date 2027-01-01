@@ -24,7 +24,8 @@ final class ScalatestTestOutputFilesSpec extends AnyFeatureSpec with GivenWhenTh
           val progress = uncolouredTextOf(reports / "progress.txt", build).linesIterator.toSeq
           progress.head shouldBe "Discovering Suites to run..."
           progress.last shouldBe "Suites: 1/1: 1 failed. Tests: 2/2: 1 succeeded, 1 failed"
-          // Only a tick of the real scheduler writes a line here. The start of the test worker's JVM takes longer than a tick.
+          // Only a tick of the real scheduler writes a line here. The test class is known before the test worker's JVM starts,
+          // and that start takes longer than the gap between two ticks.
           progress.drop(1).dropRight(1) should not be empty
         }
 

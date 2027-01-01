@@ -140,7 +140,7 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     val file = new TimedWriter(tickScheduler)
     val console = new TimedWriter(tickScheduler)
     val progressOutput = new ProgressOutput(
-      files = Seq(InMemoryProgressFile.writingTo(file, interval, tickScheduler)),
+      files = Seq(InMemoryProgressFile.writingCountsLinesTo(file, interval, tickScheduler)),
       otherWriters = Seq(countsLinesOn(console)),
       progressLine = None,
       tickScheduler

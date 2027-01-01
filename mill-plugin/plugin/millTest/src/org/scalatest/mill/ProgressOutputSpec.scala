@@ -80,7 +80,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       "a terse file",
       Terminal.live,
       interval = ProgressOutput.shortestGap,
-      reporter => Seq(s"-f${ reporter }t", terseFilePath.toString),
+      terseFileArguments,
       _.linesOf(terseFilePath)
     )
 
