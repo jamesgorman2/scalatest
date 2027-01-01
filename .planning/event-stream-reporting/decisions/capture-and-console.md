@@ -96,7 +96,7 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Reasoning** Mill redraws its prompt in place, and clears and redraws it around whole lines, so a line in the prompt neither erases Mill's output nor is erased by it. Keeping the line after Mill clears it needs a logger that overrides `private[mill]` prompt members, which the plugin's loggers already do, so the route does not add a new kind of dependency. Mill draws a live prompt only where its ticker is on and its client has a console of known width. Anywhere else nothing redraws in place cleanly, so whole counts lines are the only progress a reader can follow.
 
-**Costs** Mill cuts the middle out of a line that is wider than the console, hides one of its task lines on a short terminal to make room for the line, and removes the line when the evaluation ends, so the final counts do not stay on the screen. The route rests on `private[mill]` members and on prompt behaviour in `mill.internal`, outside Mill's compatibility promise, and was not observed on every terminal (`../research/mill-1.3.1-progress-in-place.md` § 6).
+**Costs** Mill cuts the middle out of a line that is wider than the console, hides one of its task lines on a short terminal to make room for the line, and clears the line when an evaluation ends, so the final counts have to be written as a whole line to stay on the screen. The route rests on `private[mill]` members and on prompt behaviour in `mill.internal`, outside Mill's compatibility promise, and was not observed on every terminal (`../research/mill-1.3.1-progress-in-place.md` § 6).
 
 **Settled by** per conversation
 

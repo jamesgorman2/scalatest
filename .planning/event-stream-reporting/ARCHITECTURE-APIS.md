@@ -231,7 +231,7 @@ The caller implements the trait `Writer`, which takes the text and puts it on st
 
 - The Mill plugin has one `ConsolidatedWriter` for each human-readable or JSON output that R-048 and R-049a configure. Its `ResultWriters` gives them all one state, read once the consolidation has ended: each file's writer, then stdout's. It catches what stops a file being written, deletes the partly written file (R-147), and goes on to every other output (R-166).
 - The library does not have a `ConsolidatedWriter` for progress output. The library gives the text of progress output in two forms, and the Mill plugin writes it:
-  - the counts line, for any state. Until any module's test classes are known, the text is the message that suites are being discovered;
+  - one line, for any state. While the consolidation is open and no module's test classes are known, the line is the message that suites are being discovered. Otherwise, it is the counts line;
   - terse progress, for a state and one file: the characters of the results in the state that the library has not yet given for that file.
 
 ### Version

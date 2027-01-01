@@ -168,14 +168,17 @@ flowchart LR
   CMD -- "consolidated test result state, once the consolidation has ended" --> WR
   WR -- "human-readable" --> LOG --> CON[Console]
   WR -- "human-readable and JSON" --> OUT["Files the arguments of scalatest/test name"]
-  CMD -- "consolidated test result state, while the runs execute" --> PR["The plugin's progress writers"]
+  CMD -- "consolidated test result state, from before the checks until the consolidation ends, and then the final state" --> PR["The plugin's progress writers"]
   PR -- "counts, redrawn in place or as whole lines" --> LOG
   PR -- "counts as whole lines, or terse progress" --> OUT
 ```
 
 *A run never writes to the console: what it reports reaches the console only through the consolidation library. A line labelled "halt on failure" applies only where `--halt-on-failure` is given.*
 
-- Human-readable output reaches the console through the Mill logging of `scalatest/test`, which shares the console with Mill's prompt. Progress output reaches the console as a line of that prompt where Mill redraws the prompt in place, and as whole lines through the same logging everywhere else (`decisions/capture-and-console.md` "Progress output on the console is a line of counts in Mill's own prompt…").
+- Human-readable output reaches the console through the Mill logging of `scalatest/test`, which shares the console with Mill's prompt.
+- Progress output reaches the console in one of two ways (`decisions/capture-and-console.md` "Progress output on the console is a line of counts in Mill's own prompt…"):
+  - Where Mill redraws its prompt in place, progress output is a line of that prompt until progress output ends. Where no human-readable output follows, progress output then writes the final counts as a whole line through the Mill logging of `scalatest/test`.
+  - Everywhere else, progress output is whole lines through the same logging.
 - Failure path: a process that dies.
   - The run's test event log contains everything the emitter had handed to the operating system, and event log reading decodes every whole line of it into the run's event stream (`SPECIFICATION.md` R-073).
   - Where the run's event stream ends with neither a closing run event nor a `runEnded` event, the run does not finish. Where it ends after one that says the run completed, the run is aborted because its worker wrote no result for Mill (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes"; `SPECIFICATION.md` § An aborted run).
