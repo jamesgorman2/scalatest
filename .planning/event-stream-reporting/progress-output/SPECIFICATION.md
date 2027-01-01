@@ -98,11 +98,67 @@ Goal: Priya's script reports how far the tests have got, and the final counts.
 
 Journey test: no
 
+Each time is counted from the first counts line in `progress.txt`.
+
+* Priya's build has the test module `core.test`
+* `core.test` has one test class, `CalculatorSuite`, with 5 tests
 * `progress.txt` holds the progress of an earlier evaluation of `scalatest/test`
 * Priya runs `scalatest/test`, writing progress output alone to `progress.txt`
-* `progress.txt` should not hold the earlier progress when the first test starts
-* Tests end over several seconds
-* `progress.txt` should gain a line with the latest counts, at most once a second
-* The lines already in `progress.txt` should be unchanged
+* `progress.txt` should hold only `Discovering Suites to run...`
+* At 0 seconds, the test classes of `core.test` become known
+* `progress.txt` should gain the line `Suites: 0/1. Tests: 0/0+` at once
+* At 0.4 seconds, `CalculatorSuite` starts
+* At 0.7 seconds, the first test succeeds
+* `progress.txt` should not gain a line before 1 second
+* At 1 second, `progress.txt` should gain only the line `Suites: 0/1. Tests: 1/5: 1 succeeded`
+* No test ends between 1 second and 3.5 seconds
+* `progress.txt` should not gain a line between 1 second and 3.5 seconds
+* At 3.5 seconds, the second test fails
+* `progress.txt` should gain the line `Suites: 0/1. Tests: 2/5: 1 succeeded, 1 failed` at once
+* At 3.8 seconds, the remaining tests succeed
+* At 3.8 seconds, the last module ends
+* `progress.txt` should gain the line `Suites: 1/1: 1 failed. Tests: 5/5: 4 succeeded, 1 failed` at once
+
+### J-003 A developer follows a terse file to see that tests are running
+
+Goal: Priya, a developer, can tell at a glance that tests are running, and if anything has gone wrong.
+
+Journey test: no
+
+* Priya runs `scalatest/test`, writing terse progress alone to `dots.txt`
+* Priya follows `dots.txt` as it grows
+* Two tests succeed
+* One test fails
+* `dots.txt` should hold `..F`
+* A test worker dies while a suite is running
+* `dots.txt` should hold `..FAR`
 * The last module ends
-* The last line of `progress.txt` should be the final counts, without a `+`
+* `dots.txt` should hold only the characters of the results
+
+### J-004 A developer checks in a CI log how far the tests have got
+
+Goal: Priya, a developer, sees from the CI log that the tests are moving, and how many have failed so far.
+
+Journey test: no
+
+Each time is counted from the first counts line in the CI log.
+
+* Priya's build has the test module `core.test`
+* `core.test` has one test class, `CalculatorSuite`, with 5 tests
+* Priya's CI job runs `scalatest/test` with the default output, on a console that cannot redraw
+* The CI log should show `Discovering Suites to run...`
+* At 0 seconds, the test classes of `core.test` become known
+* The CI log should gain the line `Suites: 0/1. Tests: 0/0+` at once
+* At 4 seconds, `CalculatorSuite` starts
+* At 7 seconds, the first test succeeds
+* The CI log should not gain a line before 10 seconds
+* At 10 seconds, the CI log should gain only the line `Suites: 0/1. Tests: 1/5: 1 succeeded`
+* No test ends between 10 seconds and 35 seconds
+* The CI log should not gain a line between 10 seconds and 35 seconds
+* At 35 seconds, the second test fails
+* The CI log should gain the line `Suites: 0/1. Tests: 2/5: 1 succeeded, 1 failed` at once
+* At 38 seconds, the remaining tests succeed
+* At 38 seconds, the last module ends
+* The CI log should not gain another line of progress output
+* The human-readable output should follow the last counts line
+* The human-readable output should end with `Suites: 1/1: 1 failed. Tests: 5/5: 4 succeeded, 1 failed`

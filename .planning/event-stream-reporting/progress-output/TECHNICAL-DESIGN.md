@@ -254,13 +254,13 @@ The time in this table is not the clock that the consolidation reads, because a 
 
 `InMemoryTestWorker` gains the abilities to cancel a test, to report a test as ignored, and to start a nested suite without finishing it (S-030, S-032).
 
-**The sequenced programmer tests** are in one new `AnyFreeSpec`, `mill-plugin/plugin/test/src/org/scalatest/mill/output/ProgressSequenceSpec.scala`. `ProgressSequenceSpec` has three tests, and each of them follows one whole evaluation:
+**The sequenced programmer tests** are in one new `AnyFreeSpec`, `mill-plugin/plugin/test/src/org/scalatest/mill/output/ProgressSequenceSpec.scala`. `ProgressSequenceSpec` has three tests, and each of them follows one whole evaluation, on the timeline of a journey (`SPECIFICATION.md` § Journeys):
 
-1. a console that cannot redraw;
-2. a progress file;
-3. a terse file.
+1. a console that cannot redraw, on the timeline of J-004;
+2. a progress file, on the timeline of J-002;
+3. a terse file, on the sequence of J-003.
 
-Each drives `ProgressOutput` and its real writer with the library's builders and `SuiteEventLog`. The only stand-ins are the time and the `Writer`, which records each text with the time at which it was written. Each test asserts the whole record: what was written, when, and nothing else. The first two tests each cover the discovery message, the first counts, a change inside the interval, several changes that share one line, a pause without a change, and the end. The test of a terse file covers results in one tick and in several, a worker that dies, and the end. The journey test covers the sequence of the progress line, the fourth kind of output.
+Each drives `ProgressOutput` and its real writer with the library's builders and `SuiteEventLog`. The only stand-ins are the time and the `Writer`, which records each text with the time at which it was written. Each test asserts the whole record: when the `Writer` was used, the text that it received, and that it received nothing else. The `Writer` of the first two tests must receive each line at the time that the journey gives, and nothing between those times. Where the journey says that a line is written at once, the time is that of the next tick, at most 100 ms later. The final counts do not wait for a tick, because the end writes them. In the first test, human-readable output follows progress output, so the end writes nothing, and the last text that the `Writer` receives is the line at 35 seconds. J-003 has no times, so the third test gives each event a tick of its own, except that the two successes share one. Each text that its `Writer` receives is then `..`, `F` and `AR`. The journey test covers the sequence of the progress line, the fourth kind of output.
 
 **Other programmer tests**, for what no scenario names:
 

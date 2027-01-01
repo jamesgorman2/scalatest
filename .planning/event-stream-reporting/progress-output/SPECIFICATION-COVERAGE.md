@@ -18,8 +18,8 @@ In `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadable
 
 | Journey | Step | Covered by |
 |---|---|---|
-| J-001 | Priya runs `scalatest/test` on both modules, on a console that can redraw | S-015, S-021, S-027, S-028, S-029, S-043, S-044, S-045, S-047, S-048, S-052 |
-| J-001 | The test classes of `core.test` become known before those of `app.test` | S-007, S-022, S-046 |
+| J-001 | Priya runs `scalatest/test` on both modules, on a console that can redraw | S-015, S-021, S-027, S-028, S-029, S-043, S-047, S-048, S-052 |
+| J-001 | The test classes of `core.test` become known before those of `app.test` | S-007, S-022 |
 | J-001 | `CalculatorSuite` starts | S-009 |
 | J-001 | The progress line should show `Suites: 0/2+. Tests: 0/3+` | S-007, S-009, S-014 |
 | J-001 | A test of `CalculatorSuite` succeeds | S-001, S-014 |
@@ -35,13 +35,47 @@ In `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadable
 | J-001 | The last module ends | S-013, S-026, S-051 |
 | J-001 | The progress line should be gone | S-026 |
 | J-001 | The human-readable output should end with `Suites: 3/3: 2 succeeded, 1 failed. Tests: 6/6: 5 succeeded, 1 failed` | S-013, S-026 |
-| J-002 | Priya runs `scalatest/test`, writing progress output alone to `progress.txt` | S-021, S-034, S-038, S-046, S-047, S-048, S-049 |
-| J-002 | `progress.txt` should not hold the earlier progress when the first test starts | S-037 |
-| J-002 | Tests end over several seconds | S-030, S-031, S-032, S-033, S-039 |
-| J-002 | `progress.txt` should gain a line with the latest counts, at most once a second | S-016, S-017, S-018, S-019, S-020 |
-| J-002 | The lines already in `progress.txt` should be unchanged | S-017 |
-| J-002 | The last module ends | S-024, S-025, S-035, S-036, S-040, S-041, S-042, S-050 |
-| J-002 | The last line of `progress.txt` should be the final counts, without a `+` | S-023, S-024 |
+| J-002 | Priya runs `scalatest/test`, writing progress output alone to `progress.txt` | S-037, S-038, S-047, S-048 |
+| J-002 | `progress.txt` should hold only `Discovering Suites to run...` | S-021, S-037 |
+| J-002 | At 0 seconds, the test classes of `core.test` become known | S-046 |
+| J-002 | `progress.txt` should gain the line `Suites: 0/1. Tests: 0/0+` at once | S-007, S-008, S-009, S-046 |
+| J-002 | At 0.4 seconds, `CalculatorSuite` starts | S-010, S-018 |
+| J-002 | At 0.7 seconds, the first test succeeds | S-018, S-019 |
+| J-002 | `progress.txt` should not gain a line before 1 second | S-018 |
+| J-002 | At 1 second, `progress.txt` should gain only the line `Suites: 0/1. Tests: 1/5: 1 succeeded` | S-010, S-019 |
+| J-002 | No test ends between 1 second and 3.5 seconds | S-020 |
+| J-002 | `progress.txt` should not gain a line between 1 second and 3.5 seconds | S-020 |
+| J-002 | At 3.5 seconds, the second test fails | S-017 |
+| J-002 | `progress.txt` should gain the line `Suites: 0/1. Tests: 2/5: 1 succeeded, 1 failed` at once | S-002, S-017 |
+| J-002 | At 3.8 seconds, the remaining tests succeed | S-039 |
+| J-002 | At 3.8 seconds, the last module ends | S-023, S-024, S-040, S-041, S-042, S-050 |
+| J-002 | `progress.txt` should gain the line `Suites: 1/1: 1 failed. Tests: 5/5: 4 succeeded, 1 failed` at once | S-003, S-023, S-024 |
+| J-003 | Priya runs `scalatest/test`, writing terse progress alone to `dots.txt` | S-034, S-043, S-044, S-045, S-049 |
+| J-003 | Priya follows `dots.txt` as it grows | S-031 |
+| J-003 | Two tests succeed | S-030, S-031 |
+| J-003 | One test fails | S-030 |
+| J-003 | `dots.txt` should hold `..F` | S-030 |
+| J-003 | A test worker dies while a suite is running | S-030, S-032 |
+| J-003 | `dots.txt` should hold `..FAR` | S-032 |
+| J-003 | The last module ends | S-030, S-033, S-035, S-036 |
+| J-003 | `dots.txt` should hold only the characters of the results | S-033, S-034, S-035 |
+| J-004 | Priya's CI job runs `scalatest/test` with the default output, on a console that cannot redraw | S-016, S-027, S-047, S-048 |
+| J-004 | The CI log should show `Discovering Suites to run...` | S-021 |
+| J-004 | At 0 seconds, the test classes of `core.test` become known | S-046 |
+| J-004 | The CI log should gain the line `Suites: 0/1. Tests: 0/0+` at once | S-007, S-008, S-009, S-046 |
+| J-004 | At 4 seconds, `CalculatorSuite` starts | S-010, S-018 |
+| J-004 | At 7 seconds, the first test succeeds | S-018, S-019 |
+| J-004 | The CI log should not gain a line before 10 seconds | S-018 |
+| J-004 | At 10 seconds, the CI log should gain only the line `Suites: 0/1. Tests: 1/5: 1 succeeded` | S-010, S-019 |
+| J-004 | No test ends between 10 seconds and 35 seconds | S-020 |
+| J-004 | The CI log should not gain a line between 10 seconds and 35 seconds | S-020 |
+| J-004 | At 35 seconds, the second test fails | S-016, S-017 |
+| J-004 | The CI log should gain the line `Suites: 0/1. Tests: 2/5: 1 succeeded, 1 failed` at once | S-002, S-017 |
+| J-004 | At 38 seconds, the remaining tests succeed | S-018, S-025 |
+| J-004 | At 38 seconds, the last module ends | S-025 |
+| J-004 | The CI log should not gain another line of progress output | S-025 |
+| J-004 | The human-readable output should follow the last counts line | S-025, S-027 |
+| J-004 | The human-readable output should end with `Suites: 1/1: 1 failed. Tests: 5/5: 4 succeeded, 1 failed` | S-003, S-013, S-025 |
 
 ## Epic coverage
 

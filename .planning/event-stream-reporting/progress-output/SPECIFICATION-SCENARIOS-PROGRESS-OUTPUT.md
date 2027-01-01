@@ -98,7 +98,7 @@ Feature: Progress output
     Scenario Outline: S-046 The first counts follow the discovery message without waiting for the interval to end
       Given <output> gained the line `Discovering Suites to run...` <elapsed> ago
       When the 12 test classes of the first of 2 modules become known
-      Then <output> should gain the line `Suites: 0/12+. Tests: 0/0+`
+      Then <output> should gain the line `Suites: 0/12+. Tests: 0/0+` at once
 
       Examples: Outputs that cannot redraw
         | output                       | elapsed          |
@@ -149,7 +149,7 @@ Feature: Progress output
       Given Priya is running the tests with progress and human-readable output on <output>
       And the last counts line of <output> is `Suites: 0/1. Tests: 2/2: 2 succeeded`
       When the last module ends before the interval has passed since that line
-      Then the human-readable output should follow that line
+      Then the human-readable output should follow the last counts line
       And only the last line of <output> should be `Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded`
 
       Examples: Outputs that cannot redraw
