@@ -28,7 +28,7 @@ final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with
 
   "The progress-line logger" - {
     "when it shows a text" - {
-      "has the line's age between the prefix and the text" in {
+      "shows the line's age between the prefix and the text" in {
         val underTest = new LoggerUnderTest
         underTest.logger.show("1 of 9")
         underTest.linesBelowHeader shouldBe Seq("scalatest] 1s 1 of 9")
@@ -83,7 +83,8 @@ final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with
     "when a coloured text is wider than the terminal" - {
       "shows the same characters as it does for the text without colour" in {
         def shownText(colour: String => String): Seq[String] = {
-          // At this width, Mill cuts the line inside the coloured text. Colour sequences that counted as width would move the cut.
+          // At this width, Mill cuts the line inside the coloured text. If Mill counted colour
+          // sequences as width, the cut would move.
           val underTest = new LoggerUnderTest(Terminal.live.copy(size = Some((54, 40))))
           underTest.logger.show(s"Suites: 12/40+: ${ colour("2 failed") }. Tests: 820/850+")
           HumanReadableLines.withoutColourOrIndent(underTest.linesBelowHeader)

@@ -90,8 +90,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: T
     HumanReadableLines
       .withoutColourOrIndent(promptLines.drop(1))
       .filterNot(_.matches(InMemoryBuild.taskLine))
-      .map(_.replaceFirst(InMemoryBuild.prefixAndAge, ""))
       .filter(_.nonEmpty)
+      .map(_.replaceFirst(InMemoryBuild.prefixAndAge, ""))
 
   /** Moves only Mill's time, so no tick runs. */
   def showPromptChanges(): Unit = console.showPromptChanges()
