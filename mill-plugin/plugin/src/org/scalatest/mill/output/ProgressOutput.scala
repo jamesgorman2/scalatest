@@ -32,17 +32,21 @@ private[mill] final class ProgressOutput(files: Seq[FileOutput], otherWriters: S
 
   /**
    * Creates every file that has progress output, and then starts progress output. Call this after the module selectors have
-   * resolved and before any test starts.
+   * resolved and before any test starts. If this fails or throws, it first tries to delete every file that it created.
    *
-   * @return a failure where a file cannot be created. No file that this call created is then left, and no progress is written.
+   * @return a failure where a file cannot be created. No progress is then written.
    */
   def start(consolidation: ConsolidatedTestResultStateBuilder): Either[ScalatestCommandException, Unit] =
     synchronized {
-      createFiles().map { _ =>
-        if (writers.nonEmpty) {
-          writers.foreach(_.write(consolidation.state))
-          stopTicks = Some(tickScheduler.start(ProgressOutput.shortestGap)(() => tick(consolidation)))
+      try {
+        FileOutput.untilFirstFailure(progressFiles)(_.create()).map { _ =>
+          if (writers.nonEmpty) {
+            writers.foreach(_.write(consolidation.state))
+            stopTicks = Some(tickScheduler.start(ProgressOutput.shortestGap)(() => tick(consolidation)))
+          }
         }
+      } finally {
+        if (stopTicks.isEmpty) progressFiles.foreach(_.discard())
       }
     }
 
@@ -56,12 +60,6 @@ private[mill] final class ProgressOutput(files: Seq[FileOutput], otherWriters: S
   def throwKeptError(): Unit = synchronized(keptError).foreach(throw _)
 
   override def close(): Unit = synchronized(stop())
-
-  private def createFiles(): Either[ScalatestCommandException, Unit] = {
-    val created = progressFiles.foldLeft[Either[ScalatestCommandException, Unit]](Right(()))((acc, file) => acc.flatMap(_ => file.create()))
-    if (created.isLeft) progressFiles.foreach(_.discard())
-    created
-  }
 
   private def endEachWriter(end: ProgressWriter => Unit): Unit =
     synchronized {

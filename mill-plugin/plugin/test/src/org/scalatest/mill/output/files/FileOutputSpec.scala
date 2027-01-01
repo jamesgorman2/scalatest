@@ -12,12 +12,11 @@ import org.scalatest.mill.BreakableFiles
 import org.scalatest.mill.CalculatorSuiteEvaluation
 import org.scalatest.mill.ConsolidationUnderTest
 import org.scalatest.mill.ScalatestCommandException
-import org.scalatest.mill.SteppedTickScheduler
 import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.filesystem.FilesystemTest
 import org.scalatest.mill.output.CountsLines
 import org.scalatest.mill.output.ProgressWriter
-import org.scalatest.mill.output.ResultWriter
+import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 
 @FilesystemTest
@@ -26,7 +25,15 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
   private val result: ConsolidatedTestResultState = (new ConsolidationUnderTest).end()
 
   private def outputOfResult(file: FileWriter)(writeResult: => Unit): FileOutput =
-    new FileOutput(file, progress = None, resultWriter = Some(_ => writeResult))
+    new FileOutput(file, unguardedProgressWriter = None, resultWriter = Some(_ => writeResult))
+
+  private def outputOfProgress(file: FileWriter)(writeResult: => Unit): FileOutput =
+    new FileOutput(
+      file,
+      unguardedProgressWriter =
+        Some(new CountsLines(file, interval = 1.second, now = () => Duration.Zero, coloured = false, humanReadableOutputFollows = false)),
+      resultWriter = Some(_ => writeResult)
+    )
 
   /** A file that holds the discovery message, and whose counts have changed since. */
   private final class ProgressFile(folder: os.Path) {
@@ -37,17 +44,8 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
 
     val files: BreakableFiles = new BreakableFiles
 
-    private val tickScheduler: SteppedTickScheduler = new SteppedTickScheduler
-
-    private val file: FileWriter = new FileWriter(path, files.open)
-
-    private val resultWriter: ResultWriter = _ => throw new IllegalStateException("the result was written")
-
-    val output: FileOutput = new FileOutput(
-      file,
-      progress = Some(new CountsLines(file, interval = 1.second, () => tickScheduler.now, coloured = false, humanReadableOutputFollows = false)),
-      resultWriter = Some(resultWriter)
-    )
+    val output: FileOutput =
+      outputOfProgress(new FileWriter(path, files.open))(throw new IllegalStateException("the result was written"))
 
     val progressWriter: ProgressWriter = output.progressWriter.getOrElse(fail("the output has no progress output"))
 
@@ -105,13 +103,17 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "fails, naming the path and the cause, where the file cannot be created although its parent is a folder" in {
+    "fails, naming the path and the cause, where something else has put a file at the path, and keeps that file when discarded" in {
       TemporaryFolder.within("file-output") { folder =>
         val path = folder / "progress.txt"
         os.write(path, "put there since the file was cleared")
-        outputOfResult(new FileWriter(path, FileWriter.openNew))(()).create() should matchPattern {
+        val output = outputOfProgress(new FileWriter(path, FileWriter.openNew))(())
+
+        output.create() should matchPattern {
           case Left(ScalatestCommandException.OutputFileNotCreated(`path`, _: FileAlreadyExistsException)) =>
         }
+        output.discard()
+        os.read(path) shouldBe "put there since the file was cleared"
       }
     }
 
@@ -137,6 +139,41 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
 
           output.write(evaluation.end()) shouldBe Left(OutputFileFailure(path, cause, deleteFailure = None))
         }
+      }
+
+      "leaves nothing at the path when closed, even if the evaluation did not end" in {
+        withProgressFile { progressFile =>
+          import progressFile.*
+          failToWriteProgress(cause)
+
+          output.close()
+          os.exists(path) shouldBe false
+        }
+      }
+    }
+
+    "keeps the progress that it has when closed, if the evaluation did not end and no write failed" in {
+      withProgressFile { progressFile =>
+        import progressFile.*
+
+        output.close()
+        os.read.lines(path) shouldBe Seq("Discovering Suites to run...")
+      }
+    }
+
+    "throws a fatal error in writing the result, and then leaves nothing at the path when closed" in {
+      TemporaryFolder.within("file-output") { folder =>
+        val path = folder / "report.json"
+        val file = new FileWriter(path, FileWriter.openNew)
+        val fatal = new OutOfMemoryError("Java heap space")
+        val output = outputOfResult(file) {
+          file.print(flush = true)("{")
+          throw fatal
+        }
+
+        the[OutOfMemoryError] thrownBy output.write(result) shouldBe fatal
+        output.close()
+        os.exists(path) shouldBe false
       }
     }
 

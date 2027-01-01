@@ -6,13 +6,12 @@ import org.scalatest.mill.CalculatorSuiteEvaluation
 import org.scalatest.mill.InMemoryProgressFile
 import org.scalatest.mill.SteppedTickScheduler
 import org.scalatest.mill.TimedWriter
-import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
 final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
 
-  /** One evaluation of a suite with 5 tests. Each time is counted from its first counts line. */
+  /** One evaluation of a suite with 5 tests, whose first counts line is written. Each time is counted from that line. */
   private final class Timeline(progressOutputTo: (TimedWriter, SteppedTickScheduler) => ProgressOutput) {
 
     val evaluation: CalculatorSuiteEvaluation = new CalculatorSuiteEvaluation(testCount = 5)
@@ -23,15 +22,12 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
 
     private val progressOutput: ProgressOutput = progressOutputTo(output, tickScheduler)
 
-    private var firstCountsLineAt: FiniteDuration = Duration.Zero
+    progressOutput.start(evaluation.consolidation)
+    tickScheduler.advance(2.seconds)
+    evaluation.addTestClasses()
+    tickScheduler.advance(ProgressOutput.shortestGap)
 
-    def startAndWriteFirstCounts(): Unit = {
-      progressOutput.start(evaluation.consolidation)
-      tickScheduler.advance(2.seconds)
-      evaluation.addTestClasses()
-      tickScheduler.advance(ProgressOutput.shortestGap)
-      firstCountsLineAt = tickScheduler.now
-    }
+    private val firstCountsLineAt: FiniteDuration = tickScheduler.now
 
     def advanceTo(time: FiniteDuration): Unit = tickScheduler.advance(firstCountsLineAt + time - tickScheduler.now)
 
@@ -51,7 +47,6 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
       )
       import timeline.*
 
-      startAndWriteFirstCounts()
       advanceTo(4.seconds)
       evaluation.startSuite()
       advanceTo(7.seconds)
@@ -79,7 +74,6 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
       )
       import timeline.*
 
-      startAndWriteFirstCounts()
       advanceTo(400.millis)
       evaluation.startSuite()
       advanceTo(700.millis)

@@ -191,6 +191,21 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
+    "if an error escapes while a file gains its human-readable output" - {
+      "deletes the file, which already has progress" in {
+        val bothOutputs = os.sub / "both.txt"
+        InMemoryBuild.within(InMemoryTestModule.withOneTestClass(ModuleName("core.test"), TestClassName("core.LedgerSpec"))) { build =>
+          build.startScalatestTest("core.test", "-fHPw", bothOutputs.toString)
+          build.runChecks()
+          build.linesOf(bothOutputs) shouldBe Seq("Discovering Suites to run...")
+          build.breakFile(bothOutputs, new OutOfMemoryError("Java heap space"))
+
+          an[OutOfMemoryError] should be thrownBy build.finish()
+          build.hasWritten(bothOutputs) shouldBe false
+        }
+      }
+    }
+
     "if an error escapes while progress output is running" - {
       "stops progress output" in {
         TemporaryFolder.within("scalatest-command-") { workspace =>

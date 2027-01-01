@@ -60,13 +60,13 @@ private[mill] final case class ConsolidationArguments(
           .getOrElse(ConsoleOutputArgument.default)
           .reporter
           .toWriters(stdout, ConsolidationArguments.consoleInterval, () => tickScheduler.now)
-      val (fileWriters, files) = fileOutputs.map { (reporter, path) =>
+      val files = fileOutputs.map { (reporter, path) =>
         val fileWriter = new FileWriter(path, openFile)
         val (progressWriter, resultWriter) = reporter.toWriters(fileWriter, ConsolidationArguments.fileInterval, () => tickScheduler.now)
-        (fileWriter, new FileOutput(fileWriter, progressWriter, resultWriter))
-      }.unzip
+        new FileOutput(fileWriter, progressWriter, resultWriter)
+      }
       (
-        FileHandles(fileWriters),
+        FileHandles(files),
         new ProgressOutput(files, otherWriters = consoleProgressWriter.toSeq, tickScheduler),
         ResultWriters(files, stdout = consoleResultWriter),
       )

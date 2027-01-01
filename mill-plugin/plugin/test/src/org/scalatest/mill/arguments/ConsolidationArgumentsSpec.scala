@@ -81,14 +81,6 @@ final class ConsolidationArgumentsSpec extends AnyWordSpec with should.Matchers 
       }
     }
 
-    "a file has terse progress" should {
-      "throw, because terse progress is not implemented" in {
-        withWorkspace { workspace =>
-          a[NotImplementedError] should be thrownBy writersOf(workspace, Progress(Set(OutputFormatting.Terse)) -> "dots.txt")
-        }
-      }
-    }
-
     "their files are cleared" should {
       "delete the file of a human-readable output and the file of a JSON output" in {
         withWorkspace { workspace =>

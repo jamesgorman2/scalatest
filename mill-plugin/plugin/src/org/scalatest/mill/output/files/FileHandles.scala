@@ -2,9 +2,9 @@ package org.scalatest.mill.output.files
 
 import org.scalatest.mill.ScalatestCommandException
 
-private[mill] case class FileHandles(private val files: Seq[FileWriter]) extends AutoCloseable {
+private[mill] case class FileHandles(private val files: Seq[FileOutput]) extends AutoCloseable {
   def clear(): Either[ScalatestCommandException, Unit] =
-    files.foldLeft[Either[ScalatestCommandException, Unit]](Right(()))((acc, f) => acc.flatMap(_ => f.clear()))
+    FileOutput.untilFirstFailure(files)(_.clear())
 
   override def close(): Unit =
     files.foreach(_.close())

@@ -31,7 +31,10 @@ final class OutputFilesSpec
     build.runChecks()
   }
 
-  /** Call this only where the counts have changed since the last tick. Otherwise the next tick does not write to the file. */
+  /**
+   * Call this only where the next tick writes to the file: the counts have changed since its last line, and that line is the
+   * discovery message or is at least 1 second old.
+   */
   private def failToWriteProgress(build: InMemoryBuild): Unit = {
     build.breakFile(progressFile)
     build.tickScheduler.advance(ProgressOutput.shortestGap)

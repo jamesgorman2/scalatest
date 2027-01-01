@@ -23,5 +23,5 @@ private[mill] final case class ResultWriters(
   }
 
   /** Ends every file after an evaluation in which no tests ran at all. Writes no result. */
-  def endWithoutResult(): Unit = files.foreach(_.endWithoutResult())
+  def endWithoutResult(): Unit = files.foreach(_.close())
 }

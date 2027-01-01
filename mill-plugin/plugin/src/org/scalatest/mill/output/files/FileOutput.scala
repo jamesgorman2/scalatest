@@ -4,25 +4,28 @@ import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.output.{ProgressWriter, ResultWriter}
 
-import scala.util.Try
 import scala.util.control.NonFatal
 
 /**
  * Everything that one `-f` writes to its file: progress output, a result, or progress output and then a result.
  *
- * The first error in writing progress does not stop the tests. This keeps the error, writes nothing more to the file, and
- * deletes the file as the evaluation ends.
+ * This keeps the first error in writing either, and then writes nothing more to the file. `write` and `close` delete a file
+ * whose error is kept. An error in writing progress does not stop the tests.
  *
- * @param file         the file, which `progress` and `resultWriter` write to
- * @param progress     write the progress output, if the `-f` has it
- * @param resultWriter write the result, if the `-f` has one
+ * @param file the file, which `unguardedProgressWriter` and `resultWriter` write to
  */
-private[mill] final class FileOutput(file: FileWriter, progress: Option[ProgressWriter], resultWriter: Option[ResultWriter]) {
+private[mill] final class FileOutput(
+  file:                    FileWriter,
+  unguardedProgressWriter: Option[ProgressWriter],
+  resultWriter:            Option[ResultWriter],
+) extends AutoCloseable {
 
-  private var progressError: Option[Throwable] = None
+  private var keptError: Option[Throwable] = None
 
   /** Writes the progress output, if the `-f` has it. Throws an error only if `NonFatal` does not match it. */
-  val progressWriter: Option[ProgressWriter] = progress.map(new ErrorKeepingWriter(_))
+  val progressWriter: Option[ProgressWriter] = unguardedProgressWriter.map(new ErrorKeepingWriter(_))
+
+  def clear(): Either[ScalatestCommandException, Unit] = file.clear()
 
   /** Create the file now, so that it exists before the first progress is written. */
   def create(): Either[ScalatestCommandException, Unit] = file.create()
@@ -32,47 +35,53 @@ private[mill] final class FileOutput(file: FileWriter, progress: Option[Progress
 
   /**
    * Write the result, if there is one, and close the file. Where either fails, or writing progress did, delete the file if it
-   * is partly written.
+   * is partly written. Throws an error only if `NonFatal` does not match it, and then `close` deletes the file.
    */
-  def write(result: ConsolidatedTestResultState): Either[OutputFileFailure, Unit] = close(resultWriter.foreach(_(result)))
+  def write(result: ConsolidatedTestResultState): Either[OutputFileFailure, Unit] = {
+    keepingError {
+      resultWriter.foreach(_(result))
+      file.close()
+    }
+    keptError.toLeft(()).left.map(cause => OutputFileFailure(file.path, cause, file.discard().left.toOption))
+  }
 
   /**
-   * End the file after an evaluation in which no tests ran at all, without a result. An error in writing progress deletes the
-   * file but is not reported, because the command already fails for its own reason.
+   * Close the file, or delete it if writing to it has failed. This does not report the failure: `write` does, and where
+   * nothing called `write`, the command already fails for its own reason.
    */
-  def endWithoutResult(): Unit = close(())
+  override def close(): Unit = {
+    keepingError(file.close())
+    if (keptError.nonEmpty) file.discard()
+  }
 
-  private def close(lastWrite: => Unit): Either[OutputFileFailure, Unit] =
-    progressError
-      .toLeft(())
-      .flatMap { _ =>
-        Try {
-          lastWrite
-          file.close()
-        }.toEither
+  private def keepingError(write: => Unit): Unit =
+    if (keptError.isEmpty) {
+      try {
+        write
+      } catch {
+        case thrown: Throwable =>
+          keptError = Some(thrown)
+          if (!NonFatal(thrown)) throw thrown
       }
-      .left
-      .map(cause => OutputFileFailure(file.path, cause, file.discard().left.toOption))
+    }
 
   private final class ErrorKeepingWriter(writer: ProgressWriter) extends ProgressWriter {
 
-    def canWrite: Boolean = progressError.isEmpty && writer.canWrite
+    def canWrite: Boolean = keptError.isEmpty && writer.canWrite
 
     def write(consolidation: ConsolidatedTestResultState): Unit = keepingError(writer.write(consolidation))
 
     def end(finalState: ConsolidatedTestResultState): Unit = keepingError(writer.end(finalState))
 
     def endWithoutResult(finalState: ConsolidatedTestResultState): Unit = keepingError(writer.endWithoutResult(finalState))
-
-    private def keepingError(write: => Unit): Unit =
-      if (progressError.isEmpty) {
-        try {
-          write
-        } catch {
-          case thrown: Throwable =>
-            progressError = Some(thrown)
-            if (!NonFatal(thrown)) throw thrown
-        }
-      }
   }
+}
+
+private[mill] object FileOutput {
+
+  /** Takes the step for each file in turn. After a failure, takes it for no other file. */
+  def untilFirstFailure(files: Seq[FileOutput])(
+    step: FileOutput => Either[ScalatestCommandException, Unit]
+  ): Either[ScalatestCommandException, Unit] =
+    files.iterator.map(step).collectFirst { case Left(failure) => failure }.toLeft(())
 }

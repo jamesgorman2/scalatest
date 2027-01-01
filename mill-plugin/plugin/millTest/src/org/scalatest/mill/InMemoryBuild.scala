@@ -79,7 +79,7 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   def addFile(file: os.SubPath, text: String): Unit = os.write(workspace / file, text)
 
   /** From now on, `scalatest/test` can neither create the file nor write to it. */
-  def breakFile(file: os.SubPath): Unit = files.breakWith(workspace / file, new IOException("no space left"))
+  def breakFile(file: os.SubPath, error: Throwable = new IOException("no space left")): Unit = files.breakWith(workspace / file, error)
 
   def linesOf(file: os.SubPath): Seq[String] = os.read.lines(workspace / file)
 

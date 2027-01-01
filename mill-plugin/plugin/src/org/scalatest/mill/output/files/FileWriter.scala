@@ -43,9 +43,10 @@ private[mill] final class FileWriter(val path: os.Path, open: os.Path => Buffere
   def create(): Either[ScalatestCommandException, Unit] =
     Try(fileHandle).toEither.map(_ => ()).left.map(cause => ScalatestCommandException.OutputFileNotCreated(path, cause))
 
-  /** Close and delete the file, but only where this writer created it. */
+  /** Close and delete the file, but only where this writer created it. A second call does nothing. */
   def discard(): Either[Throwable, Unit] =
     _fileHandle.fold(Right(())) { handle =>
+      _fileHandle = None
       // Closing writes the text still buffered, so it can fail where writing did, and with an error of any type.
       try {
         handle.close()
