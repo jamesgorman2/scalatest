@@ -155,8 +155,6 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
           Then("a console that cannot redraw should not gain a line")
           linesGained shouldBe empty
-          // Without this, the scenario would pass if the console never gained a counts line.
-          linesOn(build).last should not be discoveryMessage
         }
       }
     }

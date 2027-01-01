@@ -103,32 +103,32 @@ final class TickSchedulerSpec extends AnyFreeSpec with should.Matchers {
         ticks.all should have size 1
       }
 
-      "runs no tick after a stop" - {
-        "before the first tick is due" in {
-          val time = newTime()
-          val ticks = new RecordedTicks(time)
-          val startedAt = time.scheduler.now
-          ticks.start(firstGap = 200.millis)(() => Some(10.millis))()
-          assume(time.scheduler.now - startedAt < 200.millis, "the first tick was due before the ticks stopped")
-          time.passBetweenTicks(300.millis)
+      "runs no tick after a stop during a tick" in {
+        val time = newTime()
+        val ticks = new RecordedTicks(time)
+        val promisedStop = Promise[() => Unit]()
+        promisedStop.success(ticks.start(firstGap = 10.millis) { () =>
+          val stopTicks = Await.result(promisedStop.future, 10.seconds)
+          stopTicks()
+          Some(10.millis)
+        })
+        ticks.await(1)
+        time.passBetweenTicks(100.millis)
 
-          ticks.all shouldBe empty
-        }
-
-        "during a tick" in {
-          val time = newTime()
-          val ticks = new RecordedTicks(time)
-          val stopTicks = Promise[() => Unit]()
-          stopTicks.success(ticks.start(firstGap = 10.millis) { () =>
-            Await.result(stopTicks.future, 10.seconds)()
-            Some(10.millis)
-          })
-          ticks.await(1)
-          time.passBetweenTicks(100.millis)
-
-          ticks.all should have size 1
-        }
+        ticks.all should have size 1
       }
     }
+  }
+
+  // On the JVM's clock, the first tick could fall due before the test stops the ticks. `MonotonicTickSchedulerSpec`
+  // shows that the real scheduler drops a tick that is not yet due.
+  "Time that only the test moves runs no tick after a stop before the first tick is due" in {
+    val time = new SteppedTime
+    val ticks = new RecordedTicks(time)
+    val stopTicks = ticks.start(firstGap = 20.millis)(() => Some(10.millis))
+    stopTicks()
+    time.passBetweenTicks(100.millis)
+
+    ticks.all shouldBe empty
   }
 }
