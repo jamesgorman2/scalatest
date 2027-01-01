@@ -25,7 +25,7 @@ While `scalatest/test` runs, neither the console nor any file shows how far the 
 - A *console that can redraw* is one on which Mill draws its live prompt and lets `scalatest/test` find out that it does. Mill draws a live prompt where its ticker is on and it knows the width of the user's terminal. Every other console is a *console that cannot redraw*, such as a CI log, output sent to a file or a pipe, any terminal under `--ticker false`, and Git Bash's MinTTY with `MSYS=disable_pcon`.
 - A *progress file* is the file of an `-f` argument that has the reporter `P` and not the formatting character `t`. A *terse file* is the file of an `-f` argument that has the reporter `P` and the formatting character `t`.
 - The *interval* of an output is the shortest time between two counts lines that progress output writes to it while the tests run. It is 10 seconds on a console that cannot redraw and 1 second in a progress file.
-- *No tests run at all* in either of these cases. In both, `scalatest/test` fails and does not write any human-readable or JSON output, as it does today.
+- *No tests run at all* in either of these cases. In both cases, as today, `scalatest/test` fails and no human-readable or JSON output is written.
   - Every selected module has the outcome *no tests matched*, and no failure is attached to the root.
   - `scalatest/test` cannot run one of the selected modules, because the module is a Scala.js or Scala Native module, does not test with this fork's ScalaTest at the plugin's version, or has an argument in its `testArgsDefault` that ScalaTest does not recognise.
 
@@ -34,13 +34,17 @@ This feature creates or changes:
 - **The counts line.** It replaces today's summary line, so progress output and human-readable output use one format. An example is `Suites: 12/40+: 9 succeeded, 2 failed, 1 aborted. Tests: 820/850+: 810 succeeded, 3 failed, 5 ignored, 2 pending`.
   - A suite or test that is expected and has not ended counts only towards the number expected. A test class that is not run has not ended, and neither has a test that was running when its test worker died.
   - The number of tests expected can grow after its `+` has gone, because a running suite can add tests.
-  - A suite whose `run` method is called directly, and not by ScalaTest, does not report that it started. The number of tests expected therefore keeps its `+` until the run of that suite ends.
-  - The counts can fall, because these are counted until `scalatest/test` learns that they do not belong in the counts, and are then left out as they are today: a module in which no test matched, the test classes of a module that is not run, a test class that its completed run did not start on, and an ignored test that the end of its run attributes to another suite.
+  - A suite whose `run` method is called directly, and not by ScalaTest, does not report that it started. The number of tests expected therefore keeps its `+` until the run that contains that suite ends.
+  - The counts can fall. Each of these is counted until `scalatest/test` learns that it does not belong in the counts, and is then left out, as it is today:
+    - a module in which no test matched;
+    - the test classes of a module that is not run;
+    - a test class that its completed run did not start on;
+    - an ignored test that the end of its run attributes to another suite.
 - **Progress output on the console.** It is written with the reporter `P` on `-o`, and where no `-o` is given.
 - **Progress files.** `-fP <path>` writes a progress file. `-fHP <path>` writes progress output and then human-readable output to one file.
 - **Terse files.** `-fPt <path>` and `-fHPt <path>` write terse progress in place of counts lines.
-- **The end of progress output.** Where human-readable output follows progress output in the same output, the end of the last module does not add a counts line. If a counts line had already given the final counts, they then appear in that line and in the summary line.
-- **Files that fail during the run.** A progress file or terse file can now fail while the tests run. Where a write to one failed and no tests run at all, `scalatest/test` fails for the reason that no tests ran, and its failure does not name the file.
+- **The end of progress output.** Where human-readable output follows progress output in the same output, the end of the last module does not add a counts line. If a counts line had already given the final counts, the final counts appear in both that line and the summary line.
+- **Files that fail during the run.** A progress file or terse file can now fail while the tests run. Where a write to such a file failed and *no tests run at all*, `scalatest/test` fails for the reason that no tests ran, and its failure does not name the file.
 - **The characters that progress output takes.** `P` alone takes `w`, and in an `-f` also `t`. `H` and `P` together take every character that `H` takes, and in an `-f` also `t`.
 - **The argument value that a build sets.** `Scalatest.Consolidation.P` has a method `t`, and so do its combinations with `H`. Only `.f` takes a reporter with `t`.
 - **The documentation.** `mill-plugin/README.md` describes progress output, the character `t` and the counts line, and its examples of human-readable output end with the new summary line.

@@ -31,9 +31,9 @@ Feature: Progress output
       Then the console should gain the line `Suites: 0/1. Tests: 2/9: 2 succeeded`
 
       Examples: Why Mill cannot redraw the console
-        | setting                         |
-        | the console's output in a file  |
-        | Mill's ticker off at a terminal |
+        | setting                                |
+        | the console's output sent to a file    |
+        | Mill's ticker turned off at a terminal |
 
     Scenario Outline: S-017 A change after the interval adds a line at once
       Given <output> gained the line `Suites: 0/1. Tests: 1/9: 1 succeeded` <interval> ago
@@ -126,7 +126,7 @@ Feature: Progress output
       And both tests of the only suite have succeeded
       When the last module ends
       Then the last line of <output> should be `Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded`
-      And it should be the only line of <output> with the final counts
+      And no other line of <output> should give the final counts
 
       Examples: Outputs that show counts
         | output                       |
@@ -246,13 +246,13 @@ Feature: Terse progress
       When 3 tests succeed within one second
       Then the terse file should gain `...` within that second
 
-    Scenario: S-032 A test worker that dies adds a character for each running suite before that of its run
+    Scenario: S-032 A test worker that dies adds a character for each running suite before the character of its run
       Given a test worker is running `LedgerSuite`
       And the nested suite `AuditSuite` of `LedgerSuite` is running
       When the test worker dies
       Then the terse file should gain only `AAR`
 
-    Scenario Outline: S-033 What is not a result of its own adds no character
+    Scenario Outline: S-033 An event that is not a result of its own does not add a character
       Given Priya is running the tests with terse progress
       When <event>
       Then the terse file should not gain a character

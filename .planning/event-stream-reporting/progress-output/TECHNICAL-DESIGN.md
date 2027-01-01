@@ -18,18 +18,18 @@ Library paths are under `dotty/consolidation/src/main/scala/org/scalatest/consol
 
 `ModuleResultState` (`testresults/state/`) gains two facts, which `ModuleResultStateBuilder` derives from `ModuleTestClasses` each time it builds the state:
 
-- **The test classes are known.** This is true once the caller has called `addTestClasses`, and stays true even if the module ends as *not run*. Counts that have been shown are therefore never replaced by the discovery message. A module that is open and whose test classes are not known can still add suites. A module that has ended, or whose consolidation has ended, cannot.
+- **The test classes are known.** This is true once the caller has called `addTestClasses`, and stays true even if the module ends as *not run*. Counts that have been shown are therefore never replaced by the discovery message. A module that is open and whose test classes are not known can still add suites. A module that has ended, or whose consolidation has ended, cannot add suites.
 - **The waiting test classes.** These are the planned test classes that no run of the module has started on or reported as a suite, ordered by class name. A module has no waiting test classes once its workers, the module itself or the consolidation have ended, because `testClassesNotRun` then accounts for its test classes.
 
 `ModuleTestClasses` already finds the classes that no run ran or reported, for `testClassesNotRun`. The waiting classes use the same rule, so a class never counts both as waiting and as a suite. An open run keeps its `RunTestClasses` with its cached state, because the module now needs them at every read and not only after the workers have ended.
 
-`ModuleResultStateBuilder` keeps the state that it last built until something is recorded in the module or the consolidation ends. Today it builds its state at every read, which would find the test classes of every module again, ended modules included.
+`ModuleResultStateBuilder` keeps the state that it last built until something is recorded in the module or the consolidation ends. Today it builds its state at every read. Without this change, each read would find the test classes of every module again, including those of modules that have ended.
 
 ### Library: the counts line
 
 (`SPECIFICATION-SCENARIOS-COUNTS-LINE.md` § Scenarios, S-001 to S-013 and S-051.)
 
-**`CountsLine`** replaces `SummaryLine`, and `SuiteAndTestCounts`, the numbers that it shows, replaces `SummaryCounts`. `CountsLine` takes a `ConsolidatedTestResultState` and gives the line's `Segment`s. `HumanReadableOutput` ends with it, and the plugin's progress writers write it, so the last progress line and the summary line are equal because they are the same function of the same state. `CountsLine` itself leaves out a module whose outcome is `NoTestsMatched`. `HumanReadableOutput` uses the same rule for the modules that it shows.
+**`CountsLine`** replaces `SummaryLine`. `SuiteAndTestCounts`, which holds the numbers that `CountsLine` shows, replaces `SummaryCounts`. `CountsLine` takes a `ConsolidatedTestResultState` and gives the line's `Segment`s. `HumanReadableOutput` ends with it, and the plugin's progress writers write it, so a counts line of progress output and a summary line that are made from the same state are equal. `CountsLine` itself leaves out a module whose outcome is `NoTestsMatched`. `HumanReadableOutput` uses the same rule for the modules that it shows.
 
 `CountsLine` is `private[scalatest]`, so the plugin can call it, as it calls `addTestClasses`.
 
@@ -40,25 +40,25 @@ Library paths are under `dotty/consolidation/src/main/scala/org/scalatest/consol
 3. It has no end time: it is still open, so it counts only as expected.
 4. It counts as failed if the node `failed`, and otherwise as succeeded.
 
-The third rule is what makes the counts correct in an open run. A suite without a closing event has no outcome there, and neither does a suite that completed, but only the second has an end time. Once its run has ended, a suite without a closing event always has an outcome, so the third rule never applies to a final state. Each waiting test class and each of `testClassesNotRun` adds one expected suite.
+The third rule is what makes the counts correct in an open run. In an open run, neither a suite without a closing event nor a suite that completed has an outcome, but only the suite that completed has an end time. Once its run has ended, a suite without a closing event always has an outcome, so the third rule never applies to a final state. Each waiting test class and each of `testClassesNotRun` adds one expected suite.
 
 *Tests.* A test whose outcome is `Succeeded`, `Failed`, `Canceled`, `Ignored` or `Pending` has ended. Any other test counts only as expected.
 
-*The `+` of the suites.* A module that can still add suites gives it.
+*The `+` of the suites.* The number of suites expected has a `+` while any module can still add suites.
 
-*The `+` of the tests.* Any of these gives it:
+*The `+` of the tests.* The number of tests expected has a `+` while any of these is true:
 
-- the suites have a `+`;
+- the number of suites expected has a `+`;
 - a module has a waiting test class;
 - a suite has no outcome, no start time and no end time, and no suite above it has ended. Such a suite is a test class whose suite the run is still building, or a nested suite that has not started. A suite whose `run` method is called directly never reports that it started, so it meets this condition until its run ends.
 
-**The cases that the state already settles.** Each of these is decided once, in the state, so the counts need no rule of their own:
+**The cases that the state already settles.** Each of these is decided once, in the state, so `CountsLine` does not need a rule for any of them:
 
 | Case | Why the counts are right |
 |---|---|
-| a node attributed to another (`RunSuites`) | It is left out of every state, open or ended, as soon as its attribution is known. For an ignored test that has no event, that is the end of its run. |
+| a node attributed to another (`RunSuites`) | It is left out of every state, open or ended, as soon as its attribution is known. The attribution of an ignored test that has no event is known at the end of its run. |
 | a suite that the end of its run aborts | It has no outcome until the run closes, and `Aborted` from then on. |
-| a lost test event log | The worker's result adds what ran to the state as the run closes, without a closing event. Such a suite counts as aborted, and such a test only as expected. |
+| a lost test event log | The worker's result adds what ran to the state as the run closes, without a closing event. A suite added in this way counts as aborted, and a test added in this way counts only as expected. |
 | a planned class that its run passes over, such as one with `@DoNotDiscover` | It is waiting until the workers end, and is then not in the state. |
 | a module in which no test matched | Its suites count while its runs execute, and it is left out once `noTestsMatched` is recorded. |
 
@@ -68,22 +68,32 @@ The third rule is what makes the counts correct in an open run. A suite without 
 
 (`SPECIFICATION-SCENARIOS-PROGRESS-OUTPUT.md` § Scenarios, S-030 to S-035.)
 
-**`TerseResults`** (new, `private[scalatest]`) gives the characters for the results that are in a state and were not in an earlier one. One instance serves one file, and keeps what it has given.
+**`TerseResults`** (new, `private[scalatest]`) gives the characters for the results that are in a state and were not in an earlier one. One instance serves one file, and remembers which characters it has given.
 
 It finds these results in a state:
 
-| Character | Result | When it counts |
+| Character | Result | When `TerseResults` gives the character |
 |---|---|---|
-| `.` `F` `C` `I` `P` | a test whose outcome is succeeded, failed, canceled, ignored or pending | as soon as the test has an end time. An ignored test without one counts once its module has closed. |
-| `A` | a suite that ran and aborted, a test class without a suite included | as soon as the suite has an end time. Without one, once its run has closed. |
+| `.` `F` `C` `I` `P` | a test whose outcome is succeeded, failed, canceled, ignored or pending | as soon as the test has an end time. For an ignored test without an end time, once its module has closed. |
+| `A` | a suite that ran and aborted, including a test class without a suite | as soon as the suite has an end time. For a suite without an end time, once its run has closed. |
 | `R` | a run whose outcome is `Aborted` | once the run has closed |
 | `M` | a module whose own outcome is a failing one | once the module has closed |
 
-A run has closed once it, its module or the consolidation has ended. A module has closed once it or the consolidation has ended. An ignored test that has no event waits for its module because, until then, attribution can still remove it, or the module can turn out to have no test that matched. `TerseResults` leaves out a module whose outcome is `NoTestsMatched`, as `CountsLine` does. `R` and `M` wait so that they follow the suites and runs that they end. An open run can already have the outcome `Aborted`, from its `RunAborted` event, while suites in it are open. A stopped run has no character, and neither has an aborted test or scope.
+A run has closed once the run, its module or the consolidation has ended. A module has closed once the module or the consolidation has ended.
 
-*Exactly once.* `TerseResults` keeps the number of characters that it has given for each combination of module, node path and character, with no node path for `R` and `M`. It gives only the surplus of the new state over that number, and never takes one back. Two nodes can share a path, because a test can run more than once. Counting them, and not identifying them, keeps the result right when the order of such nodes in the tree changes. `TerseResults` walks a closed run only twice: at the first look after the run closed, and at the first look after its module closed, which settles the ignored tests that have no event. The cost of a look therefore follows the runs that are open.
+- **Why an ignored test that has no event waits.** Until its module closes, attribution can still remove the test, or the module can turn out to have no test that matched.
+- **Why `R` and `M` wait.** An `R` must follow the characters of the suites in its run, and an `M` must follow the characters of the runs in its module. An open run can already have the outcome `Aborted`, from its `RunAborted` event, while suites in it are open.
+- **What has no character.** A stopped run, an aborted test and an aborted scope do not have a character. `TerseResults` leaves out a module whose outcome is `NoTestsMatched`, as `CountsLine` does.
 
-*Order.* Within one state, results with an end time come first, in order of that time and then of the tree. The others follow in the order of the tree: in each module, each run's aborted suites and then its `R`, then the ignored tests that have no event, and then the module's `M`.
+*Exactly once.* `TerseResults` keeps the number of characters that it has given for each combination of module, node path and character, with no node path for `R` and `M`. It gives only the surplus of the new state over that number, and never takes one back. Two nodes can share a path, because a test can run more than once. Counting such nodes, and not identifying each one, keeps the result right when their order in the tree changes.
+
+*Closed runs.* `TerseResults` walks a closed run only twice: at the first look (§ Plugin: when progress is written, **The ticks**) after the run closed, and at the first look after its module closed, which settles the ignored tests that have no event. The cost of a look therefore follows the runs that are open.
+
+*Order.* Within one state, results with an end time come first, in order of that time and then of the tree. The others follow in the order of the tree. Within each module, that order is:
+
+1. for each run, its aborted suites and then its `R`;
+2. the ignored tests that have no event;
+3. the module's `M`.
 
 ### Plugin: when progress is written
 
@@ -91,22 +101,22 @@ A run has closed once it, its module or the consolidation has ended. A module ha
 
 **`ProgressOutput`** (`output/ProgressOutput`, in place of `ProgressWriters`) writes the progress of one evaluation of `scalatest/test` to every output that has it. `ScalatestCommand` owns it. `SelectedModule` no longer calls it, so `SelectedModule.Settings` and `finishTestRun` lose their progress writers. It offers:
 
-- *start*, which takes the consolidation's builder. `ScalatestCommand` calls it once the module selectors have resolved. A rejected argument, a file that `FileHandles.clear` rejects and a selector that names no test module therefore all fail the command before any progress is written. *start* creates every progress file and terse file, writes the discovery message on the caller's thread, and then starts the ticks. If a file cannot be created, *start* deletes those that it created and fails the command before any test starts and before any progress is written. Where no output has progress output, *start* does not start the ticks.
+- *start*, which takes the consolidation's builder. `ScalatestCommand` calls it once the module selectors have resolved. A rejected argument, a file that `FileHandles.clear` rejects and a selector that names no test module therefore all fail the command before any progress is written. *start* creates every progress file and terse file, writes the discovery message on the caller's thread, and then starts the ticks. If a file cannot be created, *start* deletes those that it created and fails the command before any test starts and before any progress is written. Where no output of the command includes progress output, *start* does not start the ticks.
 - *end with a result*, which takes the final state, and writes what each output needs at its end.
 - *end without a result*, which also takes the final state, for an evaluation in which no tests run at all (§ Plugin: an evaluation without a result).
 - *close*, which stops the ticks and removes the progress line. `ScalatestCommand` calls *close* however the evaluation ends, so an error that escapes does not leave a thread, a later write or the progress line behind.
 
-Either end does nothing if progress output never started.
+Both *end* operations do nothing if progress output never started.
 
-**The ticks.** Nothing tells `ProgressOutput` that the state has changed. It looks at the state on one daemon thread. Each look starts after the last one ended, once the longer of these has passed: 100 ms, or three times as long as the last look took. A look has three steps:
+**The ticks.** Nothing tells `ProgressOutput` that the state has changed. It looks at the state at each tick, on one daemon thread. The *gap* is the time between the end of one look and the start of the next. It is the longer of 100 ms and three times as long as the last look took. A look has three steps:
 
-1. It asks each writer if it could write at this moment. If none could, it stops here. While no line is due, a CI log therefore costs no read.
+1. It asks each writer if it could write at this moment. If no writer could, the look stops here. Where progress output goes only to a CI log, a look therefore does not read the state while no line is due.
 2. It reads the state once. The library returns the same object where nothing was recorded since the last read.
 3. It gives the state to each writer that could write. A writer reads the clock as it writes, and not as the look starts, so a slow read does not bring two lines closer together than the interval.
 
-A change reaches an output that is due within one gap and one look. A gap of three times the last look keeps the consolidation's lock free for about three quarters of the time or more, however many tests the runs hold.
+Where an output is due a write, a change reaches it within one gap and one look. A gap of three times the last look keeps the consolidation's lock free for about three quarters of the time or more, however many tests the runs hold.
 
-**The cost of a read.** One event makes the library build the suites of the whole run again. These are medians on the published library, with JDK 21 on the development machine. Events were added to every open run during 15 seconds of looks, and 1,000 test classes were waiting:
+**The cost of a read.** One event makes the library build the suites of the whole run again. The table gives medians, measured on the published library with JDK 21 on the development machine. Events were added to every open run during 15 seconds of looks, and 1,000 test classes were waiting:
 
 | Tests recorded | Open runs | Read of the state | Finding the waiting classes | Counting the characters | Whole look | Share of time the lock is held |
 |---|---|---|---|---|---|---|
@@ -118,20 +128,20 @@ A change reaches an output that is due within one gap and one look. A gap of thr
 | 100,000 | 8 | 449 ms | 23 ms | 75 ms | 549 ms | 21% |
 
 - **The delay.** From these medians, a change can reach an output about 2.8 seconds late with 100,000 tests in one run, and about 0.5 seconds late with 20,000.
-- **What waits.** A read holds the consolidation's lock. These threads wait for it, for at most one read and the finding of the waiting classes:
+- **What waits.** A read holds the consolidation's lock. These threads wait for that lock, for at most the time that one read and the finding of the waiting classes take:
   - the threads that read event logs;
   - the threads that end test workers and modules;
   - the check of `--halt-on-failure`, which reads the state;
   - Mill's threads whose lines the capture records, while they hold Mill's `logLock`;
   - the thread that runs `scalatest/test`.
-- **What does not wait.** Tests do not, because a test worker writes its event log to a file.
+- **What does not wait.** Tests do not wait, because a test worker writes its event log to a file.
 - **What is not measured.** The benchmark used neither real test workers nor Mill. It did not have the two savings that this design adds: the module state that is kept until it changes, and the closed runs that `TerseResults` skips.
 
-**Each writer** keeps its own state and offers three operations: could it write now, write this state now, and end with this final state, with or without a result.
+**Each writer** keeps its own state and offers three operations: say if it could write now, write a given state now, and end with a given final state, with or without a result.
 
-- **Whole lines** (`output/CountsLines`) are for a console that cannot redraw and for a progress file. The two differ only in the interval, 10 s or 1 s, and in the `Writer`. It writes a line where the text differs from its last line and either the last line was the discovery message or the interval has passed since the last line. `CountsLines` could write only when the last line was the discovery message or the interval has passed. It compares the text and not the state, because most events change no count.
+- **Whole lines** (`output/CountsLines`) are for a console that cannot redraw and for a progress file. These two outputs differ only in the interval, 10 s or 1 s, and in the `Writer`. `CountsLines` could write only where its last line was the discovery message or the interval has passed since its last line. Where it could write, it writes a line only if the text differs from its last line. It compares the text and not the state, because most events do not change a count.
 - **The progress line** (`output/RedrawnCounts`) passes each new text to a `ProgressLine` (§ Plugin: the progress line in Mill's prompt).
-- **Characters** (`output/TerseProgress`) writes what `TerseResults` gives for the state, in one flushed write, and writes nothing where that is empty.
+- **Characters** (`output/TerseProgress`) writes what `TerseResults` gives for the state, in one flushed write. Where `TerseResults` gives no character, it does not write.
 
 **The end.** `ScalatestCommand` ends the consolidation, then `ProgressOutput`, and then calls `ResultWriters`. Each writer then writes what this table gives:
 
@@ -159,9 +169,9 @@ The progress line is a separate line of the prompt, with the empty key and no me
 
 - It implements `ProgressLine` (`output/`), a port with two operations: show a text, and remove the line. The port names no Mill type, so the classes that use it can be tested in `plugin.test`.
 - The first text adds the line with `setPromptLine`. Each text is the line's detail, set with `setPromptDetail`.
-- It overrides one member of the prompt, `clearPromptStatuses`: after Mill has cleared every line, it adds its own again with the latest text. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` says when Mill clears them. Every other member passes through, so Mill's header and task lines are unchanged.
-- Removing the line calls `removePromptLine`, and later clears then add nothing.
-- Its own lock protects the latest text. `../ARCHITECTURE-MODULES.md` § Mill plugin gives the place of this lock in the order of locks.
+- It overrides one member of the prompt, `clearPromptStatuses`: after Mill has cleared every line, the decorator adds the progress line again with the latest text. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` says when Mill clears them. Every other member passes through, so Mill's header and task lines are unchanged.
+- Removing the line calls `removePromptLine`. A later clear then does not add the line again.
+- It has a lock of its own, which protects the latest text. `../ARCHITECTURE-MODULES.md` § Mill plugin gives the place of this lock in the order of locks.
 
 Mill measures and cuts the detail as coloured text, so the colours of the counts do not change where the line is cut.
 
@@ -171,9 +181,9 @@ Mill measures and cuts the detail as coloured text, so the colours of the counts
 2. It follows `mill.internal.MultiLogger.logger1` and `mill.internal.PrefixLogger.logger0`, by reflection, to the `mill.internal.PromptLogger`.
 3. That logger's `isInteractive()`, which is true where Mill knows the terminal's width, must be true.
 
-`mill.internal` is outside Mill's compatibility promise. If a logger on the way has another type, or a member is missing or throws, a `LinkageError` included, the answer is that the console cannot redraw. `scalatest/test` then writes whole lines, which are right on every console. The progress line is never set in that case, because Mill would print it to stderr with the rest of its prompt every 60 s.
+`mill.internal` is outside Mill's compatibility promise. If a logger on the way has another type, or a member is missing or throws anything, including a `LinkageError`, the answer is that the console cannot redraw. `scalatest/test` then writes whole lines, which are right on every console. The progress line is never set in that case, because Mill would print it to stderr with the rest of its prompt every 60 s.
 
-`isInteractive()` is also true for a terminal that reports a width of 0, which is why FR-005 exists. A terminal that is resized needs nothing, because Mill cuts the line at each redraw.
+`isInteractive()` is also true for a terminal that reports a width of 0, which is why FR-005 exists. A terminal that is resized does not need any handling, because Mill cuts the line at each redraw.
 
 **No error handling for the console.** Neither `setPromptDetail` nor Mill's output stream reports a failed write, so there is nothing to handle.
 
@@ -181,12 +191,12 @@ Mill measures and cuts the detail as coloured text, so the colours of the counts
 
 (`SPECIFICATION-SCENARIOS-PROGRESS-OUTPUT.md` § Scenarios, S-036 to S-042 and S-050.)
 
-**`FileOutput`** (`output/files/`, in place of `FileResultWriter`) owns everything that one `-f` writes: its `FileWriter`, its progress writer if it has `P`, and its result writer if it has `H` or `J`. An `-fP` has no result writer, so today nothing reports a failure to write its file or deletes the file. `ResultWriters` now holds a `FileOutput` for every `-f`. `FileOutput` closes the file itself, because a failure to close it is a failure to write it. `FileHandles.close` still runs as the evaluation ends, and closing a file again has no effect.
+**`FileOutput`** (`output/files/`, in place of `FileResultWriter`) owns everything that one `-f` writes: its `FileWriter`, its progress writer if it has `P`, and its result writer if it has `H` or `J`. An `-fP` has no result writer, so today nothing reports a failure to write its file, and nothing then deletes the file. `ResultWriters` now holds a `FileOutput` for every `-f`. `FileOutput` closes the file itself, because a failure to close it is a failure to write it. `FileHandles.close` still runs as the evaluation ends, and closing a file again has no effect.
 
 - **While the tests run**, `FileOutput` passes each progress write to the file. It keeps the first throwable that comes from making the text or writing it, and then writes nothing more. If `NonFatal` does not match the throwable, `FileOutput` also throws it on, which stops the ticks (§ Plugin: when progress is written). A kept error goes neither to the consolidation nor to `HaltOnFirstFailure`, so the tests go on and nothing halts. `ProgressOutput` goes on to its other writers.
 - **At the end**, `ResultWriters` asks each `FileOutput` for its result. A `FileOutput` that has kept an error does not write its human-readable output. It closes and deletes the file, and returns the `OutputFileFailure`. Every other `FileOutput` writes its result, closes the file, and handles a failure of either as `FileResultWriter` does now. `ScalatestCommand` already adds each returned failure to the command's failure, and still writes every other output.
 - **Order.** `ProgressOutput` writes to the files before the console, as `ResultWriters` does.
-- **A reader sees each write** because every one is flushed: `FileWriter.println` flushes, and `TerseProgress` asks `FileWriter.print` to. The file exists from the start, because *start* creates it. `FileHandles.clear` has by then deleted the file of the last run, or failed the command.
+- **A reader sees each write** because every one is flushed: `FileWriter.println` flushes, and `TerseProgress` asks `FileWriter.print` to flush. The file exists from the start, because *start* creates it. `FileHandles.clear` has by then deleted the file of the last run, or failed the command.
 
 **`FileWriter`** takes the function that opens its file, so that a test can give a file that fails during the run.
 
@@ -198,7 +208,7 @@ Where *no tests run at all* (`SPECIFICATION.md` § Scope), `ScalatestCommand` ta
 
 1. It ends the consolidation.
 2. It calls *end without a result* on `ProgressOutput`, which writes what this table gives.
-3. It calls the end without a result of `ResultWriters`, which calls that of each `FileOutput`.
+3. It calls the end without a result of `ResultWriters`, which calls the end without a result of each `FileOutput`.
 4. It writes the captured output to the console.
 
 | Output | At the end, with or without `H` |
@@ -208,7 +218,7 @@ Where *no tests run at all* (`SPECIFICATION.md` § Scope), `ScalatestCommand` ta
 | characters | nothing |
 
 - **The counts are zero without a rule for them.** `CountsLine` leaves out a module in which no test matched. Where a selected module cannot be run, no module has a run or a known test class. The consolidation has ended, so the text is the counts line and not the discovery message.
-- **Characters need the separate end.** Where a selected module cannot be run, every selected module is still open as the consolidation ends. Every selected module then has the outcome `Aborted`, for which `TerseResults` would give an `M`. Where no test matched, `TerseResults` has nothing to give.
+- **Characters need the separate end.** Where a selected module cannot be run, every selected module is still open as the consolidation ends. Every selected module then has the outcome `Aborted`, for which `TerseResults` would give an `M`. Where no test matched, `TerseResults` does not give any character.
 - **Files.** At its end without a result, `FileOutput` closes the file, or deletes the file if it has kept an error. It does not return a failure, because the command already fails for its own reason. An `-f` without `P` has not written anything, so it does not leave a file.
 
 ### Plugin: arguments
@@ -217,9 +227,9 @@ Where *no tests run at all* (`SPECIFICATION.md` § Scope), `ScalatestCommand` ta
 
 - **`OutputFormatting`** (library) gains `Terse`, with the character `t`. `HumanReadableWriter` ignores it.
 - **`ReporterParser`** takes the accepted characters from the reporter and from where the output goes, and no longer from every `OutputFormatting`. The console and file parsers of `P` and of `H` with `P` therefore differ in `t` alone. `ReporterKind` gains a value for `H` with `P`, for the message of the failure.
-- **`ConsolidationReporterArgument`.** `Progress` and `ProgressAndHumanReadable` build their progress writer from four things: the formatting, the `Writer`, the interval, and the `ProgressLine` where the console can redraw. `ConsolidationArguments.writers` passes these in, so the arguments know nothing of Mill.
+- **`ConsolidationReporterArgument`.** `Progress` and `ProgressAndHumanReadable` build their progress writer from four things: the formatting, the `Writer`, the interval, and the `ProgressLine` where the console can redraw. `ConsolidationArguments.writers` passes these in, so the arguments do not depend on Mill.
 - **`ConsoleOutputArgument.default`** becomes `H` with `P`.
-- **`Scalatest.Consolidation`.** `t` on `P`, and on `H` with `P`, returns a reporter of a new type that extends `FileReporter` and not `ConsoleReporter`. `.o` therefore does not compile with it. The new type of `H` with `P` keeps the default file, and that of `P` alone has none, as `P` has none today.
+- **`Scalatest.Consolidation`.** `t` on `P`, and on `H` with `P`, returns a reporter of a new type that extends `FileReporter` and not `ConsoleReporter`. `.o` therefore does not compile with it. The new type for `H` with `P` keeps the default file. The new type for `P` alone does not have a default file, because `P` does not have one today.
 
 `mill-plugin/README.md` changes as `SPECIFICATION.md` § Scope says.
 
@@ -248,7 +258,9 @@ The time in this table is not the clock that the consolidation reads, because a 
 
 `MillsConsole` wraps the `PromptLogger` in the `PrefixLogger` and the `MultiLogger` that Mill puts around it, so the tests also cross `LivePrompt`.
 
-`PromptLogger` passes every write through a pipe, which a thread of its own empties. The pipe is empty before the text has arrived, so an empty pipe does not show that a step has finished. `MillsConsole` therefore writes a marker after each step, waits until the marker arrives in the stream that it records, and leaves the marker out of what the test reads. It closes the `PromptLogger` after each test, which ends that thread. Each movement of time redraws the prompt, and the test reads the lines of the last redraw. Mill shows a new line only after 250 ms. `InMemoryTaskEvaluator` gains the calls that Mill's evaluation makes on the prompt: it unpauses it, sets the header and a line for each running task, and clears every line at its end. Without that clear, no test could show that the line outlives the first evaluation.
+`PromptLogger` passes every write through a pipe, which a thread of its own empties. The pipe is empty before the text has arrived in the stream that `MillsConsole` records, so an empty pipe does not show that a step has finished. `MillsConsole` therefore writes a marker after each step, waits until the marker arrives in that stream, and leaves the marker out of what the test reads. It closes the `PromptLogger` after each test, which ends that thread. Each movement of time redraws the prompt, and the test reads the lines of the last redraw. Mill shows a new line only after 250 ms.
+
+`InMemoryTaskEvaluator` gains the calls that Mill's evaluation makes on the prompt: it unpauses the prompt, sets the header and a line for each running task, and clears every line as the evaluation ends. Without that clear, no test could show that the line outlives the first evaluation.
 
 **The journey test** (`SPECIFICATION.md` § Journeys, J-001) and the scenarios in `SPECIFICATION-SCENARIOS-COUNTS-LINE.md` and `SPECIFICATION-SCENARIOS-PROGRESS-OUTPUT.md` run in process, at the locations given there. The journey test, `ProgressOutputSpec`, `TerseProgressSpec`, S-039 to S-042 and S-050 use `InMemoryBuild`. The other scenarios in the plugin use the build that their suite uses now. S-039 to S-042 and S-050 use a file whose writes fail from a moment that the test chooses.
 
@@ -260,11 +272,17 @@ The time in this table is not the clock that the consolidation reads, because a 
 2. a progress file, on the timeline of J-002;
 3. a terse file, on the sequence of J-003.
 
-Each drives `ProgressOutput` and its real writer with the library's builders and `SuiteEventLog`. The only stand-ins are the time and the `Writer`, which records each text with the time at which it was written. Each test asserts the whole record: when the `Writer` was used, the text that it received, and that it received nothing else. The `Writer` of the first two tests must receive each line at the time that the journey gives, and nothing between those times. Where the journey says that a line is written at once, the time is that of the next tick, at most 100 ms later. The final counts do not wait for a tick, because the end writes them. In the first test, human-readable output follows progress output, so the end writes nothing, and the last text that the `Writer` receives is the line at 35 seconds. J-003 has no times, so the third test gives each event a tick of its own, except that the two successes share one. Each text that its `Writer` receives is then `..`, `F` and `AR`. The journey test covers the sequence of the progress line, the fourth kind of output.
+Each test drives `ProgressOutput` and its real writer with the library's builders and `SuiteEventLog`. The only stand-ins are the time and the `Writer`, which records each text with the time at which it was written. Each test asserts the whole record: when the `Writer` was used, the text that it received, and that it received nothing else.
+
+- **The first two tests.** The `Writer` must receive each line at the time that the journey gives, and nothing between those times. Where the journey says that a line is written at once, the time is that of the next tick, at most 100 ms later. The final counts do not wait for a tick, because the end writes them.
+- **The end of the first test.** Human-readable output follows progress output, so the end writes nothing, and the last text that the `Writer` receives is the line at 35 seconds.
+- **The third test.** J-003 has no times, so the test gives each event a tick of its own, except that the two successes share one tick. The `Writer` must receive three texts: `..`, `F` and `AR`.
+
+The journey test covers the sequence of the progress line, the fourth kind of output.
 
 **Other programmer tests**, for what no scenario names:
 
-- `SummaryCountsSpec` becomes `SuiteAndTestCountsSpec`, and keeps its cases on scopes, nested suites and several runs. It gains a test class whose suite is still being built, a nested suite that has not started, and a module without a matched test.
+- `SummaryCountsSpec` becomes `SuiteAndTestCountsSpec`, and keeps its cases on scopes, nested suites and several runs. It gains cases for a test class whose suite is still being built, a nested suite that has not started, and a module without a matched test.
 - `TerseResultsSpec` (library): an ignored test that has no event, the same test in a module in which no test matched, a test that runs twice, a run that reports its abort while suites are open, and the order of results that share a state.
 - `ModuleResultStateBuilderSpec`: the two new facts, before and after the workers end, and after the module ends as *not run*. It also tests that a read after each kind of write gives the new state, and not the one that was kept.
 - `ProgressOutputTicksSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): a slow look, which makes the gap longer and does not bring two lines closer together than the interval; an error that a look throws, which the command reports after the other outputs are written; and *close* after an error that escapes, which removes the progress line.
@@ -272,13 +290,13 @@ Each drives `ProgressOutput` and its real writer with the library's builders and
 
 **Each seam** has a test that crosses it. The journey test crosses all of them except real time and the real file system.
 
-**Out of process.** The feature adds no Mill run. An existing scenario of `ScalatestTestOutputFilesSpec` (`mill-plugin/plugin/integration/src/org/scalatest/mill/`) also gives an `-fP` and an `-fPt`. It asserts that the progress file has a line between the discovery message and the final counts, which only a real tick can write, and that the terse file has one character for each test.
+**Out of process.** The feature does not add a Mill run. An existing scenario of `ScalatestTestOutputFilesSpec` (`mill-plugin/plugin/integration/src/org/scalatest/mill/`) also gives an `-fP` and an `-fPt`. It asserts that the progress file has a line between the discovery message and the final counts, which only a real tick can write, and that the terse file has one character for each test.
 
-**What only a real terminal can show** is checked by hand: that Mill finds the terminal's width through its client, that the line changes in place, and that nothing of it stays on the screen or in the scrollback. The check is one run of several seconds in each of Windows Terminal and a Linux terminal, and one with the output sent to a file. The testkit has no terminal and always passes `--ticker false`, so no automated test reaches this. The research observed the same route on both systems with a prototype. macOS and IntelliJ's terminal remain unchecked.
+**What only a real terminal can show** is checked by hand: that Mill finds the terminal's width through its client, that the line changes in place, and that nothing of it stays on the screen or in the scrollback. The check is one run of several seconds in each of Windows Terminal and a Linux terminal, and one with the output sent to a file. The testkit has no terminal and always passes `--ticker false`, so no automated test can make this check. The research observed the same route on Windows and on Linux with a prototype. macOS and IntelliJ's terminal remain unchecked.
 
 **Existing tests that change**, other than those that `SPECIFICATION-COVERAGE.md` removes or renames and the scenarios replace:
 
-- Every test that gives no `-o` and compares the whole console gives `-oH`, because the default now starts with the discovery message, and ends with zero counts where no tests run. `MillCommandResult.isSummaryLine` (`plugin.integration`) matches every counts line, so it must take the last one.
+- Every test that gives no `-o` and compares the whole console gives `-oH`, because the default output now starts with the discovery message, and ends with counts of zero where *no tests run at all*. `MillCommandResult` (`plugin.integration`) finds the summary line with `isSummaryLine`, which matches every counts line, so `MillCommandResult` must take the last match.
 - Every test that asserts the old summary line, in the library and in the plugin, has the new text.
 - A library test that asserts the summary line of a consolidation that has not ended must end the module and the consolidation first. The line otherwise has a `+`. `ConsolidatedRuns.stateOfRunFrom` gives such a state.
 - `FileResultWriterSpec` becomes `FileOutputSpec`. It gains a progress file that cannot be created although its parent is a folder, which `FileHandles.clear` does not detect.

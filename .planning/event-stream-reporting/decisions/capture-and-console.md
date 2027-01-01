@@ -84,8 +84,8 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Alternatives**
 
-- `Task.log.ticker` alone needs only public API, but each nested evaluation ends by clearing every prompt line, and `scalatest/test` runs two: its checks, then the tests.
-- `ticker` on the log of each module's test task needs only public API, but repeats the counts on the line of every running module and shows none until a module's tests start.
+- `Task.log.ticker` alone needs only public API, but each nested evaluation ends by clearing every prompt line, and `scalatest/test` runs two nested evaluations: its checks, then the tests.
+- `ticker` on the log of each module's test task needs only public API, but repeats the counts on the line of every running module and does not show any counts until a module's tests start.
 - Putting the counts in Mill's header leaves them less room, because Mill's own text shares that line.
 - A counts line rewritten with a carriage return while Mill's prompt is live is erased each time Mill redraws the prompt.
 - A stream of single characters written while Mill's prompt is live is erased each time Mill redraws the prompt.

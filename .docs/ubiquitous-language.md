@@ -45,7 +45,7 @@ The test classes that a module's test manifest names. A planned test class need 
 _Avoid_: Expected classes
 
 **Waiting test class**:
-A planned test class that no run of its module has started on or reported as a suite, while the module's workers, the module and the consolidation have not ended. Once one of them has ended, the class is either *not run* or left out.
+A planned test class that no run of its module has started on or reported as a suite, while the module's workers, the module and the consolidation have not ended. Once any of these has ended, the class is either *not run* or left out.
 _Avoid_: Pending class, queued class, unclaimed class
 
 **Assigned test classes**:
@@ -153,7 +153,7 @@ The line that gives how many suites and tests are expected to run, how many of e
 _Avoid_: Status line, totals
 
 **Progress line**:
-The one line that progress output updates in place on a console where Mill redraws its prompt. It shows the latest counts line or, before there are counts, that suites are being discovered.
+The one line that progress output updates in place on a console where Mill redraws its prompt. It shows the latest counts line or, before there are counts, a message that suites are being discovered.
 _Avoid_: Prompt line, status line
 _Context_: The console; not a counts line that progress output adds to a file or to a console that cannot redraw
 

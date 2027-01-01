@@ -174,7 +174,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Failing before any test starts on every unsupported Mill release, as `../SPECIFICATION.md` R-167 does for an unsupported test module, blocks every Mill upgrade until a release of the fork lists the new one.
 - Failing whenever Mill loads a build that uses the plugin on an unsupported Mill release stops every `mill` command of that build, Mill's own test tasks and IDE and BSP import included, until a release of the fork lists that Mill release.
 - A runtime check for the Mill internals `scalatest/test` needs cannot show that R-044 and R-089 hold, since a Mill change can break them without a runtime failure.
-- Writing the warning as terse progress starts puts text in the file that is not the character of a result, which `../SPECIFICATION.md` R-198 rules out.
+- Writing the warning at the start of terse progress puts text in the file that is not the character of a result, which `../SPECIFICATION.md` R-198 rules out.
 
 **Reasoning** The warning tells a reader of the output that its guarantees do not hold there. No other requirement can be guaranteed there, since any of them may fail silently or loudly when a Mill internal it depends on changes, and integration tests have not run on that release.
 
