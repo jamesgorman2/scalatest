@@ -14,6 +14,7 @@ import org.scalatest.mill.output.lines.PlainTextDecoder
 import org.scalatest.mill.output.tasks.TaskLabel
 import org.scalatest.mill.output.tasks.TaskOutputNodes
 import scala.collection.mutable
+import scala.util.Using
 
 /**
  * An evaluation of `scalatest/test`, with the check and the run it nests. It holds each write that a test gives it, then
@@ -24,7 +25,7 @@ import scala.collection.mutable
  */
 private[mill] final class EvaluationOfScalatestTest(selected: Seq[ModuleName], tasks: InMemoryTaskGraph, debugOutput: Boolean) {
 
-  private val console = new MillsConsole(debugOutput)
+  private val console = new MillsConsole(debugOutput = debugOutput)
 
   private val consolidation = SelectedModulesConsolidation.start(selected)
 
@@ -60,12 +61,14 @@ private[mill] final class EvaluationOfScalatestTest(selected: Seq[ModuleName], t
   // Mill replaces `System.out` and `System.err` for its whole JVM with proxies to each thread's `SystemStreams.current`,
   // so a capture that replaced `System.out` would also capture other tasks on the same command line.
   private lazy val consolidated: ConsolidatedTestResultState =
-    SystemStreamsUtils.withTopLevelSystemStreamProxy {
-      SystemStreamsUtils.withStreams(console.streams) {
-        new OutputCapture(console.log, StandardCharsets.UTF_8).root(consolidation)(_ => writesWhileTheConsolidationIsOpen.foreach(_()))
-        consolidation.end()
-        writesAfterTheConsolidationEnds.foreach(_())
-        consolidation.state
+    Using.resource(console) { _ =>
+      SystemStreamsUtils.withTopLevelSystemStreamProxy {
+        SystemStreamsUtils.withStreams(console.streams) {
+          new OutputCapture(console.log, StandardCharsets.UTF_8).root(consolidation)(_ => writesWhileTheConsolidationIsOpen.foreach(_()))
+          consolidation.end()
+          writesAfterTheConsolidationEnds.foreach(_())
+          consolidation.state
+        }
       }
     }
 

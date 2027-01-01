@@ -19,17 +19,18 @@ import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.MillsConsole
+import org.scalatest.mill.OpensMillsConsoles
 import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.modules.ModuleTasks
 import org.scalatest.mill.output.tasks.TaskLabel
 
-final class OutputCaptureSpec extends AnyFreeSpec with should.Matchers {
+final class OutputCaptureSpec extends AnyFreeSpec with should.Matchers with OpensMillsConsoles {
 
   private val appTest: ModuleName = ModuleName("app.test")
 
   private final class CaptureUnderTest(charset: Charset = StandardCharsets.UTF_8) {
 
-    val console: MillsConsole = new MillsConsole
+    val console: MillsConsole = openConsole()
 
     private val consolidation = SelectedModulesConsolidation.start(Seq(appTest))
 
@@ -85,7 +86,7 @@ final class OutputCaptureSpec extends AnyFreeSpec with should.Matchers {
 
   /** What is captured against the root when `root` returns, where its body ends while another thread is making `write`. */
   private def capturedOnReturnDuring(write: (ModuleTasks => Logger) => Unit): Option[Seq[CapturedIO]] = {
-    val console = new MillsConsole
+    val console = openConsole()
     val consolidation = new ConsolidationHoldingItsFirstLine(SelectedModulesConsolidation.start(Seq(appTest)))
     @volatile var capturedOnReturn = Option.empty[Seq[CapturedIO]]
     val command = startThread {

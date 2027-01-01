@@ -22,7 +22,7 @@ import org.scalatest.mill.InMemoryBuild
 import org.scalatest.mill.InMemoryTestClass
 import org.scalatest.mill.InMemoryTestModule
 import org.scalatest.mill.JsonOutputRoot
-import org.scalatest.mill.MillsConsole
+import org.scalatest.mill.OpensMillsConsoles
 import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
 import org.scalatest.mill.SampleSuite
@@ -31,6 +31,7 @@ import org.scalatest.mill.SampleTestName
 import org.scalatest.mill.Scalatest
 import org.scalatest.mill.SteppedTickScheduler
 import org.scalatest.mill.TemporaryFolder
+import org.scalatest.mill.Terminal
 import org.scalatest.mill.arguments.ConsoleOutputArgument
 import org.scalatest.mill.arguments.ConsolidationArguments
 import org.scalatest.mill.arguments.ConsolidationReporterArgument
@@ -40,12 +41,12 @@ import org.scalatest.mill.evaluation.MillTaskEvaluator
 import org.scalatest.mill.evaluation.TaskEvaluator
 import org.scalatest.mill.modules.MillModuleResolver
 import org.scalatest.mill.modules.SelectedModule
-import org.scalatest.mill.output.OutputCapture
 import org.scalatest.mill.output.ProgressOutput
 import org.scalatest.mill.output.files.FileWriter
+import scala.concurrent.duration.DurationInt
 import scala.util.Try
 
-final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
+final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers with OpensMillsConsoles {
 
   "scalatest/test" - {
     "if the tests of one of two modules fail" - {
@@ -136,13 +137,14 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       "drops a line that a task writes afterwards, without throwing" in {
         SampleBuild.within(new BuildWhoseCoreTestsCompileThrows(_, new OutOfMemoryError("Java heap space"))) { build =>
           build.withEvaluator() { evaluator =>
-            val console = new MillsConsole
+            val console = openConsole()
             val command = new ScalatestCommand(
               buildTool = BuildTool("Mill", "1.3.1"),
               createModuleResolver = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
               taskEvaluator = new MillTaskEvaluator(evaluator),
               now = () => Instant.now(),
-              outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
+              log = console.log,
+              charset = StandardCharsets.UTF_8,
               workspaceRoot = build.workspace,
               moduleTestOutputRoot = os.temp.dir(dir = build.workspace, deleteOnExit = false),
               tickScheduler = new SteppedTickScheduler,
@@ -168,7 +170,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
           build.runChecks()
           build.startFirstTestClass(ModuleName("core.test"))
           build.breakFile(progressFile)
-          build.tickScheduler.advance(ProgressOutput.shortestGap)
+          build.advance(ProgressOutput.shortestGap)
 
           build.finish().result shouldBe Left("scalatest/test: no tests matched -n samples.Slow in any selected module")
           build.hasWritten(progressFile) shouldBe false
@@ -182,7 +184,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
           build.startScalatestTest("core.test", "-oHPw", "-fJ", "report.json")
           build.runChecks()
           build.tickScheduler.throwOnNextRead(new LinkageError("no such method"))
-          build.tickScheduler.advance(ProgressOutput.shortestGap)
+          build.advance(ProgressOutput.shortestGap)
 
           the[LinkageError] thrownBy build.finish() should have message "no such method"
           build.stdoutLines.last shouldBe "Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded"
@@ -207,15 +209,17 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
     }
 
     "if an error escapes while progress output is running" - {
-      "stops progress output" in {
+      "stops progress output, and removes the progress line" in {
         TemporaryFolder.within("scalatest-command-") { workspace =>
+          val console = openConsole(Terminal.live)
           val tickScheduler = new SteppedTickScheduler
           val command = new ScalatestCommand(
             buildTool = BuildTool("Mill", "1.3.1"),
             createModuleResolver = _ => _ => Right(Nil),
             taskEvaluator = new ThrowingTaskEvaluator(new LinkageError("no such method")),
             now = () => Instant.EPOCH,
-            outputCapture = new OutputCapture(new MillsConsole().log, StandardCharsets.UTF_8),
+            log = console.log,
+            charset = StandardCharsets.UTF_8,
             workspaceRoot = workspace,
             moduleTestOutputRoot = workspace,
             tickScheduler = tickScheduler,
@@ -226,8 +230,10 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             moduleSelectorArguments = Seq(ModuleSelectorArgument("core.test"))
           )
 
-          a[LinkageError] should be thrownBy command.run(arguments, Arguments.Parsed())
+          a[LinkageError] should be thrownBy console.whileScalatestTestRuns(command.run(arguments, Arguments.Parsed()))
           tickScheduler.isTicking shouldBe false
+          console.advance(1.second)
+          console.promptLines.mkString should not include "Discovering Suites to run..."
         }
       }
     }

@@ -43,6 +43,7 @@ private[mill] final case class ConsolidationArguments(
    * throws.
    *
    * @param stdout        write to Mill's console
+   * @param progressLine  the line of Mill's prompt that progress output updates, if the console can redraw it
    * @param workspaceRoot the directory that a relative output file path resolves against
    * @param tickScheduler gives progress output the time, and runs its ticks
    * @param openFile      create and open a new file at the path
@@ -50,6 +51,7 @@ private[mill] final case class ConsolidationArguments(
    */
   def writers(
     stdout:        Writer,
+    progressLine:  Option[ProgressLine],
     workspaceRoot: os.Path,
     tickScheduler: TickScheduler,
     openFile:      os.Path => BufferedWriter,
@@ -59,15 +61,16 @@ private[mill] final case class ConsolidationArguments(
         consoleOutputArgument
           .getOrElse(ConsoleOutputArgument.default)
           .reporter
-          .toWriters(stdout, ConsolidationArguments.consoleInterval, () => tickScheduler.now)
+          .toWriters(stdout, progressLine, ConsolidationArguments.consoleInterval, () => tickScheduler.now)
       val files = fileOutputs.map { (reporter, path) =>
         val fileWriter = new FileWriter(path, openFile)
-        val (progressWriter, resultWriter) = reporter.toWriters(fileWriter, ConsolidationArguments.fileInterval, () => tickScheduler.now)
+        val (progressWriter, resultWriter) =
+          reporter.toWriters(fileWriter, progressLine = None, ConsolidationArguments.fileInterval, () => tickScheduler.now)
         new FileOutput(fileWriter, progressWriter, resultWriter)
       }
       (
         FileHandles(files),
-        new ProgressOutput(files, otherWriters = consoleProgressWriter.toSeq, tickScheduler),
+        new ProgressOutput(files, otherWriters = consoleProgressWriter.toSeq, progressLine, tickScheduler),
         ResultWriters(files, stdout = consoleResultWriter),
       )
     }

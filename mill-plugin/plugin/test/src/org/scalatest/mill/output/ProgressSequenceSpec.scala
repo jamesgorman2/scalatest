@@ -42,6 +42,7 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
         new ProgressOutput(
           files = Nil,
           otherWriters = Seq(new CountsLines(console, interval = 10.seconds, () => tickScheduler.now, coloured = false, humanReadableOutputFollows = true)),
+          progressLine = None,
           tickScheduler
         )
       )
@@ -69,6 +70,7 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
         new ProgressOutput(
           files = Seq(InMemoryProgressFile.writingTo(file, interval = 1.second, tickScheduler)),
           otherWriters = Nil,
+          progressLine = None,
           tickScheduler
         )
       )

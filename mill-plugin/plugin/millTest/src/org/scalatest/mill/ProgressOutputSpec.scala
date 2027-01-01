@@ -23,12 +23,14 @@ import scala.concurrent.duration.FiniteDuration
 final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
 
   /**
-   * @param interval  the shortest time between two counts lines
+   * @param terminal  where the console output goes
+   * @param interval  the shortest time between two counts lines, or between two changes of the progress line
    * @param arguments the arguments that choose the output, given its reporter and characters
    * @param textOf    the lines of the output, with any colour
    */
   private final case class Output(
       name: String,
+      terminal: Terminal,
       interval: FiniteDuration,
       arguments: String => Seq[String],
       textOf: InMemoryBuild => Seq[String]
@@ -63,12 +65,31 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
   private val progressFilePath: os.SubPath = os.sub / "progress.txt"
 
-  private val console: Output = Output("a console that cannot redraw", interval = 10.seconds, reporter => Seq(s"-o$reporter"), _.stdoutLines)
+  private val console: Output =
+    Output("a console that cannot redraw", Terminal.withTickerOff, interval = 10.seconds, reporter => Seq(s"-o$reporter"), _.stdoutLines)
+
+  private val liveConsole: Output =
+    Output(
+      "a console that can redraw",
+      Terminal.live,
+      interval = ProgressOutput.shortestGap,
+      reporter => Seq(s"-o$reporter"),
+      build => build.stdoutLines ++ build.progressLines
+    )
 
   private val progressFile: Output =
-    Output("a progress file", interval = 1.second, reporter => Seq(s"-f$reporter", progressFilePath.toString), _.linesOf(progressFilePath))
+    Output(
+      "a progress file",
+      // A file gains whole lines, even where the console can redraw.
+      Terminal.live,
+      interval = 1.second,
+      reporter => Seq(s"-f$reporter", progressFilePath.toString),
+      _.linesOf(progressFilePath)
+    )
 
   private val outputsThatCannotRedraw: Seq[Output] = Seq(console, progressFile)
+
+  private val outputsThatShowCounts: Seq[Output] = outputsThatCannotRedraw :+ liveConsole
 
   private val noTestMatches: EvaluationWithoutTests =
     EvaluationWithoutTests(
@@ -108,9 +129,20 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
   /** Runs `scalatest/test` on one module, whose only suite has started. */
   private def withRunningSuite(output: Output, testCount: Int, reporter: String = "P")(test: (InMemoryBuild, InMemoryTestWorker) => Unit): Unit =
-    InMemoryBuild.within(moduleWithTests(core, testCount)) { build =>
+    InMemoryBuild.withinTerminal(output.terminal)(moduleWithTests(core, testCount)) { build =>
       test(build, runScalatestTestUntilFirstSuiteStarts(build, output.arguments(reporter)*))
     }
+
+  /** Runs the checks of two modules. The first has 12 test classes, which are not yet known. */
+  private def withWaitingTestClasses(output: Output)(test: InMemoryBuild => Unit): Unit = {
+    val twelveTestClasses = (1 to 12).map(number => InMemoryTestClass.withOneTest(TestClassName(s"samples.Suite$number")))
+    val modules = Seq(InMemoryTestModule(core, forkGroups = Seq(twelveTestClasses)), moduleWithTests(app, testCount = 1))
+    InMemoryBuild.withinTerminal(output.terminal)(modules*) { build =>
+      build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments("P")*)
+      build.runChecks()
+      test(build)
+    }
+  }
 
   private def runScalatestTestUntilFirstSuiteStarts(build: InMemoryBuild, arguments: String*): InMemoryTestWorker = {
     build.startScalatestTest(core.value +: arguments*)
@@ -120,26 +152,71 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
   private def succeedNextTests(worker: InMemoryTestWorker, count: Int): Unit = (1 to count).foreach(_ => worker.succeed(worker.startNextTest()))
 
-  private def advanceToNextTick(build: InMemoryBuild): Unit = build.tickScheduler.advance(ProgressOutput.shortestGap)
+  private def advanceToNextTick(build: InMemoryBuild): Unit = build.advance(ProgressOutput.shortestGap)
 
   /**
    * Moves the time forward by `duration`, but does not run the tick that is due at its end. That tick then sees what the test
    * does next.
    */
   private def advanceWithoutLastTick(build: InMemoryBuild, duration: FiniteDuration): Unit = {
-    build.tickScheduler.advance(duration - ProgressOutput.shortestGap)
+    build.advance(duration - ProgressOutput.shortestGap)
     build.tickScheduler.spend(ProgressOutput.shortestGap)
   }
 
-  private def runDueTick(build: InMemoryBuild): Unit = build.tickScheduler.advance(Duration.Zero)
+  private def runDueTick(build: InMemoryBuild): Unit = build.advance(Duration.Zero)
 
   /** The output gains a line with the latest counts at the next tick, and then `ago` passes. */
   private def gainCountsLine(build: InMemoryBuild, ago: FiniteDuration): Unit = {
     advanceToNextTick(build)
-    build.tickScheduler.advance(ago)
+    build.advance(ago)
+  }
+
+  /** The only suite has started, and none of its 2 tests has ended. */
+  private def givenTheProgressLineShowsNoTestEnded(keyword: String => Unit, build: InMemoryBuild): Unit = {
+    keyword("the progress line shows `Suites: 0/1. Tests: 0/2`")
+    build.showPromptChanges()
+  }
+
+  private def whenATestSucceeds(worker: InMemoryTestWorker): Unit = {
+    When("a test succeeds")
+    succeedNextTests(worker, 1)
+  }
+
+  private def thenTheSameLineShouldShowOneSuccess(build: InMemoryBuild): Unit = {
+    Then("the same line should show `Suites: 0/1. Tests: 1/2: 1 succeeded`")
+    advanceToNextTick(build)
+    build.progressLines shouldBe Seq("Suites: 0/1. Tests: 1/2: 1 succeeded")
   }
 
   Feature("Progress output") {
+
+    Rule("A console that can redraw shows the latest counts in one line") {
+
+      Scenario("The progress line changes in place") {
+        withRunningSuite(liveConsole, testCount = 2) { (build, worker) =>
+          givenTheProgressLineShowsNoTestEnded(Given, build)
+          whenATestSucceeds(worker)
+          thenTheSameLineShouldShowOneSuccess(build)
+        }
+      }
+
+      Scenario("Mill's own progress stays on the console") {
+        withRunningSuite(liveConsole, testCount = 2) { (build, worker) =>
+          // Nothing to do: the prompt of this terminal has room for 12 lines below Mill's header.
+          Given("the terminal has room for Mill's header, the progress line and a line for each task that is running")
+
+          givenTheProgressLineShowsNoTestEnded(And, build)
+          whenATestSucceeds(worker)
+          advanceToNextTick(build)
+
+          Then("the console should still show Mill's header")
+          build.promptLines.head should include("mill scalatest/test")
+
+          And("the console should still show Mill's line for each task that is running")
+          exactly(1, build.promptLines) should include(build.selectedModule(core).testRun.toString)
+        }
+      }
+    }
 
     Rule("An output that cannot redraw gains a line when the counts change, at most once in each interval") {
 
@@ -163,6 +240,26 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         }
       }
 
+      Seq(
+        "the console's output sent to a file" -> Terminal.withoutKnownWidth,
+        "Mill's ticker turned off at a terminal" -> Terminal.withTickerOff
+      ).foreach { (setting, terminal) =>
+        Scenario(s"A console that Mill cannot redraw gains a new line: $setting") {
+          withRunningSuite(console.copy(terminal = terminal), testCount = 9) { (build, worker) =>
+            Given(s"Priya is running the tests with $setting")
+
+            And("the console gained the line `Suites: 0/1. Tests: 1/9: 1 succeeded` 10 seconds ago")
+            succeedNextTests(worker, 1)
+            gainCountsLine(build, ago = 10.seconds)
+
+            whenATestSucceeds(worker)
+
+            Then("the console should gain the line `Suites: 0/1. Tests: 2/9: 2 succeeded`")
+            console.linesGainedDuring(build)(advanceToNextTick(build)) shouldBe Seq("Suites: 0/1. Tests: 2/9: 2 succeeded")
+          }
+        }
+      }
+
       outputsThatCannotRedraw.foreach { output =>
         Scenario(s"A change within the interval waits for the interval to end: ${ output.name }") {
           withRunningSuite(output, testCount = 9) { (build, worker) =>
@@ -175,7 +272,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
             Then(s"${ output.name } should not gain a line until ${ output.interval } after that line")
             val restOfInterval = output.interval - output.mostOfInterval
-            output.linesGainedDuring(build)(build.tickScheduler.advance(restOfInterval - ProgressOutput.shortestGap)) shouldBe empty
+            output.linesGainedDuring(build)(build.advance(restOfInterval - ProgressOutput.shortestGap)) shouldBe empty
             output.linesGainedDuring(build)(advanceToNextTick(build)) should have size 1
           }
         }
@@ -191,12 +288,12 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
             val linesGained = output.linesGainedDuring(build) {
               And("3 more tests have succeeded since that line")
               (1 to 3).foreach { _ =>
-                build.tickScheduler.advance(output.interval / 10)
+                build.advance(output.interval / 10)
                 succeedNextTests(worker, 1)
               }
 
               When(s"${ output.interval } has passed since that line")
-              build.tickScheduler.advance(output.interval * 7 / 10)
+              build.advance(output.interval * 7 / 10)
             }
 
             Then(s"${ output.name } should gain only the line `Suites: 0/1. Tests: 4/9: 4 succeeded`")
@@ -212,7 +309,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
             advanceToNextTick(build)
 
             When(s"${ output.interval } has passed since that line")
-            val linesGained = output.linesGainedDuring(build)(build.tickScheduler.advance(output.interval))
+            val linesGained = output.linesGainedDuring(build)(build.advance(output.interval))
 
             Then(s"${ output.name } should not gain a line")
             linesGained shouldBe empty
@@ -223,9 +320,9 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
     Rule("Progress output says that suites are being discovered until the first module's test classes are known") {
 
-      outputsThatCannotRedraw.foreach { output =>
+      outputsThatShowCounts.foreach { output =>
         Scenario(s"Progress output starts with the discovery message: ${ output.name }") {
-          InMemoryBuild.within(moduleWithTests(core, testCount = 1), moduleWithTests(app, testCount = 1)) { build =>
+          InMemoryBuild.withinTerminal(output.terminal)(moduleWithTests(core, testCount = 1), moduleWithTests(app, testCount = 1)) { build =>
             // Nothing to do: a module's test classes become known only when the test runs the task of its tests.
             Given("the test classes of every selected module are unknown")
 
@@ -233,6 +330,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
             build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments("P")*)
 
             Then(s"${ output.name } should show `$discoveryMessage`")
+            build.showPromptChanges()
             output.linesOn(build) should contain(discoveryMessage)
           }
         }
@@ -240,11 +338,8 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
       outputsThatCannotRedraw.foreach { output =>
         Scenario(s"The first counts follow the discovery message without waiting for the interval to end: ${ output.name }") {
-          val twelveTestClasses = (1 to 12).map(number => InMemoryTestClass.withOneTest(TestClassName(s"samples.Suite$number")))
-          InMemoryBuild.within(InMemoryTestModule(core, forkGroups = Seq(twelveTestClasses)), moduleWithTests(app, testCount = 1)) { build =>
+          withWaitingTestClasses(output) { build =>
             Given(s"${ output.name } gained the line `$discoveryMessage` ${ output.mostOfInterval } ago")
-            build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments("P")*)
-            build.runChecks()
             advanceWithoutLastTick(build, output.mostOfInterval)
 
             When("the 12 test classes of the first of 2 modules become known")
@@ -253,6 +348,20 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
             Then(s"${ output.name } should gain the line `Suites: 0/12+. Tests: 0/0+` at once")
             output.linesGainedDuring(build)(runDueTick(build)) shouldBe Seq("Suites: 0/12+. Tests: 0/0+")
           }
+        }
+      }
+
+      Scenario("The first counts replace the discovery message on a console that can redraw") {
+        withWaitingTestClasses(liveConsole) { build =>
+          Given(s"the progress line shows `$discoveryMessage`")
+          build.showPromptChanges()
+
+          When("the 12 test classes of the first of 2 modules become known")
+          build.launchTestWorkers(core)
+
+          Then("the same line should show `Suites: 0/12+. Tests: 0/0+`")
+          advanceToNextTick(build)
+          build.progressLines shouldBe Seq("Suites: 0/12+. Tests: 0/0+")
         }
       }
     }
@@ -284,7 +393,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
     Rule("The end of the last module adds a counts line only where no human-readable output follows") {
 
-      outputsThatCannotRedraw.foreach { output =>
+      outputsThatShowCounts.foreach { output =>
         Scenario(s"Progress output alone ends with the final counts: ${ output.name }") {
           withRunningSuite(output, testCount = 2) { (build, worker) =>
             Given(s"Priya is running the tests with progress output alone on ${ output.name }")
@@ -345,6 +454,22 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
           }
         }
       }
+
+      Scenario("The human-readable output takes the place of the progress line") {
+        withRunningSuite(liveConsole, testCount = 2, reporter = "HP") { (build, _) =>
+          Given("Priya is running the tests with progress and human-readable output on a console that can redraw")
+          build.showPromptChanges()
+
+          When("the last module ends")
+          build.finish()
+
+          Then("the progress line should be gone")
+          build.progressLines shouldBe empty
+
+          And("the console should show the human-readable output")
+          liveConsole.linesOn(build) should contain("[core.test]")
+        }
+      }
     }
 
     Rule("Progress output ends with counts of zero when no tests run at all") {
@@ -353,10 +478,12 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         ("progress output alone", "P", console, moduleCannotBeRun),
         ("progress output alone", "P", progressFile, noTestMatches),
         ("progress and human-readable output", "HP", console, noTestMatches),
-        ("progress and human-readable output", "HP", progressFile, moduleCannotBeRun)
+        ("progress and human-readable output", "HP", progressFile, moduleCannotBeRun),
+        ("progress output alone", "P", liveConsole, noTestMatches),
+        ("progress and human-readable output", "HP", liveConsole, moduleCannotBeRun)
       ).foreach { (chosen, reporter, output, evaluation) =>
         Scenario(s"Counts of zero end progress output when no tests run at all: $chosen, ${ output.name }, ${ evaluation.reason }") {
-          InMemoryBuild.within(evaluation.modules*) { build =>
+          InMemoryBuild.withinTerminal(output.terminal)(evaluation.modules*) { build =>
             Given(s"Priya is running the tests with $chosen on ${ output.name }")
             build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments(reporter) ++ evaluation.testArguments*)
 
@@ -391,6 +518,15 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
           And("the console should then show the human-readable output")
           console.linesGainedDuring(build)(build.finish()) should contain("[core.test]")
+        }
+      }
+
+      Scenario("A filtering character does not change the counts") {
+        withRunningSuite(liveConsole, testCount = 2, reporter = "HPc") { (build, worker) =>
+          Given("Priya is running the tests with `-oHPc`, which omits succeeded tests")
+          givenTheProgressLineShowsNoTestEnded(And, build)
+          whenATestSucceeds(worker)
+          thenTheSameLineShouldShowOneSuccess(build)
         }
       }
 

@@ -14,8 +14,9 @@ import org.scalatest.mill.command.ScalatestCommand
 import org.scalatest.mill.evaluation.TaskName
 import org.scalatest.mill.modules.ModuleSelectorFailure
 import org.scalatest.mill.modules.SelectedModule
-import org.scalatest.mill.output.OutputCapture
 import scala.annotation.tailrec
+import scala.concurrent.duration.DurationInt
+import scala.concurrent.duration.FiniteDuration
 
 /**
  * Runs the real `ScalatestCommand` on a build of several modules, without Mill's evaluator and without a forked JVM.
@@ -23,13 +24,13 @@ import scala.annotation.tailrec
  * Nothing runs by itself. The test runs or fails each task, and controls each test worker, in the order that it chooses.
  * Each step returns after all its effects have finished.
  */
-private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Seq[InMemoryTestModule]) {
+private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: Terminal, modules: Seq[InMemoryTestModule]) {
 
   val threads: InMemoryBuildThreads = new InMemoryBuildThreads
 
   val tickScheduler: SteppedTickScheduler = new SteppedTickScheduler
 
-  private val console: MillsConsole = new MillsConsole
+  private val console: MillsConsole = new MillsConsole(terminal)
 
   private val files: BreakableFiles = new BreakableFiles
 
@@ -56,14 +57,15 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       createModuleResolver = settings => selectModules(_, settings),
       taskEvaluator = evaluator,
       now = () => Instant.EPOCH,
-      outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
+      log = console.log,
+      charset = StandardCharsets.UTF_8,
       workspaceRoot = workspace,
       moduleTestOutputRoot = outputRoot,
       tickScheduler = tickScheduler,
       openFile = files.open
     )
     threads.start("in-memory scalatest/test") {
-      val result = command.run(consolidationArguments, testArguments)
+      val result = console.whileScalatestTestRuns(command.run(consolidationArguments, testArguments))
       threads.locked { commandResult = Some(result) }
     }
     threads.awaitIdle()
@@ -72,8 +74,31 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   def selectedModule(name: ModuleName): InMemorySelectedModule =
     threads.locked(selectedModules).find(_.name == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on ${ name.value }"))
 
+  /** Moves the time forward. Each tick that falls due runs, and Mill then redraws its prompt once. */
+  def advance(duration: FiniteDuration): Unit = {
+    tickScheduler.advance(duration)
+    console.advance(duration)
+  }
+
   /** What `scalatest/test` has written to stdout until now. */
   def stdoutLines: Seq[String] = console.stdoutLines
+
+  /** The lines of Mill's live prompt as Mill last drew it, with Mill's header first. */
+  def promptLines: Seq[String] = console.promptLines
+
+  /** The text of each prompt line that is neither Mill's header nor a task's line, without colour or the line's age. */
+  def progressLines: Seq[String] =
+    HumanReadableLines
+      .withoutColourOrIndent(promptLines.drop(1))
+      .filterNot(_.matches(InMemoryBuild.taskLine))
+      .map(_.replaceFirst(InMemoryBuild.ageOfLine, ""))
+      .filter(_.nonEmpty)
+
+  /**
+   * Moves only Mill's time. Mill shows a line that is added to its prompt, and hides one that is removed, 250 ms later. After
+   * a second its header changes too, so Mill always redraws the prompt.
+   */
+  def showPromptChanges(): Unit = console.advance(1.second)
 
   /** Puts a file in the workspace, as an earlier evaluation of `scalatest/test` can leave one. */
   def addFile(file: os.SubPath, text: String): Unit = os.write(workspace / file, text)
@@ -118,6 +143,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   def finish(): CommandRun =
     threads.locked(commandResult) match {
       case Some(result) =>
+        // Mill's prompt is live again for the next task of the command line.
+        showPromptChanges()
         CommandRun(result.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
       case None =>
         val step = nextStep(_.runToEnd()).getOrElse(throw nothingLeftToRunError)
@@ -164,12 +191,18 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
 private[mill] object InMemoryBuild {
 
-  def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
+  private val taskLine: String = "[0-9]+(-[0-9]+)*\\].*"
+
+  private val ageOfLine: String = "^([0-9]+[hms])+ ?"
+
+  def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A = withinTerminal(Terminal.withTickerOff)(modules*)(test)
+
+  def withinTerminal[A](terminal: Terminal)(modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
     TemporaryFolder.within("in-memory-build-") { workspace =>
-      val build = new InMemoryBuild(workspace, modules)
+      val build = new InMemoryBuild(workspace, terminal, modules)
       // If closing the build threw a fatal error, `Using.resource` would throw that error instead of the test's failure.
       val result = resultOf(test(build))
-      InMemoryBuildThreads.throwFirst(result.left.toSeq ++ build.close())
+      InMemoryBuildThreads.throwFirst(result.left.toSeq ++ build.close() ++ resultOf(build.console.close()).left.toSeq)
       result.fold(throw _, identity)
     }
 

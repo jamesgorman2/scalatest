@@ -29,7 +29,7 @@ private[mill] final class CountsLines(
   def write(consolidation: ConsolidatedTestResultState): Unit = {
     val text = CountsLine.orDiscoveryMessage(consolidation)
     if (!lastLine.exists(_.text == text)) {
-      writer.println(text.map(_.rendered(coloured)).mkString)
+      writer.println(text.rendered(coloured))
       lastLine = Some(WrittenLine(text, writtenAt = now()))
     }
   }

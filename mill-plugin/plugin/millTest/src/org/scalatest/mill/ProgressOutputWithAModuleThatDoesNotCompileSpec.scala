@@ -19,7 +19,7 @@ final class ProgressOutputWithAModuleThatDoesNotCompileSpec extends AnyFreeSpec 
       build.fail(build.selectedModule(appTest.name).compile, "Compilation failed")
       val worker = build.startFirstTestClass(coreTest.name)
       worker.finishTestClass()
-      build.tickScheduler.advance(ProgressOutput.shortestGap)
+      build.advance(ProgressOutput.shortestGap)
       build.stdoutLines.last shouldBe "Suites: 1/1+: 1 succeeded. Tests: 2/2+: 2 succeeded"
 
       build.finish()

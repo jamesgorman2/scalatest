@@ -1,6 +1,7 @@
 package org.scalatest.mill.command
 
 import mill.api.*
+import mill.scalatest.{LivePrompt, ProgressLineLogger}
 import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.testresults.state.{BuildTool, ConsolidatedTestResultState, ConsolidatedTestResultStateBuilder, NodeResultState}
 import org.scalatest.mill.ScalatestCommandException
@@ -9,7 +10,7 @@ import org.scalatest.mill.arguments.TestArguments.testAndSuiteFilterArgs
 import org.scalatest.mill.evaluation.{MillTaskEvaluator, TaskEvaluator}
 import org.scalatest.mill.modules.{MillModuleResolver, ModuleResolver, ModuleSelectors, SelectedModule}
 import org.scalatest.mill.output.files.{FileWriter, OutputFileFailure}
-import org.scalatest.mill.output.{MonotonicTickScheduler, OutputCapture, ProgressOutput, TickScheduler}
+import org.scalatest.mill.output.{MonotonicTickScheduler, OutputCapture, ProgressLine, ProgressOutput, TickScheduler}
 import org.scalatest.mill.workers.FilesystemCase
 
 import java.io.BufferedWriter
@@ -19,6 +20,8 @@ import scala.util.Using
 
 /**
  * @param buildTool            the build tool that the consolidation names
+ * @param log                  the command's own `Task.log`
+ * @param charset              the charset of the output that is captured
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.
  * @param moduleTestOutputRoot the command's own `Task.dest`, which Mill empties before each run. The files of each
  *                             module's test workers go in a subfolder of it.
@@ -30,18 +33,26 @@ private[mill] final class ScalatestCommand(
   createModuleResolver: SelectedModule.Settings => ModuleResolver,
   taskEvaluator:        TaskEvaluator,
   now:                  () => Instant,
-  outputCapture:        OutputCapture,
+  log:                  Logger,
+  charset:              Charset,
   workspaceRoot:        os.Path,
   moduleTestOutputRoot: os.Path,
   tickScheduler:        TickScheduler,
   openFile:             os.Path => BufferedWriter,
 ) {
 
+  private val logWithProgressLine: ProgressLineLogger = new ProgressLineLogger(log)
+
+  private val outputCapture: OutputCapture = new OutputCapture(logWithProgressLine, charset)
+
+  // Where its ticker is on but it cannot redraw its prompt, Mill would print the line to stderr every 60 seconds.
+  private val progressLine: Option[ProgressLine] = Option.when(LivePrompt.isDrawnBy(log))(logWithProgressLine)
+
   def run(consolidationArguments: ConsolidationArguments, testArguments: Arguments.Parsed): Either[ScalatestCommandException, Unit] =
     for {
       _ <- consolidationArguments.validate
       (fileHandles, progressOutput, resultWriters) <-
-        consolidationArguments.writers(outputCapture.stdout, workspaceRoot, tickScheduler, openFile)
+        consolidationArguments.writers(outputCapture.stdout, progressLine, workspaceRoot, tickScheduler, openFile)
       _ <- TestArguments.validate(testArguments)
       settings = SelectedModule.Settings(
         testArguments = testArguments,
@@ -134,7 +145,8 @@ private[mill] object ScalatestCommand {
           createModuleResolver = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
           taskEvaluator = new MillTaskEvaluator(evaluator),
           now = () => Instant.now(),
-          outputCapture = new OutputCapture(ctx.log, Charset.defaultCharset()),
+          log = ctx.log,
+          charset = Charset.defaultCharset(),
           workspaceRoot = BuildCtx.workspaceRoot,
           moduleTestOutputRoot = ctx.dest,
           tickScheduler = new MonotonicTickScheduler,

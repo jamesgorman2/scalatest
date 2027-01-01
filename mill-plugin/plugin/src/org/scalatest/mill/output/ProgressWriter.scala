@@ -1,5 +1,6 @@
 package org.scalatest.mill.output
 
+import org.scalatest.consolidation.Segment
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 
 /** Writes progress to one output. [[ProgressOutput]] calls it on one thread at a time. */
@@ -15,4 +16,8 @@ private[mill] trait ProgressWriter {
 
   /** Ends the output of an evaluation in which no tests ran at all. No human-readable output follows. */
   def endWithoutResult(finalState: ConsolidatedTestResultState): Unit
+}
+
+extension (text: Vector[Segment]) {
+  private[output] def rendered(coloured: Boolean): String = text.map(_.rendered(coloured)).mkString
 }

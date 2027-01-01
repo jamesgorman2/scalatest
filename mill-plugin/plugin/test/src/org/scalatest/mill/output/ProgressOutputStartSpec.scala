@@ -35,7 +35,7 @@ final class ProgressOutputStartSpec extends AnyFreeSpec with should.Matchers {
   private def startShouldThrowAndLeaveNoFile(openFirst: os.Path => BufferedWriter, openSecond: os.Path => BufferedWriter): Unit =
     TemporaryFolder.within("progress-output") { folder =>
       val files = Seq(progressFile(folder / "first.txt", openFirst), progressFile(folder / "second.txt", openSecond))
-      val progressOutput = new ProgressOutput(files, otherWriters = Nil, tickScheduler)
+      val progressOutput = new ProgressOutput(files, otherWriters = Nil, progressLine = None, tickScheduler)
       try {
         the[OutOfMemoryError] thrownBy progressOutput.start(new CalculatorSuiteEvaluation(testCount = 1).consolidation) shouldBe fatal
         os.list(folder) shouldBe empty

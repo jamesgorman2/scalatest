@@ -44,7 +44,7 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
   }
 
   private def writeOutputs(consolidation: ConsolidationUnderTest, arguments: ConsolidationArguments, workspace: os.Path): Unit =
-    arguments.writers(new RecordingWriter, workspace, new SteppedTickScheduler, FileWriter.openNew) match {
+    arguments.writers(new RecordingWriter, progressLine = None, workspace, new SteppedTickScheduler, FileWriter.openNew) match {
       case Right((files, _, resultWriters)) =>
         try {
           resultWriters.write(consolidation.end())

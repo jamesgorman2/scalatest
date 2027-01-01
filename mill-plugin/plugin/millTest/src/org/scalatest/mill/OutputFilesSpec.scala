@@ -37,7 +37,7 @@ final class OutputFilesSpec
    */
   private def failToWriteProgress(build: InMemoryBuild): Unit = {
     build.breakFile(progressFile)
-    build.tickScheduler.advance(ProgressOutput.shortestGap)
+    build.advance(ProgressOutput.shortestGap)
   }
 
   private def progressCouldNoLongerBeWritten(keyword: String => Unit, build: InMemoryBuild): Unit = {

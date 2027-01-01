@@ -1,0 +1,59 @@
+package mill.scalatest
+
+import mill.api.Logger
+import org.scalatest.mill.output.ProgressLine
+
+/**
+ * Adds the progress line to the prompt of `log`, as a line that belongs to no task. Mill clears every line of its prompt
+ * when an evaluation ends, including a nested one, so this then adds the progress line again. Give this logger to each
+ * nested evaluation that the progress line must outlive.
+ *
+ * Its lock comes before the lock of Mill's prompt. Code that holds it takes no other lock of `scalatest/test`.
+ *
+ * This class is in `mill.scalatest` so that it can override Mill's `private[mill]` prompt.
+ */
+final class ProgressLineLogger(log: Logger) extends DelegatingLogger(log) with ProgressLine {
+
+  private val promptWithProgressLine = new ProgressLineLogger.Prompt(log.prompt)
+
+  override private[mill] val prompt: Logger.Prompt = promptWithProgressLine
+
+  def show(text: String): Unit = promptWithProgressLine.show(text)
+
+  def remove(): Unit = promptWithProgressLine.remove()
+}
+
+private object ProgressLineLogger {
+
+  // Mill sorts its prompt's lines by key, and hides the last ones on a short terminal. An empty key sorts first.
+  private val key: Seq[String] = Seq.empty
+
+  private final class Prompt(parent: Logger.Prompt) extends DelegatingPrompt(parent) {
+
+    private var latestText: Option[String] = None
+
+    def show(text: String): Unit =
+      synchronized {
+        // Mill does not show a line that it has just been given for 250 ms, so a new text must not add the line again.
+        if (latestText.isEmpty) add(text) else parent.setPromptDetail(key, text)
+        latestText = Some(text)
+      }
+
+    def remove(): Unit =
+      synchronized {
+        latestText = None
+        parent.removePromptLine(key, message = "")
+      }
+
+    override private[mill] def clearPromptStatuses(): Unit =
+      synchronized {
+        parent.clearPromptStatuses()
+        latestText.foreach(add)
+      }
+
+    private def add(text: String): Unit = {
+      parent.setPromptLine(key, keySuffix = "", message = "")
+      parent.setPromptDetail(key, text)
+    }
+  }
+}

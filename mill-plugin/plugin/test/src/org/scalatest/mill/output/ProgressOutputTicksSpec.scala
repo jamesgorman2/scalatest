@@ -31,6 +31,7 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     val progressOutput: ProgressOutput = new ProgressOutput(
       files = Nil,
       otherWriters = Seq(firstOutput, secondOutput).map(countsLinesOn),
+      progressLine = None,
       tickScheduler
     )
 
@@ -141,6 +142,7 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
     val progressOutput = new ProgressOutput(
       files = Seq(InMemoryProgressFile.writingTo(file, interval, tickScheduler)),
       otherWriters = Seq(countsLinesOn(console)),
+      progressLine = None,
       tickScheduler
     )
     progressOutput.start(evaluation.consolidation)
@@ -188,7 +190,7 @@ final class ProgressOutputTicksSpec extends AnyFreeSpec with should.Matchers {
 
   "The ticks do not start if no output has progress output" in {
     val fixture = new Fixture
-    new ProgressOutput(files = Nil, otherWriters = Nil, fixture.tickScheduler).start(fixture.evaluation.consolidation)
+    new ProgressOutput(files = Nil, otherWriters = Nil, progressLine = None, fixture.tickScheduler).start(fixture.evaluation.consolidation)
 
     fixture.tickScheduler.isTicking shouldBe false
   }

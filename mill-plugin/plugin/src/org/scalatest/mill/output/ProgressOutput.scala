@@ -16,9 +16,15 @@ import scala.concurrent.duration.{DurationInt, FiniteDuration}
  * @param files        the file of each `-f`, with or without progress output
  * @param otherWriters write to the outputs that are not files. The files are written first, so that an error in one of these
  *                     writers does not stop the files from getting the same progress.
+ * @param progressLine the progress line, if Mill can redraw the console. `close` removes it, because an error that escapes
+ *                     from the tests stops the line's own writer from ending.
  */
-private[mill] final class ProgressOutput(files: Seq[FileOutput], otherWriters: Seq[ProgressWriter], tickScheduler: TickScheduler)
-  extends AutoCloseable {
+private[mill] final class ProgressOutput(
+  files:         Seq[FileOutput],
+  otherWriters:  Seq[ProgressWriter],
+  progressLine:  Option[ProgressLine],
+  tickScheduler: TickScheduler,
+) extends AutoCloseable {
 
   private val progressFiles: Seq[FileOutput] = files.filter(_.progressWriter.nonEmpty)
 
@@ -59,7 +65,11 @@ private[mill] final class ProgressOutput(files: Seq[FileOutput], otherWriters: S
   /** Throws the first error thrown in a tick or at a writer's end, if there is one. */
   def throwKeptError(): Unit = synchronized(keptError).foreach(throw _)
 
-  override def close(): Unit = synchronized(stop())
+  override def close(): Unit =
+    synchronized {
+      stop()
+      progressLine.foreach(_.remove())
+    }
 
   private def endEachWriter(end: ProgressWriter => Unit): Unit =
     synchronized {
