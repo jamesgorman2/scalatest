@@ -214,7 +214,7 @@ Feature: Progress output
       Then the same line should show `Suites: 0/1. Tests: 1/2: 1 succeeded`
 
     Scenario Outline: S-029 Progress output has no colour where the user turns colour off
-      Given Priya turned colour off for <output>
+      Given Priya turned colour off for <output> with the formatting character `w`
       When a test fails
       Then <output> should show the failure without colour
 
