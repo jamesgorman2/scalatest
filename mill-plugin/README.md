@@ -58,6 +58,8 @@ A build names the plugin only in the `build.mill` header and in its code for its
 Suites: 2/2: 2 succeeded. Tests: 2/2: 2 succeeded
 ```
 
+If Mill has just compiled the tests, the compile's output follows the suites (§ Captured output). On Windows, a suite can appear more than once (§ How each module runs).
+
 The command fails if a test fails (§ Results and failures). To also write the JSON output to a file, add `-fJ reports/tests.json`.
 
 ## Running `scalatest/test`
@@ -81,7 +83,7 @@ Before any module's tests start, `scalatest/test` checks if it can run each sele
 - If a check finds that its module cannot run, `scalatest/test` reports an error and does not run any tests (**Errors**, below).
 - If an error stops a check before it finds the answer, such as a dependency that does not resolve, the check fails. With `--halt-on-failure`, `scalatest/test` then does not start any module's tests. Without it, the tests of every other module still run.
 
-**Errors.** If no module selector is given, `scalatest/test` fails before it deletes any file. It checks the module selectors it is given after it deletes each `-f` file (§ Output files):
+**Errors.** If no module selector is given, `scalatest/test` fails before it deletes any file. Otherwise, it deletes any file at each `-f` path (§ Output files) and then checks the module selectors. It fails on each of these errors:
 
 - A module selector resolves to no module, or to no test module. The failure names the module selector. Nothing is left at the path of any `-f`.
 - A selected test module cannot run because:
@@ -102,11 +104,11 @@ Give at most one `-o`, for stdout, and any number of `-f`, each followed by the 
 - `P` writes progress output while the tests run (§ Progress output).
 - `H` and `P` together, in either order, write progress output and then human-readable output.
 
-An `-o` may also be given alone, with no reporter or characters.
+If no `-o` is given, the console gets progress output and then human-readable output, as with `-oHP`. An `-o` alone, with no reporter or characters, writes nothing to stdout. It needs an `-f` beside it. The tests still run and decide the result.
 
 The characters after the reporter format or filter its output, as `w` and `c` do in `-fHwc <path>` (§ Formatting and filtering characters). They apply only to the output their own argument writes. Under `-oHc -fH tests.txt`, stdout omits succeeded tests and `tests.txt` keeps them. The order and repeats of the characters do not matter.
 
-If no `-o` is given, the console gets progress output and then human-readable output, as with `-oHP`. Human-readable output is written to stdout after every `-f` file. An `-o` alone beside an `-f` writes nothing to stdout, but the tests still run and decide the result.
+Human-readable output is written to stdout after every `-f` file.
 
 **Errors.**
 
@@ -127,7 +129,7 @@ Once the arguments are accepted, `scalatest/test` deletes any file already at ea
 - `-fPt <path>` writes a *terse file*, which contains one character for each result (§ Formatting and filtering characters).
 - `-fHP <path>` and `-fHPt <path>` write the same progress output, and then human-readable output to the same file.
 
-In every file except a file of JSON output, colour is written as ANSI escape codes, and lines end with the platform's line separator.
+In a file of human-readable or progress output, lines end with the platform's line separator, and colour is written as ANSI escape codes unless the argument has `w`.
 
 **Errors.**
 
@@ -136,7 +138,7 @@ In every file except a file of JSON output, colour is written as ANSI escape cod
 - Two `-f` whose paths are the same once resolved and their `.` and `..` segments removed. The failure names the path.
 - A folder, or a file that cannot be deleted, at an `-f` path. The failure names the path.
 - An `-f` path with a parent folder that is a file, such as `reports/tests.txt` where `reports` is a file. The failure names the path and that file, which is left as it was.
-- A file of an `-f` with `P` that cannot be created. `scalatest/test` fails before any test starts and before it writes any progress output. By then, it has deleted the file at each `-f` path. The failure names the path.
+- A file that cannot be created for an `-f` with `P`. The failure names the path. By then, `scalatest/test` has deleted the file at each `-f` path.
 - A file that cannot be written whole, while the tests run or once every run has ended.
   - If progress output cannot be written to a file while the tests run, the tests go on, even with `--halt-on-failure`. Nothing more is written to that file.
   - Every other output is still written, and a partly written file is deleted.
@@ -162,7 +164,7 @@ The formatting characters are:
   - These are yellow, unless they are red because of a failure: the lines of ignored tests, of pending tests and scopes, of alerts, of captured stderr, and of everything that is *not run* with the reason *halt on failure*.
   - If a suite is not run but contains a nested suite that failed, the suite's name is red. The line that shows that the suite is not run stays orange or yellow.
   - A line that counts what did not run in a suite or scope, such as `(2 tests not run)`, has the colour of what it counts.
-  - In a counts line (§ Counts line), which includes the summary line, the count of what succeeded is green, the counts of what failed or aborted are red, and the counts of canceled, ignored and pending tests are yellow. The rest of the line is cyan.
+  - In a counts line (§ Counts line), and so in the summary line, the count of what succeeded is green, the counts of what failed or aborted are red, and the counts of canceled, ignored and pending tests are yellow. The rest of the line is cyan.
 - `d` ends the line of each node that has a duration with the duration in parentheses, as ScalaTest's `-oD` does, such as `- pushes (12 milliseconds)`. Each node's `duration` in [JSON.md](JSON.md) says when the node has one. The line of an *incomplete* node (§ What did not finish or did not run) never shows a duration.
 - `t` writes *terse progress* in place of counts lines: one character for each result, all on one line.
 
@@ -179,7 +181,7 @@ The characters of terse progress are:
 | `R`       | red    | a run aborted                                                             |
 | `M`       | red    | a module has a failure attached to it, such as because it did not compile |
 
-- A terse file gains each character soon after `scalatest/test` learns of the result. It never contains counts of its own, or the message that suites are being discovered.
+- A terse file gains each character soon after `scalatest/test` learns of the result.
 - Nothing else has a character. Examples are a suite or module that failed only because of a failed test, a run that stopped, and anything that shows `*** NOT RUN ***`.
 - If a test worker dies, each suite that was running in it has an `A` before the `R` of its run. For example, the file gains `AAR` if a suite and a suite nested in it were running.
 - With `H`, the human-readable output starts on the line after the characters.
@@ -299,7 +301,7 @@ The module's suite matchers and test matchers that are not dropped apply as § T
 
 Each module's tests run in the test workers that Mill's `testForked` starts for each fork group with a test class to run. A module that does not set `testForkGrouping` has one fork group. No test worker starts for a module with no test class to run, though Mill's `testForked` runs one worker for it. Each test worker hosts at most one ScalaTest run. A module's runs are numbered from 1, by fork group, then by worker.
 
-- A module that does not set `testBatchFrameworkTasks` runs through Mill's test queue. With `testParallelism` on (the default), Mill starts a fork group's first worker, then a further worker only if a test class remains in the group's queue, up to the lesser of Mill's `--jobs` and the number of the group's test classes to run. The group's workers run in parallel. With `testParallelism` off, each fork group gets one worker, and the workers run one after another.
+- A module that does not set `testBatchFrameworkTasks` runs through Mill's test queue. With `testParallelism` on (the default), Mill starts a fork group's first worker, then a further worker only if a test class remains in the group's queue, up to the lesser of Mill's `--jobs` and the number of the group's test classes to run. The group's workers run in parallel. On Windows, Mill sometimes gives one test class to more than one of these workers. The class then runs in each of them, and the output shows and counts its suite once for each run. With `testParallelism` off, each fork group gets one worker, and the workers run one after another.
 - A module that sets `testBatchFrameworkTasks` gets one worker for each fork group, whatever its `testParallelism`. The worker is given the group's class list as `testForkGrouping` gives it, less, if suite matchers are given, the classes that none of them matches. The workers of different fork groups run in parallel.
 
 Each worker gets the environment that a worker of Mill's own `testOnly` or `testForked` would get from the same `mill` command line. If the module's `propagateEnv` is on, that is the environment of the `mill` command line that runs `scalatest/test`, not that of a running Mill daemon, overlaid by the module's `allForkEnv`. By default, `allForkEnv` contains the module's `forkEnv` and the variables Mill adds, such as `MILL_WORKSPACE_ROOT`. If `propagateEnv` is off, it is the module's `allForkEnv` alone.
@@ -322,7 +324,7 @@ If a test worker dies, its run is aborted, unless it had already aborted or stop
 
 ### Progress output
 
-Progress output shows how far the tests have got. With `t`, it is terse progress (§ Formatting and filtering characters). Otherwise it starts with the message `Discovering Suites to run...`, once the module selectors have resolved. Once the test classes of a first module are known, it gives the latest counts as a counts line (§ Counts line).
+Progress output shows how far the tests have got. With `t`, it is terse progress (§ Formatting and filtering characters). Otherwise it starts with the message `Discovering Suites to run...`, once the module selectors have resolved. Once the test classes of at least one module are known, it gives the latest counts as a counts line (§ Counts line).
 
 **On a console that can redraw**, counts lines are shown as one line that changes in place, the *progress line*. A console can redraw if Mill's ticker is on and Mill knows the width of the terminal. The progress line is part of Mill's prompt, below Mill's header and above its lines for tasks:
 
@@ -332,12 +334,12 @@ scalatest] 5s Suites: 0/4. Tests: 12/26+: 10 succeeded, 2 ignored
 ```
 
 - Mill adds the time, such as `5s`, once the line is a second old. It is the time since the line was last added to the prompt, so it can restart once, when the checks end and the tests start.
-- The line can skip counts that newer counts replace within 100 milliseconds.
+- The line changes at most once every 100 milliseconds, so it can skip some counts.
 - If the line is wider than the terminal, Mill removes text from its middle.
 - If the terminal is too short for every line of the prompt, the progress line takes the place of a task's line. On a terminal of 8 rows or fewer, Mill does not show the progress line while it also has a task's line to show.
 - On a terminal that reports a width of 0, Mill's prompt is empty, so the terminal does not show any progress until the last module ends.
 
-**On any other console, and in a progress file**, each counts line is a new line. Examples of such a console are a CI log, output sent to a file or a pipe, and a terminal under Mill's `--ticker false`:
+**On any other console, and in a progress file**, each counts line is a new line. Examples of such a console are a CI log, output sent to a file or a pipe, and a terminal under Mill's `--ticker false`. On a console, the message and the counts lines go to stdout, as the human-readable output does. Without Mill's prefix on each line, they read:
 
 ```
 Discovering Suites to run...
@@ -346,27 +348,30 @@ Suites: 0/4. Tests: 22/26+: 20 succeeded, 2 ignored
 Suites: 2/4: 2 succeeded. Tests: 46/54: 42 succeeded, 4 ignored
 ```
 
-A line is added only if the counts have changed, and at most once every 10 seconds on a console or every second in a progress file. The first counts line does not wait for that time to pass.
+A line is added only if the counts have changed, and at most once every 10 seconds on a console or every second in a progress file. Neither the first counts line nor the one that ends progress output waits for that time to pass.
 
-**When the last module ends**, the progress line is removed. If the argument also has `H`, the human-readable output follows, and its summary line gives the final counts. With `P` alone, progress output ends with a counts line that gives the final counts, which on a console goes to stdout.
+**When the last module ends**, the progress line is removed. With `H`, as by default, the human-readable output follows, and its summary line gives the final counts. Without `H`, the last counts line gives the final counts, and goes to stdout on a console. Terse progress has no counts line, so a file of an `-fPt` does not give the final counts.
 
-Mill reports that a module did not compile only once the tests of every other module have ended. Until then, both numbers expected in a counts line keep their `+`, and a terse file does not have the module's `M`.
+If a module does not compile, Mill reports this only after the tests of every other module have ended. Until then, the expected numbers of suites and tests keep their `+` (§ Counts line), and a terse file does not have the module's `M`.
 
 ### Counts line
 
-A counts line gives how many suites have ended and how many are expected, then how those that have ended did so. It then gives the same for tests. This counts line has every count that one can have:
+A counts line gives how many suites have ended, how many are expected, and how many of those that ended succeeded, failed or aborted. For example, `Suites: 3/4` means that 3 of the 4 expected suites have ended. It then gives the same for tests, which can succeed, fail, or be canceled, ignored or pending. This example shows every count that a counts line can contain:
 
 ```
 Suites: 3/3: 1 succeeded, 1 failed, 1 aborted. Tests: 9/9: 5 succeeded, 1 failed, 1 canceled, 1 ignored, 1 pending
 ```
 
 - A count of zero is left out, as in `Suites: 0/4. Tests: 0/0+`.
-- A suite counts as aborted if its outcome is aborted. It counts as failed if it has failed in any other way (§ Results and failures), such as because one of its tests failed or was canceled, or because a suite nested in it failed. Otherwise it counts as succeeded.
+- A suite that has still to start, is still running or never ran counts only towards the expected number. Any other suite counts as:
+  - aborted, if its outcome is aborted;
+  - failed, if it has failed in any other way (§ Results and failures), such as because one of its tests failed or was canceled, or because a suite nested in it failed;
+  - succeeded, otherwise.
 - A nested suite is counted as well as the suite around it.
-- A `+` after a number expected means that the number is not yet complete:
-  - The suites have a `+` until, for every selected module, the test classes are known or the module has ended.
-  - The tests have a `+` for as long as the suites do, and while a suite has still to start. A suite whose `run` method is called directly counts as still to start until its run, or a suite around it, ends, so the `+` can come back.
-- The number of tests expected can grow even without a `+`, because a running suite can add tests.
+- A `+` after an expected number means that the number is not yet complete:
+  - The expected number of suites has a `+` until, for each selected module, either its test classes are known or it has ended.
+  - The expected number of tests has a `+` while the number of suites has one, or while any suite has still to start. This `+` can come back, such as when a test calls a suite's `run` method directly.
+- The expected number of tests can grow even without a `+`, because a running suite can add tests.
 - The counts can fall. For example, a module in which no test matched is counted until its test workers have ended, and is then left out.
 
 ### Human-readable output
@@ -413,7 +418,7 @@ A text such as `*** NOT RUN *** (could not start)` marks what did not finish or 
 
 If a suite or scope aborted or did not run, nothing in it ran, and ScalaTest did not report an ignored test in it, the output does not list its contents. Instead, a line below it counts any suites, scopes and tests in it that did not run, other than ignored tests, such as `(1 scope, 2 tests not run)`.
 
-In this example of `--halt-on-failure`, the first test of `CalculatorSpec` fails before `QueueSpec` and the tests of `web.test` have started. The command is `mill scalatest/test core.test web.test --halt-on-failure`:
+In this example of `--halt-on-failure`, the first test of `CalculatorSpec` fails before `QueueSpec` and the tests of `web.test` have started. The command is `mill -j 1 scalatest/test core.test web.test --halt-on-failure`:
 
 ```
 [core.test]
@@ -526,7 +531,7 @@ An `-fJ` file contains the JSON output, in the format [JSON.md](JSON.md) gives.
 
 Each captured line is the text the task wrote, without Mill's prefix. Except in what Mill's test discovery writes, colour codes are removed, and a line is captured only if Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task `scalatest/test` runs, is neither captured nor shown.
 
-Output is captured from when `scalatest/test` starts resolving its module selectors until every run has ended. Captured output goes to Mill's console, not to a node, if a module selector resolves to no test module, if a check finds that a selected module cannot run (§ Module selectors), or if filter arguments leave every selected module without a test result and nothing has failed. Once `scalatest/test` stops capturing, whatever the tasks it runs go on writing, such as the output of a process that a task left running in the background, is dropped: it is neither captured nor shown. The output of other goals on the same `mill` command line goes to Mill's console.
+Output is captured from when `scalatest/test` starts resolving its module selectors until every run has ended. Captured output goes to Mill's console, not to a node, if a module selector resolves to no test module, if the file of an `-f` with `P` cannot be created (§ Output files), if a check finds that a selected module cannot run (§ Module selectors), or if filter arguments leave every selected module without a test result and nothing has failed. Once `scalatest/test` stops capturing, whatever the tasks it runs go on writing, such as the output of a process that a task left running in the background, is dropped: it is neither captured nor shown. The output of other goals on the same `mill` command line goes to Mill's console.
 
 **Errors.** If a test worker runs outside `scalatest/test`'s capture, its output goes to Mill's console and its module fails. The failure is attached to the worker's run or, if the worker had no run, to the module.
 
@@ -626,7 +631,7 @@ Each call names the argument it sets, and takes the argument's values as typed v
   - A filtering character follows any reporter except `P` without `H`.
 - `.o` takes `H`, `P`, or `H` with `P`. `.o()` sets an `-o` alone, with no reporter. A chain without `.o` sets no `-o`.
 - `.f` takes `H`, `P`, `J`, or `H` with `P`, then a path, such as `.f(J.c, "reports/integration.json")`. A path is a `String`, an `os.Path` or an `os.SubPath`. A relative path resolves against the workspace root.
-- `.f` without a path takes `J`, `H`, or `H` with `P`. `P` without `H` does not have a default file, so it needs a path. `.f` without a path names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the `ConsolidatedTest` module `integrationTests`.
+- `.f` without a path takes `J`, `H`, or `H` with `P`, and names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the `ConsolidatedTest` module `integrationTests`.
 - `.fileReporter` takes the same values as `.f`, with the path first where it takes one, such as `.fileReporter("reports/integration.json", J.c)` or `.fileReporter(J)`.
 - `.haltOnFailure` makes `scalatest/test` halt on failure (§ Halting on failure), as in `Consolidation.select(core.it).haltOnFailure`.
 
@@ -655,12 +660,12 @@ It also fails on each error in § Running `scalatest/test`:
 - once every selected module has ended, if filter arguments leave all of them without a test result;
 - once every run has ended, if it could not write an output file whole, even one that failed while the tests ran.
 
-No tests run at all if a check finds that a selected module cannot run, or if filter arguments leave every selected module without a test result and nothing has failed. `scalatest/test` then does not write human-readable or JSON output, and progress output ends as follows, with or without `H`:
+No tests run at all if a check finds that a selected module cannot run, or if filter arguments leave every selected module without a test result and nothing has failed. `scalatest/test` then does not write human-readable or JSON output, even to a file that also has progress output:
 
-- On the console and in a progress file, it ends with counts of zero, `Suites: 0/0. Tests: 0/0`.
+- Progress output on the console, or in a progress file, ends with counts of zero, `Suites: 0/0. Tests: 0/0`.
 - A terse file is empty.
 - An `-f` without `P` leaves nothing at its path.
-- A progress file or terse file that could not be written whole is deleted, but the failure does not name it.
+- If a progress file or terse file could not be written whole, it is deleted, and the failure does not name it.
 
 *Not run* is the outcome of a module, test class, suite, scope or test that never ran, because of a failure or a stop elsewhere. It is not a failure, so a module does not fail because it, or something in it, is not run. The one exception is a test class that no test worker took from Mill's test queue, although `scalatest/test` had not halted. Its module fails (§ How each module runs). § What did not finish or did not run gives the reasons. It also gives two cases that are failures, because their outcome is aborted: *incomplete*, and `*** NOT RUN ***` with no reason in parentheses.
 
