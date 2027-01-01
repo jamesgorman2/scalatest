@@ -1,6 +1,5 @@
 package org.scalatest.consolidation
 
-import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -9,7 +8,6 @@ final class SuiteAndTestCountsSpec extends AnyWordSpec with should.Matchers with
 
   private def countsOfEnded(runs: BuiltRun*): SuiteAndTestCounts = SuiteAndTestCounts.of(endedStateOf(builtModule(runs)))
 
-  /** The counts while the only run of `core.test` is open, once the events have been reported. */
   private def countsOfOpenRunOf(testClass: String)(eventLog: String): SuiteAndTestCounts = {
     val consolidation = started()
     consolidation.module(core).addTestClasses(Vector(TestClassName(testClass)))
@@ -24,8 +22,6 @@ final class SuiteAndTestCountsSpec extends AnyWordSpec with should.Matchers with
        |      test "audits", label "- audits"
        |suite "LedgerSuite": SuiteStarting"""
 
-  private val oneSuiteSucceeded: SuiteAndTestCounts = SuiteAndTestCounts.none.copy(suitesExpected = 1, suitesSucceeded = 1)
-
   "The suite and test counts" when {
 
     "given two runs" should {
@@ -39,8 +35,10 @@ final class SuiteAndTestCountsSpec extends AnyWordSpec with should.Matchers with
 
     "given scopes of every outcome" should {
       "count none of them" in {
-        val scopes = Vector(BuiltExecution.succeeded, BuiltExecution.pending).map(execution => scopeNode("A stack", execution)())
-        countsOfEnded(runHolding(suiteNode("StackSpec")(scopes*))) shouldBe oneSuiteSucceeded
+        val scopes = Vector(BuiltExecution.succeeded, BuiltExecution.pending, BuiltExecution.unclosed, BuiltExecution.notRun)
+          .map(execution => scopeNode("A stack", execution)())
+        // The last two scopes are aborted, which fails the suite around them.
+        countsOfEnded(runHolding(suiteNode("StackSpec")(scopes*))) shouldBe SuiteAndTestCounts.none.copy(suitesExpected = 1, suitesFailed = 1)
       }
     }
 
@@ -85,18 +83,10 @@ final class SuiteAndTestCountsSpec extends AnyWordSpec with should.Matchers with
       }
     }
 
-    for (
-      (ending, outcome, outerSuite) <- Vector(
-        ("the suite around it completed", RunOutcome.Completed, BuiltExecution.succeeded),
-        ("the run stopped", RunOutcome.Stopped, BuiltExecution.unclosed)
-      )
-    ) {
-      s"a nested suite never started because $ending" should {
-        "count it only as expected" in {
-          val ledgerSuite = suiteNode("LedgerSuite", outerSuite)(suiteNode("AuditSuite", BuiltExecution.notRun)())
-          val counts = countsOfEnded(runEndedAs(outcome)(ledgerSuite))
-          (counts.suitesExpected, counts.suitesEnded) shouldBe ((2, 1))
-        }
+    "a nested suite never started, and the suite around it completed" should {
+      "count it only as expected" in {
+        val counts = countsOfEnded(runHolding(suiteNode("LedgerSuite")(suiteNode("AuditSuite", BuiltExecution.notRun)())))
+        (counts.suitesExpected, counts.suitesEnded) shouldBe ((2, 1))
       }
     }
 

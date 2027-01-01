@@ -67,22 +67,22 @@ private[consolidation] object SuiteAndTestCounts {
   private def countsOf(module: ModuleResultState): SuiteAndTestCounts = {
     val suites = module.runs.flatMap(_.suites)
     val canAddSuites = !module.testClassesAreKnown && !module.complete && !module.consolidationEndedFirst
-    val testClassesWithoutSuite = none.copy(
-      suitesExpected = module.waitingTestClasses.size + module.testClassesNotRun.size,
+    val countsOfRuns = sum(suites.flatMap(_.withDescendants).map(countsOf))
+    countsOfRuns.copy(
+      suitesExpected = countsOfRuns.suitesExpected + module.waitingTestClasses.size + module.testClassesNotRun.size,
       moreSuitesExpected = canAddSuites,
       moreTestsExpected = canAddSuites || module.waitingTestClasses.nonEmpty || suites.exists(hasSuiteStillToStart)
     )
-    testClassesWithoutSuite.plus(sum(suites.flatMap(_.withDescendants).map(countsOf)))
   }
 
   private def countsOf(node: ExecutionNode): SuiteAndTestCounts =
     node match {
-      case suite: SuiteState => countsOfSuite(suite)
-      case test: TestState   => countsOfTest(test)
+      case suite: SuiteState => countsOf(suite)
+      case test: TestState   => countsOf(test)
       case _: ScopeState     => none
     }
 
-  private def countsOfSuite(suite: SuiteState): SuiteAndTestCounts =
+  private def countsOf(suite: SuiteState): SuiteAndTestCounts =
     suite.outcome match {
       case Some(NodeResultState.NotRun(_) | NodeResultState.Aborted(AbortCause.NotRun)) => suiteExpected
       case Some(NodeResultState.Aborted(_))                                             => suiteExpected.copy(suitesAborted = 1)
@@ -92,7 +92,7 @@ private[consolidation] object SuiteAndTestCounts {
       case _                     => suiteExpected.copy(suitesSucceeded = 1)
     }
 
-  private def countsOfTest(test: TestState): SuiteAndTestCounts =
+  private def countsOf(test: TestState): SuiteAndTestCounts =
     test.outcome match {
       case Some(NodeResultState.Succeeded)   => testExpected.copy(testsSucceeded = 1)
       case Some(_: NodeResultState.Failed)   => testExpected.copy(testsFailed = 1)
@@ -104,7 +104,7 @@ private[consolidation] object SuiteAndTestCounts {
 
   /**
    * A suite that has ended cannot start the suites in it that have not started. A suite whose `run` method is called
-   * directly never reports that it started, so it counts as still to start until its run ends.
+   * directly never reports that it started, so it counts as still to start until its run, or a suite around it, ends.
    */
   private def hasSuiteStillToStart(node: ExecutionNode): Boolean =
     node match {

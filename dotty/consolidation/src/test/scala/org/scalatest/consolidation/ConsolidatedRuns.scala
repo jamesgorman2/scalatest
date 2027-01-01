@@ -288,11 +288,13 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def structureOf(suite: String, nodes: String): String =
     (Vector("structure", s"""  suite "$suite", class "samples.$suite"""") ++ ConsolidatedRuns.nested(nodes, depth = 2)).mkString("\n")
 
+  def structureOfTests(tests: String*): String = tests.map(test => s"""test "$test", label "- $test"""").mkString("\n")
+
   def suiteRuns(suite: String, tests: Seq[String], occurrenceAmongTestsOfItsName: Int): TestRunPart =
     TestRunPart.Events(
       eventLogOfSuite(
         suite,
-        tests.map(test => s"""test "$test", label "- $test"""").mkString("\n"),
+        structureOfTests(tests*),
         tests.flatMap(test => Vector(s"""test "$test" #$occurrenceAmongTestsOfItsName: TestStarting""", s"""test "$test" #$occurrenceAmongTestsOfItsName: TestSucceeded"""))*
       )
     )

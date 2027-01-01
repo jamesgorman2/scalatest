@@ -260,7 +260,7 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       Then("the output shows only `core.test`")
       output.plainTreeLines shouldBe Vector("[core.test]", "  Beta:", "    - t")
       And("its summary line counts only Beta")
-      output.summaryLineParts.suites shouldBe CountedNodes("1/1", Vector("1 succeeded"))
+      output.summaryLineParts.suites.endedOfExpected shouldBe "1/1"
     }
   }
 

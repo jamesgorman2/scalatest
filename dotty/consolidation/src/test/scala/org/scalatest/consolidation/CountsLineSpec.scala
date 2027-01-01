@@ -16,8 +16,6 @@ final class CountsLineSpec extends AnyFeatureSpec with GivenWhenThen with Gherki
 
   private def suiteStarts(suite: String, tests: String*): String = eventLogOfStartedSuite(suite, structureOfTests(tests*))
 
-  private def structureOfTests(tests: String*): String = tests.map(test => s"""test "$test", label "- $test"""").mkString("\n")
-
   private def suiteCompletes(suite: String): String = s"""suite "$suite": SuiteCompleted"""
 
   private def suiteAborts(suite: String): String = s"""suite "$suite": SuiteAborted(message: "database unreachable")"""

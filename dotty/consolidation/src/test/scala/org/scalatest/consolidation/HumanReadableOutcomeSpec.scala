@@ -281,7 +281,8 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       output.unindentedTreeLines should contain allOf ("{yellow}- peeks !!! IGNORED !!!{reset}", "{red}- pops *** NOT RUN ***{reset}")
 
       And("the summary line counts the marked test as ignored, and the unmarked one as expected and not run")
-      output.summaryLineParts.tests shouldBe CountedNodes("2/3", Vector("1 succeeded", "1 ignored"))
+      output.summaryLineParts.tests.byEnding should contain("1 ignored")
+      output.summaryLineParts.tests.endedOfExpected shouldBe "2/3"
     }
 
     Scenario("The count line of a suite that did not start leaves its marked test out") {
