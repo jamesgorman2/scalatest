@@ -130,6 +130,13 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       test(build, runScalatestTestUntilFirstSuiteStarts(build, output.arguments(reporter)*))
     }
 
+  private def givenUnknownTestClasses(output: Output)(test: InMemoryBuild => Unit): Unit =
+    InMemoryBuild.withinTerminal(output.terminal)(moduleWithTests(core, testCount = 1), moduleWithTests(app, testCount = 1)) { build =>
+      // Nothing to do: a module's test classes become known only when the test runs the task of its tests.
+      Given("the test classes of every selected module are unknown")
+      test(build)
+    }
+
   /** Runs the checks of two modules. The first has 12 test classes, which are not yet known. */
   private def withWaitingTestClasses(output: Output)(test: InMemoryBuild => Unit): Unit = {
     val twelveTestClasses = (1 to 12).map(number => InMemoryTestClass.withOneTest(TestClassName(s"samples.Suite$number")))
@@ -212,6 +219,17 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
           And("the console should still show Mill's line for each task that is running")
           exactly(1, build.promptLines) should include(build.selectedModule(core).testRun.toString)
+        }
+      }
+
+      Scenario("The progress line starts with a prefix that names ScalaTest") {
+        givenUnknownTestClasses(liveConsole) { build =>
+          When("Priya runs the tests on a console that can redraw")
+          build.startScalatestTest(Seq(core.value, app.value) ++ liveConsole.arguments("P")*)
+
+          Then("the progress line should start with `scalatest]`")
+          build.showPromptChanges()
+          exactly(1, build.promptLines.filter(_.contains(discoveryMessage))) should startWith("scalatest]")
         }
       }
     }
@@ -318,10 +336,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
       outputsThatShowCounts.foreach { output =>
         Scenario(s"Progress output starts with the discovery message: ${ output.name }") {
-          InMemoryBuild.withinTerminal(output.terminal)(moduleWithTests(core, testCount = 1), moduleWithTests(app, testCount = 1)) { build =>
-            // Nothing to do: a module's test classes become known only when the test runs the task of its tests.
-            Given("the test classes of every selected module are unknown")
-
+          givenUnknownTestClasses(output) { build =>
             When(s"Priya runs the tests with progress output on ${ output.name }")
             build.startScalatestTest(Seq(core.value, app.value) ++ output.arguments("P")*)
 
