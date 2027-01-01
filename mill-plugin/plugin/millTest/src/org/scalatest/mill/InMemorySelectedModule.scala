@@ -42,7 +42,6 @@ private[mill] object InMemoryTestClass {
 
   def withOneTest(name: TestClassName): InMemoryTestClass = InMemoryTestClass(name, tests = Seq(TestName("the only test")))
 
-  /** The tests are `test 1`, `test 2` and so on. */
   def withNumberedTests(name: TestClassName, testCount: Int): InMemoryTestClass =
     InMemoryTestClass(name, tests = (1 to testCount).map(number => TestName(s"test $number")))
 }

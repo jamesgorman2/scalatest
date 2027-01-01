@@ -6,9 +6,9 @@ import scala.annotation.tailrec
 import scala.util.control.NonFatal
 
 /**
- * Finds out if Mill redraws its prompt in place on the user's console. Mill does so where its ticker is on and it knows the
- * width of the user's terminal. Only its `mill.internal.PromptLogger` knows that, and `mill.internal` is not on a build's
- * compile class path, so this uses reflection.
+ * Finds out if Mill redraws its prompt in place on the user's console. Mill does so where its ticker is on and the width of
+ * the user's terminal is known. Only `mill.internal.PromptLogger` can say if the width is known, and `mill.internal` is not
+ * on a build's compile class path, so this uses reflection.
  *
  * This object is in `mill.scalatest` so that it can read Mill's `private[mill]` prompt.
  */

@@ -8,7 +8,8 @@ import org.scalatest.mill.output.ProgressLine
  * when an evaluation ends, including a nested one, so this then adds the progress line again. Give this logger to each
  * nested evaluation that the progress line must outlive.
  *
- * Its lock comes before the lock of Mill's prompt. Code that holds it takes no other lock of `scalatest/test`.
+ * This logger's lock comes before the lock of Mill's prompt. Code that holds this logger's lock must not take any other lock
+ * of `scalatest/test`.
  *
  * This class is in `mill.scalatest` so that it can override Mill's `private[mill]` prompt.
  */
@@ -34,7 +35,7 @@ private object ProgressLineLogger {
 
     def show(text: String): Unit =
       synchronized {
-        // Mill does not show a line that it has just been given for 250 ms, so a new text must not add the line again.
+        // Mill waits 250 ms before it shows a line that is added to its prompt, so a new text must not add the line again.
         if (latestText.isEmpty) add(text) else parent.setPromptDetail(key, text)
         latestText = Some(text)
       }

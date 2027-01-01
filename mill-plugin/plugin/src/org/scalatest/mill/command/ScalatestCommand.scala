@@ -45,7 +45,8 @@ private[mill] final class ScalatestCommand(
 
   private val outputCapture: OutputCapture = new OutputCapture(logWithProgressLine, charset)
 
-  // Where its ticker is on but it cannot redraw its prompt, Mill would print the line to stderr every 60 seconds.
+  // If Mill's ticker is on but Mill cannot redraw its prompt, Mill prints the whole prompt to stderr every 60 seconds. Do not
+  // add the progress line there, because Mill would print it too.
   private val progressLine: Option[ProgressLine] = Option.when(LivePrompt.isDrawnBy(log))(logWithProgressLine)
 
   def run(consolidationArguments: ConsolidationArguments, testArguments: Arguments.Parsed): Either[ScalatestCommandException, Unit] =

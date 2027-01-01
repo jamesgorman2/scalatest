@@ -139,7 +139,7 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, terminal: T
   def finish(): CommandRun =
     threads.locked(commandResult) match {
       case Some(result) =>
-        // Mill's prompt is live again for the next task of the command line.
+        // Mill shows its prompt again once the command ends. Redraw it, so that `promptLines` does not give an older prompt.
         showPromptChanges()
         CommandRun(result.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
       case None =>

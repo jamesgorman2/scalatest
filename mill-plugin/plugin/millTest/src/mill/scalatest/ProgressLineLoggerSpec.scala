@@ -73,7 +73,7 @@ final class ProgressLineLoggerSpec extends AnyFreeSpec with should.Matchers with
     }
 
     "when a coloured text is wider than the terminal" - {
-      "shows a line that Mill cuts where it cuts the same text without colour" in {
+      "shows the same characters as it does for the text without colour" in {
         def shownText(colour: String => String): Seq[String] = {
           val underTest = new LoggerUnderTest(Terminal.live.copy(size = Some((30, 40))))
           underTest.logger.show(s"Suites: 12/40+: ${ colour("2 failed") }. Tests: 820/850+")

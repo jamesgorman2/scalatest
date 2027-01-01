@@ -19,7 +19,7 @@ final class LivePromptSpec extends AnyWordSpec with should.Matchers with OpensMi
     }
 
     "count as not drawn" when {
-      "Mill's console logger is not one that can give the answer" in {
+      "Mill's console logger cannot say if the terminal's width is known" in {
         LivePrompt.isDrawnBy(PrefixLogger(new ScalatestCommandLog(new PromptWithTicker), Seq("1"))) shouldBe false
       }
 

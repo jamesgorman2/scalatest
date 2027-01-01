@@ -85,13 +85,13 @@ final class ConsolidationArgumentsSpec extends AnyWordSpec with should.Matchers 
     }
 
     "Mill can redraw the console, which has progress output" should {
-      "show the progress line in colour, without a formatting character" in {
+      "show the progress line in colour, if `-o` has no formatting character" in {
         val progressLine = new RecordingProgressLine
         startProgressOutput(formatting = Set.empty, new RecordingWriter, Some(progressLine))
         progressLine.shownText shouldBe Some("\u001b[36mDiscovering Suites to run...\u001b[0m")
       }
 
-      "show the progress line without colour, with the formatting character `w`" in {
+      "show the progress line without colour, if `-o` has the formatting character `w`" in {
         val progressLine = new RecordingProgressLine
         startProgressOutput(formatting = Set(OutputFormatting.WithoutColour), new RecordingWriter, Some(progressLine))
         progressLine.shownText shouldBe Some("Discovering Suites to run...")

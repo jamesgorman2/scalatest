@@ -4,7 +4,7 @@ import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.{CountsLine, Writer}
 
 /**
- * Writes progress to the progress line, which its end removes.
+ * Writes progress to the progress line. `end` and `endWithoutResult` remove the line.
  *
  * @param stdout                     gets the final counts, because the progress line does not stay on the console
  * @param humanReadableOutputFollows if true, `end` does not write the final counts, because the human-readable output
