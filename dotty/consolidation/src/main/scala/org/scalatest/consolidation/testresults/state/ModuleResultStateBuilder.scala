@@ -7,6 +7,9 @@ import org.scalatest.events.TestClassName
 /**
  * Records the result of one module.
  *
+ * Until the module's test workers, the module or the consolidation have ended, the module's state lists each planned test
+ * class that is waiting: no run has started on it or reported it as a suite.
+ *
  * Once the module's test workers, the module or the consolidation have ended, the module's state lists each planned test
  * class that is not run, with the reason.
  *
@@ -50,7 +53,8 @@ trait ModuleResultStateBuilder extends AddIO {
   def endAsNotRun(): Unit
 
   /**
-   * Adds planned test classes: those that the module is to run. The module need not have started.
+   * Adds planned test classes: those that the module is to run. The module need not have started. After this call the
+   * module's test classes are known, even if `classes` is empty.
    *
    * @throws java.lang.IllegalStateException if the workers, the module or the consolidation have ended
    */
@@ -127,6 +131,8 @@ object ModuleResultStateBuilder {
         Attachments.none,
         name,
         runs = Vector.empty,
+        testClassesAreKnown = false,
+        waitingTestClasses = Vector.empty,
         testClassesNotRun = Vector.empty,
         endedAsNotRun = false,
         noTestsMatched = false,
@@ -134,13 +140,24 @@ object ModuleResultStateBuilder {
       )
     private var runs = Vector.empty[RunResultStateBuilder.Impl]
     private var testClasses = ModuleTestClasses.none
+    private var lastState = Option.empty[ModuleResultState]
 
     private[state] def state: ModuleResultState = {
-      val toReport = testClassesToReport
+      val current = lastState.getOrElse(build())
+      lastState = Some(current)
+      current
+    }
+
+    private def build(): ModuleResultState = {
+      val current = testClasses.copy(runs = runs.map(_.testClasses))
+      val waitingHasEnded = testClasses.workersHaveEnded || module.complete || module.consolidationEndedFirst
+      val accountedFor = if (waitingHasEnded && !module.endedAsNotRun) current else ModuleTestClasses.none
       module.copy(
-        attachments = toReport.failure.fold(module.attachments)(module.attachments.withFailure),
+        attachments = accountedFor.failure.fold(module.attachments)(module.attachments.withFailure),
         runs = runs.map(_.state),
-        testClassesNotRun = toReport.notRun
+        testClassesAreKnown = current.areKnown,
+        waitingTestClasses = if (waitingHasEnded) Vector.empty else current.neitherRanNorReported,
+        testClassesNotRun = accountedFor.notRun
       )
     }
 
@@ -148,7 +165,10 @@ object ModuleResultStateBuilder {
 
     private[state] def isEnded: Boolean = module.complete
 
-    private[state] def markConsolidationEnded(): Unit = module = module.copy(consolidationEndedFirst = true)
+    private[state] def markConsolidationEnded(): Unit = {
+      module = module.copy(consolidationEndedFirst = true)
+      lastState = None
+    }
 
     // `now` must be called while the consolidation's lock is held, so that a later write cannot record an earlier time.
     def start(): Unit = updateStateWith { module = module.copy(duration = TimeRange.startingAt(now())) }
@@ -171,7 +191,7 @@ object ModuleResultStateBuilder {
       }
 
     private[scalatest] def addTestClasses(classes: Iterable[TestClassName]): Unit =
-      updateTestClassesWith(testClasses.copy(planned = testClasses.planned ++ classes))
+      updateTestClassesWith(testClasses.withPlanned(classes))
 
     private[scalatest] def addAssignedWithoutRun(classes: Iterable[TestClassName]): Unit =
       updateTestClassesWith(testClasses.copy(assignedWithoutRun = testClasses.assignedWithoutRun ++ classes))
@@ -220,18 +240,14 @@ object ModuleResultStateBuilder {
         throw new IllegalStateException(s"the workers of the module ${name.value} have ended")
       }
 
-    private def testClassesToReport: ModuleTestClasses =
-      if (!module.endedAsNotRun && (testClasses.workersHaveEnded || module.complete || module.consolidationEndedFirst))
-        testClasses.copy(runs = runs.map(_.testClasses))
-      else
-        ModuleTestClasses.none
-
     private def updateStateWith(change: => Unit): Unit =
       updateRootStateWith {
         if (isEnded) {
           throw new IllegalStateException(s"the module ${name.value} has ended")
         }
         change
+        // Cleared after the change, because a change can itself read the state.
+        lastState = None
       }
 
     private def requireNotStarted(): Unit =

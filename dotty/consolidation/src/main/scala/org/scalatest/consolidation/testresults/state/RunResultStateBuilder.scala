@@ -66,30 +66,31 @@ object RunResultStateBuilder {
     private var assigned = Vector.empty[TestClassName]
     private var closed = false
 
-    // These two are emptied when the run closes, to free memory. `lastState` then contains the run's final state.
+    // These two are emptied when the run closes, to free memory. `lastSnapshot` then contains the run's final state.
     private var events = RunEventState.empty
     private var workerEnd = Option.empty[WorkerEnd]
 
     private var suitesOfOpenRun = Option.empty[RunSuites]
-    private var lastState = Option.empty[RunResultState]
-    private var testClassesWhenClosed = Option.empty[RunTestClasses]
+    private var lastSnapshot = Option.empty[RunSnapshot]
 
-    private[state] def testClasses: RunTestClasses = testClassesWhenClosed.getOrElse(testClassesOfOpenRun)
+    private[state] def testClasses: RunTestClasses = snapshot.testClasses
 
-    private[state] def state: RunResultState = {
-      val current = lastState.getOrElse {
+    private[state] def state: RunResultState = snapshot.state
+
+    private def snapshot: RunSnapshot = {
+      val current = lastSnapshot.getOrElse {
         val suites = suitesOfOpenRun.getOrElse(RunSuites.of(events, RunStatus.Open, WorkerResultTests.none))
         suitesOfOpenRun = Some(suites)
-        stateWith(RunStatus.Open, suites, testClassesOfOpenRun)
+        snapshotWith(RunStatus.Open, suites, WorkerResultTests.none)
       }
-      lastState = Some(current)
+      lastSnapshot = Some(current)
       current
     }
 
     private[state] def renumber(newNumber: RunNumber): Unit =
       if (newNumber != number) {
         number = newNumber
-        lastState = lastState.map(_.copy(number = newNumber))
+        lastSnapshot = lastSnapshot.map(last => last.copy(state = last.state.copy(number = newNumber)))
       }
 
     def add(event: RunEvent): Unit =
@@ -122,16 +123,15 @@ object RunResultStateBuilder {
         if (closed) {
           throw new IllegalStateException("the run has ended")
         }
-        lastState = None
+        lastSnapshot = None
         change
       }
 
     private[state] def isOpen: Boolean = !closed
 
-    private[state] def closedAs(status: RunStatus): ClosedRun = {
+    private[state] def closedAs(status: RunStatus): RunSnapshot = {
       val workerResult = entriesOfLostLog(status).fold(WorkerResultTests.none)(WorkerResultTests.of(events.structure, events.executions, _))
-      val testClasses = testClassesAt(status, workerResult)
-      ClosedRun(stateWith(status, RunSuites.of(events, status, workerResult), testClasses), testClasses)
+      snapshotWith(status, RunSuites.of(events, status, workerResult), workerResult)
     }
 
     private def entriesOfLostLog(status: RunStatus): Option[Vector[WorkerResultEntry]] =
@@ -140,13 +140,17 @@ object RunResultStateBuilder {
         case _                                                            => None
       }
 
-    private[state] def close(closedRun: ClosedRun): Unit = {
+    private[state] def close(finalSnapshot: RunSnapshot): Unit = {
       closed = true
       events = RunEventState.empty
       workerEnd = None
       suitesOfOpenRun = None
-      lastState = Some(closedRun.state)
-      testClassesWhenClosed = Some(closedRun.testClasses)
+      lastSnapshot = Some(finalSnapshot)
+    }
+
+    private def snapshotWith(status: RunStatus, suites: RunSuites, workerResult: WorkerResultTests): RunSnapshot = {
+      val testClasses = testClassesAt(status, workerResult)
+      RunSnapshot(stateWith(status, suites, testClasses), testClasses)
     }
 
     private def stateWith(status: RunStatus, suites: RunSuites, testClasses: RunTestClasses): RunResultState =
@@ -171,8 +175,6 @@ object RunResultStateBuilder {
       events.discoveryStarting.map { starting =>
         TimeRange(Some(Instant.ofEpochMilli(starting.timeStamp)), events.discoveryCompleted.map(completed => Instant.ofEpochMilli(completed.timeStamp)))
       }
-
-    private def testClassesOfOpenRun: RunTestClasses = testClassesAt(RunStatus.Open, WorkerResultTests.none)
 
     private def testClassesAt(status: RunStatus, workerResult: WorkerResultTests): RunTestClasses =
       RunTestClasses(
@@ -216,10 +218,10 @@ object RunResultStateBuilder {
 
   /** Builds every final state before it closes a run, so that an error cannot leave only some of the runs closed. */
   private[state] def closeAsNotEnded(openRuns: Seq[Impl]): Unit =
-    openRuns.map(run => run -> run.closedAs(RunStatus.NotEnded)).foreach((run, closedRun) => run.close(closedRun))
+    openRuns.map(run => run -> run.closedAs(RunStatus.NotEnded)).foreach((run, finalSnapshot) => run.close(finalSnapshot))
 
-  /** What remains of a run after it drops its events. */
-  private[state] final case class ClosedRun(state: RunResultState, testClasses: RunTestClasses)
+  /** What a run tells its module at one moment. The final snapshot is what remains of a run after it drops its events. */
+  private[state] final case class RunSnapshot(state: RunResultState, testClasses: RunTestClasses)
 
   private def outputOf(event: TestEventLogEvent): Option[RunOutput] =
     event match {

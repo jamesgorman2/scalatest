@@ -1,5 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
+import org.scalatest.compatible.Assertion
 import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
@@ -18,6 +19,24 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     run.end()
   }
 
+  private def coreWithPlannedTestClass(consolidation: ConsolidatedTestResultStateBuilder): ModuleResultStateBuilder = {
+    val module = consolidation.module(core)
+    module.addTestClasses(classes("samples.CalculatorSuite"))
+    module
+  }
+
+  /** Compares a module that was read before the write with one that was not, so that a part of the earlier state that was kept shows. */
+  private def assertNewStateAfter[Builder](write: Builder => Unit)(builderIn: ConsolidatedTestResultStateBuilder => Builder): Assertion = {
+    val readBefore = started()
+    val builderReadBefore = builderIn(readBefore)
+    val earlier = readBefore.state.coreTest
+    write(builderReadBefore)
+    val notReadBefore = started()
+    write(builderIn(notReadBefore))
+    readBefore.state.coreTest shouldBe notReadBefore.state.coreTest
+    readBefore.state.coreTest should not be earlier
+  }
+
   "A module" when {
     "first used" should {
       "have no start or end time" in {
@@ -29,6 +48,11 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val consolidation = started()
         consolidation.module(core)
         consolidation.state.coreTest.outcome shouldBe None
+      }
+      "have test classes that are not known" in {
+        val consolidation = started()
+        consolidation.module(core)
+        consolidation.state.coreTest.testClassesAreKnown shouldBe false
       }
     }
 
@@ -227,6 +251,41 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     }
 
     "given planned test classes" should {
+      "have test classes that are known, even if there are none" in {
+        val consolidation = started()
+        consolidation.module(core).addTestClasses(Vector.empty)
+        consolidation.state.coreTest.testClassesAreKnown shouldBe true
+      }
+      "have as waiting, in order of class name, those that no open or ended run started on or reported as a suite" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.addTestClasses(
+          classes("samples.StackSuite", "samples.CalculatorSuite", "samples.LedgerSuite", "samples.QueueSuite", "samples.InvoiceSuite")
+        )
+        addEndedRunOfCore(consolidation, assigned = classes("samples.InvoiceSuite", "samples.StackSuite"))(
+          """test class "samples.InvoiceSuite" starting""",
+          runCompletes
+        )
+        runOfCoreGiven(consolidation, calculatorStructure, """test class "samples.LedgerSuite" starting""")
+        consolidation.state.coreTest.waitingTestClasses shouldBe classes("samples.QueueSuite", "samples.StackSuite")
+      }
+      for (
+        (moment, end) <- Vector[(String, (ConsolidatedTestResultStateBuilder, ModuleResultStateBuilder) => Unit)](
+          "its workers have ended" -> ((_, module) => module.workersEnded(halted = false)),
+          "it has ended" -> ((_, module) => module.end()),
+          "it has ended as not run" -> ((_, module) => module.endAsNotRun()),
+          "the consolidation has ended" -> ((consolidation, _) => consolidation.end())
+        )
+      ) {
+        s"have none of them as waiting once $moment, and still have test classes that are known" in {
+          val consolidation = started()
+          val module = consolidation.module(core)
+          module.addTestClasses(classes("samples.StackSuite"))
+          end(consolidation, module)
+          val state = consolidation.state.coreTest
+          (state.waitingTestClasses, state.testClassesAreKnown) shouldBe ((Vector.empty, true))
+        }
+      }
       "list those that did not run in order of class name, each with its reason" in {
         val consolidation = started()
         val module = consolidation.module(core)
@@ -622,6 +681,54 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.addRun(Some(workerAt(0, 0)))
         val renumbered = consolidation.state.coreTest.runs.find(_.output.nonEmpty).map(_.number.value)
         (earlier.onlyRunOfCoreTest.number.value, renumbered) shouldBe ((1, Some(2)))
+      }
+    }
+
+    "its state has been read" should {
+      "give the same state after a write to another module" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure)
+        val earlier = consolidation.state.coreTest
+        consolidation.module(api).start()
+        consolidation.state.coreTest should be theSameInstanceAs earlier
+      }
+
+      for (
+        (write, make) <- Vector[(String, ModuleResultStateBuilder => Unit)](
+          "it starts" -> (_.start()),
+          "it ends" -> (_.end()),
+          "it fails to start" -> (_.failedToStart("the check on core.test failed")),
+          "it ends as not run" -> (_.endAsNotRun()),
+          "planned test classes are added" -> (_.addTestClasses(classes("samples.QueueSuite"))),
+          "its workers are recorded as ended" -> (_.workersEnded(halted = false)),
+          "it is recorded as having no tests matched" -> (_.noTestsMatched()),
+          "a run is added" -> (_.addRun(None)),
+          "a line is added" -> (_.add(stdout("discovering"))),
+          "a failure is added" -> (_.addFailure("the output of core.test could not be read"))
+        )
+      ) {
+        s"give a new state after $write" in {
+          assertNewStateAfter(make)(coreWithPlannedTestClass)
+        }
+      }
+      for (
+        (write, make) <- Vector[(String, RunResultStateBuilder => Unit)](
+          "an event is added to one of its runs" -> (run => runEventsOf(calculatorStructure).foreach(run.add)),
+          "a line is added to one of its runs" -> (_.add(stdout("captured"))),
+          "a failure is added to one of its runs" -> (_.addFailure("the event log could not be read")),
+          "assigned test classes are added to one of its runs" -> (_.addAssigned(classes("samples.CalculatorSuite"))),
+          "one of its runs ends" -> (_.end())
+        )
+      ) {
+        s"give a new state after $write" in {
+          assertNewStateAfter(make)(coreWithPlannedTestClass(_).addRun(None))
+        }
+      }
+      "give a new state after the consolidation ends" in {
+        assertNewStateAfter[ConsolidatedTestResultStateBuilder](_.end()) { consolidation =>
+          coreWithPlannedTestClass(consolidation)
+          consolidation
+        }
       }
     }
   }
