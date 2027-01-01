@@ -253,12 +253,12 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
       }
 
       "reject a P holding d, naming the d" in {
-        rejection("core.test", "-oPd") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Progress, "d")
+        rejection("core.test", "-oPd") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressOnConsole, "d")
         rejection("core.test", "-fPd", "tests.txt") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Progress, "d")
       }
 
       "reject an -oP holding filtering characters, naming them" in {
-        rejection("core.test", "-oPwcxeomr") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.Progress, "cxeomr")
+        rejection("core.test", "-oPwcxeomr") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressOnConsole, "cxeomr")
       }
 
       "reject an -oH holding t, naming the t" in {
@@ -270,7 +270,8 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
       }
 
       "reject H with P holding J, naming the J" in {
-        rejection("core.test", "-oHPJ") shouldBe ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadable, "J")
+        rejection("core.test", "-oHPJ") shouldBe
+          ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadableOnConsole, "J")
         rejection("core.test", "-fPHJ", "tests.txt") shouldBe
           ScalatestCommandException.UnexpectedOutputCharacters(ReporterKind.ProgressAndHumanReadable, "J")
       }

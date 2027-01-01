@@ -39,7 +39,7 @@ private[mill] enum ScalatestCommandException extends Exception with NoStackTrace
       case UnexpectedArgument(argument) =>
         Seq(s"unexpected argument $argument")
       case UnexpectedOutputCharacters(reporter, characters) =>
-        Seq(s"$reporter output does not take ${EnglishList.ofAlternatives(characters.map(_.toString))}")
+        Seq(s"$reporter does not take ${EnglishList.ofAlternatives(characters.map(_.toString))}")
       case DuplicateConsoleOutput =>
         Seq(s"takes at most one ${ConsoleOutputArgument.flag}")
       case DuplicateOutputFile(path) =>

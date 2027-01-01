@@ -297,7 +297,11 @@ object Scalatest {
     /** A reporter that can write terse progress. Only the reporters that write progress output can. */
     sealed trait TerseOption[R] {
 
-      /** Write terse progress, which is one character for each result, in place of counts lines. Only `.f` takes the reporter that this returns. */
+      /**
+       * Write terse progress in place of counts lines. Terse progress is one character for each test that ends, each suite
+       * or run that aborts, and each module that fails for a reason other than a failed child. Only `.f` takes the
+       * reporter that this returns.
+       */
       def t: R
     }
 
