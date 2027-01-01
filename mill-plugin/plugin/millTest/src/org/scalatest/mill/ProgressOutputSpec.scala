@@ -64,11 +64,10 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
   /** Runs `scalatest/test` on one module, whose only suite has started. */
   private def withRunningSuite(testCount: Int, consoleArgument: String = "-oP")(test: (InMemoryBuild, InMemoryTestWorker) => Unit): Unit =
     InMemoryBuild.within(moduleWithTests(core, testCount)) { build =>
-      test(build, startSuite(build, consoleArgument))
+      test(build, runScalatestTestUntilFirstSuiteStarts(build, consoleArgument))
     }
 
-  /** Runs `scalatest/test` on the module `core.test` until its first suite has started. */
-  private def startSuite(build: InMemoryBuild, arguments: String*): InMemoryTestWorker = {
+  private def runScalatestTestUntilFirstSuiteStarts(build: InMemoryBuild, arguments: String*): InMemoryTestWorker = {
     build.startScalatestTest(core.value +: arguments*)
     build.runChecks()
     build.startFirstTestClass(core)
@@ -284,11 +283,10 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
       Scenario("The console shows progress and human-readable output by default") {
         InMemoryBuild.within(moduleWithTests(core, testCount = 2)) { build =>
-          // Nothing to do: `startSuite` below is not given an `-o`.
           Given("Priya does not choose any output for the console")
 
           When("Priya runs the tests")
-          val worker = startSuite(build)
+          val worker = runScalatestTestUntilFirstSuiteStarts(build)
           succeedNextTests(worker, 1)
           advanceToNextTick(build)
 
