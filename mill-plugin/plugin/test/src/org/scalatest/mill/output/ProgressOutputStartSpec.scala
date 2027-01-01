@@ -32,7 +32,6 @@ final class ProgressOutputStartSpec extends AnyFreeSpec with should.Matchers {
     writer
   }
 
-  /** Starts progress output to two files, which must throw the fatal error, and checks that neither file is left. */
   private def startShouldThrowAndLeaveNoFile(openFirst: os.Path => BufferedWriter, openSecond: os.Path => BufferedWriter): Unit =
     TemporaryFolder.within("progress-output") { folder =>
       val files = Seq(progressFile(folder / "first.txt", openFirst), progressFile(folder / "second.txt", openSecond))

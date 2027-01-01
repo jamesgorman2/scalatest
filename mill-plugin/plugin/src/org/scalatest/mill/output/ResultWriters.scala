@@ -21,7 +21,4 @@ private[mill] final case class ResultWriters(
     stdout.foreach(_(consolidatedTestResultState))
     unwrittenFiles
   }
-
-  /** Ends every file after an evaluation in which no tests ran at all. Writes no result. */
-  def endWithoutResult(): Unit = files.foreach(_.close())
 }

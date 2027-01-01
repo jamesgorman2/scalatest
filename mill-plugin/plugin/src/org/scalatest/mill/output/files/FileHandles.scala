@@ -7,5 +7,13 @@ private[mill] case class FileHandles(private val files: Seq[FileOutput]) extends
     FileOutput.untilFirstFailure(files)(_.clear())
 
   override def close(): Unit =
-    files.foreach(_.close())
+    files.flatMap(errorInClosing).headOption.foreach(throw _)
+
+  private def errorInClosing(file: FileOutput): Option[Throwable] =
+    try {
+      file.close()
+      None
+    } catch {
+      case thrown: Throwable => Some(thrown)
+    }
 }

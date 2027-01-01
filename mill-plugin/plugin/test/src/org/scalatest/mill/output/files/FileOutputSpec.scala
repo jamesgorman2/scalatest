@@ -71,6 +71,17 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
+  /** The output of a file whose close throws the error, because the text still buffered can no longer be written. */
+  private def withFileThatCannotBeClosed(error: Throwable)(test: (FileOutput, os.Path) => Unit): Unit =
+    TemporaryFolder.within("file-output") { folder =>
+      val path = folder / "report.json"
+      val files = new BreakableFiles
+      val file = new FileWriter(path, files.open)
+      file.print(flush = false)("{")
+      files.breakWith(path, error)
+      test(outputOfResult(file)(()), path)
+    }
+
   "The output of an -f" - {
     "fails with the cause, and leaves nothing at the path, where closing the file fails" in {
       TemporaryFolder.within("file-output") { folder =>
@@ -103,7 +114,7 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "fails, naming the path and the cause, where something else has put a file at the path, and keeps that file when discarded" in {
+    "fails, naming the path and the cause, where something else has put a file at the path" in {
       TemporaryFolder.within("file-output") { folder =>
         val path = folder / "progress.txt"
         os.write(path, "put there since the file was cleared")
@@ -112,8 +123,6 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
         output.create() should matchPattern {
           case Left(ScalatestCommandException.OutputFileNotCreated(`path`, _: FileAlreadyExistsException)) =>
         }
-        output.discard()
-        os.read(path) shouldBe "put there since the file was cleared"
       }
     }
 
@@ -158,6 +167,23 @@ final class FileOutputSpec extends AnyFreeSpec with should.Matchers {
 
         output.close()
         os.read.lines(path) shouldBe Seq("Discovering Suites to run...")
+      }
+    }
+
+    "when closing the file fails," - {
+      "leaves nothing at the path, and does not throw the error" in {
+        withFileThatCannotBeClosed(new IOException("no space left")) { (output, path) =>
+          noException should be thrownBy output.close()
+          os.exists(path) shouldBe false
+        }
+      }
+
+      "leaves nothing at the path, and throws a fatal error" in {
+        val fatal = new OutOfMemoryError("Java heap space")
+        withFileThatCannotBeClosed(fatal) { (output, path) =>
+          the[OutOfMemoryError] thrownBy output.close() shouldBe fatal
+          os.exists(path) shouldBe false
+        }
       }
     }
 

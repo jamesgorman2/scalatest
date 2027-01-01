@@ -107,6 +107,20 @@ final class FileWriterSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
+    "when discarded after it failed to create its file" - {
+      "keeps the file that something else has put at its path" in {
+        withFolder { folder =>
+          val path = folder / "progress.txt"
+          os.write(path, "put there since the file was cleared")
+          val writer = new FileWriter(path, FileWriter.openNew)
+          writer.create()
+
+          writer.discard() shouldBe Right(())
+          os.read(path) shouldBe "put there since the file was cleared"
+        }
+      }
+    }
+
     "when discarded a second time" - {
       "keeps a file that something else has put at its path since the first time" in {
         withFolder { folder =>

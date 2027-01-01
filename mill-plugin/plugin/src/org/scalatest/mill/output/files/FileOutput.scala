@@ -46,13 +46,16 @@ private[mill] final class FileOutput(
   }
 
   /**
-   * Close the file, or delete it if writing to it has failed. This does not report the failure: `write` does, and where
-   * nothing called `write`, the command already fails for its own reason.
+   * Close the file, and delete it if writing or closing it has failed. This does not report the failure: `write` does, and
+   * where nothing called `write`, the command already fails for its own reason. Throws an error only if `NonFatal` does not
+   * match it.
    */
-  override def close(): Unit = {
-    keepingError(file.close())
-    if (keptError.nonEmpty) file.discard()
-  }
+  override def close(): Unit =
+    try {
+      keepingError(file.close())
+    } finally {
+      if (keptError.nonEmpty) file.discard()
+    }
 
   private def keepingError(write: => Unit): Unit =
     if (keptError.isEmpty) {
@@ -79,7 +82,6 @@ private[mill] final class FileOutput(
 
 private[mill] object FileOutput {
 
-  /** Takes the step for each file in turn. After a failure, takes it for no other file. */
   def untilFirstFailure(files: Seq[FileOutput])(
     step: FileOutput => Either[ScalatestCommandException, Unit]
   ): Either[ScalatestCommandException, Unit] =

@@ -9,7 +9,7 @@ import org.scalatest.mill.arguments.TestArguments.testAndSuiteFilterArgs
 import org.scalatest.mill.evaluation.{MillTaskEvaluator, TaskEvaluator}
 import org.scalatest.mill.modules.{MillModuleResolver, ModuleResolver, ModuleSelectors, SelectedModule}
 import org.scalatest.mill.output.files.{FileWriter, OutputFileFailure}
-import org.scalatest.mill.output.{MonotonicTickScheduler, OutputCapture, ProgressOutput, ResultWriters, TickScheduler}
+import org.scalatest.mill.output.{MonotonicTickScheduler, OutputCapture, ProgressOutput, TickScheduler}
 import org.scalatest.mill.workers.FilesystemCase
 
 import java.io.BufferedWriter
@@ -59,7 +59,7 @@ private[mill] final class ScalatestCommand(
           Using.resource(progressOutput) { _ =>
             val commandResult = for {
               _ <- fileHandles.clear()
-              result <- runTests(moduleSelectors, testArguments.testAndSuiteFilterArgs, progressOutput, resultWriters)
+              result <- runTests(moduleSelectors, testArguments.testAndSuiteFilterArgs, progressOutput)
               unwrittenFiles = resultWriters.write(result)
               _ <- failureOf(result, unwrittenFiles).toLeft(())
             } yield {
@@ -78,7 +78,6 @@ private[mill] final class ScalatestCommand(
     moduleSelectors:        ModuleSelectors,
     testAndSuiteFilterArgs: Seq[String],
     progressOutput:         ProgressOutput,
-    resultWriters:          ResultWriters,
   ): Either[ScalatestCommandException, ConsolidatedTestResultState] = {
     val consolidation = ConsolidatedTestResultStateBuilder.start(buildTool, now)
     val testsRun = outputCapture.root(consolidation) { capturingLogger =>
@@ -99,7 +98,6 @@ private[mill] final class ScalatestCommand(
         progressOutput.end(finalState)
       case Left(_) =>
         progressOutput.endWithoutResult(finalState)
-        resultWriters.endWithoutResult()
         outputCapture.writeToConsole(finalState)
     }
     result
