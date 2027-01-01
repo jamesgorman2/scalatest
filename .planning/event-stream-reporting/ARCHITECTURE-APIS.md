@@ -149,7 +149,7 @@ The caller records a consolidation through three builders, one for each of the r
   - `buildTool` is the name and version of the build tool that started the runs. Whether that version is supported, and the warning to show where it is not, are not built yet (`ROADMAP.md` feature 6).
   - `now` is the caller's clock. The library reads it for the start and end times of the root and of each module. No test event log holds those times.
 - `add(selector)` adds a module selector, with the test modules it resolved to.
-- `module(name)` returns the module's `ModuleResultStateBuilder`, adding the module where it does not exist yet. `scalatest/test` is to add every selected module before it runs the checks, so that the state shows which modules' test classes are still unknown ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)).
+- `module(name)` returns the module's `ModuleResultStateBuilder`, adding the module where it does not exist yet. `scalatest/test` adds every selected module before it runs the checks, so that the state shows which modules' test classes are still unknown.
 - `add(line)` and `addFailure(message)` attach output or a failure to the root (R-156, R-098e).
   - `scalatest/test` attaches to the root each root failure (`.docs/ubiquitous-language.md` **Root failure**). One is either nested evaluation (`ARCHITECTURE-DATA-FLOW.md`) throwing. Another is a module's task failing after the module ended without failing (R-184).
   - `scalatest/test` attaches an exception that a nested evaluation throws only where `scala.util.control.NonFatal` matches the exception. Any other exception escapes `scalatest/test`.
@@ -204,11 +204,11 @@ The caller records a consolidation through three builders, one for each of the r
 - The root, each module and each run give `complete`, which is whether the node has ended. The root's `complete` and `failed` are independent of each other.
 - The root and each module give `attachments`, the failures and output attached to that node. A run gives its `failures` and `output`.
 - The root gives its `modules`, ordered by name, and each module gives its `runs`, in number order.
-- Each module gives its test classes that are *not run* (R-186), each with its reason, ordered by class name. A module gives no *not run* test class until its workers, the module or the consolidation have ended (`workersEnded`, above), so a caller that reads the state while workers run does not see a waiting test class as *not run*. For progress output ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)), each module is also to give its waiting test classes (`.docs/ubiquitous-language.md` **Waiting test class**), and a fact that is true once its test classes are known. A run gives each test class that it started on, or that the result of its worker names, as one of its top-level suites.
+- Each module gives its test classes that are *not run* (R-186), each with its reason, ordered by class name. A module gives no *not run* test class until its workers, the module or the consolidation have ended (`workersEnded`, above), so a caller that reads the state while workers run does not see a waiting test class as *not run*. For progress output, each module also gives its waiting test classes (`.docs/ubiquitous-language.md` **Waiting test class**), and a fact that is true once its test classes are known. A run gives each test class that it started on, or that the result of its worker names, as one of its top-level suites.
 
 `scalatest/test` reads the state:
 
-- while the tests run, at most once every 100 ms, for progress output (`SPECIFICATION.md` R-090c), which is not built yet ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513));
+- for progress output (`SPECIFICATION.md` R-090c), as it starts, and then at most once every 100 ms until the consolidation ends;
 - under `--halt-on-failure`, until it has halted, for whether a module `failed`: after each event that can fail a node, after each test worker's end and after the module's end (`ARCHITECTURE-DATA-FLOW.md`; R-185);
 - once a module's workers have ended, or where the module has no test class to run, for whether the module `failed`, whether it `hasTestResult` and which of its test classes are *not run*, each with its reason (`ARCHITECTURE-MODULES.md` § Mill plugin, `scalatest/test`);
 - as a module's task ends, for whether the module `failed`, in which case the task fails;
@@ -230,10 +230,9 @@ A `ConsolidatedWriter` is a function that takes a `ConsolidatedTestResultState` 
 The caller implements the trait `Writer`, which takes the text and puts it on stdout or in a file. The library's writers pass on an exception that the `Writer` throws.
 
 - The Mill plugin has one `ConsolidatedWriter` for each human-readable or JSON output that R-048 and R-049a configure. Its `ResultWriters` gives them all one state, read once the consolidation has ended: each file's writer, then stdout's. It catches what stops a file being written, deletes the partly written file (R-147), and goes on to every other output (R-166).
-- The library does not have a `ConsolidatedWriter` for progress output. The library is to give the text of progress output in two forms, and the Mill plugin is to write it:
+- The library does not have a `ConsolidatedWriter` for progress output. The library gives the text of progress output in two forms, and the Mill plugin writes it:
   - the counts line, for any state. Until any module's test classes are known, the text is the message that suites are being discovered;
   - terse progress, for a state and one file: the characters of the results in the state that the library has not yet given for that file.
-- The plugin's parser and writers for `P` are stubs until they are built ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)).
 
 ### Version
 
