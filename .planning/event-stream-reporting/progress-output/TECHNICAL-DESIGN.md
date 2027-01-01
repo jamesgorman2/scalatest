@@ -218,7 +218,7 @@ Mill measures and cuts the detail as coloured text, so the colours of the counts
 - **Order.** `ProgressOutput` writes to the files before the console, as `ResultWriters` does.
 - **A reader sees each write** because every one is flushed: `FileWriter.println` flushes, and `TerseProgress` asks `FileWriter.print` to flush. The file exists from the start, because *start* creates it. `FileHandles.clear` has by then deleted the file of the last run, or failed the command.
 
-**`FileWriter`** takes the function that opens its file, so that a test can give a file that cannot be opened, or a file whose writes fail from a moment that the test chooses. `FileWriter` deletes only a file that it created:
+**`FileWriter`** takes the function that opens its file, so that a test can give a file that cannot be opened, or a file whose writes fail from a moment that the test chooses. After `FileHandles.clear`, `FileWriter` deletes only a file that it created:
 
 - If something else has put a file at the path since `FileHandles.clear`, opening fails and that file stays.
 - Once `FileWriter` has tried to delete its file, deleting again has no effect, even if something else has since put a file at the path.
