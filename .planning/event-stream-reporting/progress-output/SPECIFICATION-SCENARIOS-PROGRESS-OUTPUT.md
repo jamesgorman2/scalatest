@@ -205,6 +205,8 @@ Feature: Progress output
         | a file of human-readable output        | a line that names the test                                        |
         | a file of JSON output                  | a test that succeeded                                             |
 
+  Rule: A formatting character can change progress output, and a filtering character does not
+
     Scenario: S-052 A filtering character does not change the counts
       Given Priya is running the tests with `-oHPc`, which omits succeeded tests
       And the progress line shows `Suites: 0/1. Tests: 0/2`
@@ -309,7 +311,7 @@ Feature: Output files
 
   Scenario: S-038 A progress file that cannot be created fails `scalatest/test` before any test starts
     Given `reports/progress.txt` cannot be created
-    When Priya runs `scalatest/test`, writing progress output to `reports/progress.txt`
+    When Priya runs `scalatest/test` with an output of each kind, writing progress output to `reports/progress.txt`
     Then `scalatest/test` should fail, naming `reports/progress.txt`
     And no test should start
     And no progress, human-readable or JSON output should be written
