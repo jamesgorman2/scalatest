@@ -50,7 +50,7 @@ The third rule is what makes the counts correct in an open run. In an open run, 
 
 - the number of suites expected has a `+`;
 - a module has a waiting test class;
-- a suite has no outcome, no start time and no end time, and no suite above it has ended. Such a suite is a test class whose suite the run is still building, or a nested suite that has not started. A suite whose `run` method is called directly never reports that it started, so it meets this condition until its run ends.
+- a suite has no outcome, no start time and no end time, and no suite above it has ended. Such a suite is a test class whose suite the run is still building, or a nested suite that has not started. A suite whose `run` method is called directly never reports that it started, so it meets this condition until a suite above it, or its run, ends.
 
 **The cases that the state already settles.** Each of these is decided once, in the state, so `CountsLine` does not need a rule for any of them:
 

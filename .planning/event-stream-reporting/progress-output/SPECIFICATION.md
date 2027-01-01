@@ -34,7 +34,7 @@ This feature creates or changes:
 - **The counts line.** It replaces today's summary line, so progress output and human-readable output use one format. An example is `Suites: 12/40+: 9 succeeded, 2 failed, 1 aborted. Tests: 820/850+: 810 succeeded, 3 failed, 5 ignored, 2 pending`.
   - A suite or test that is expected and has not ended counts only towards the number expected. A test class that is not run has not ended, and neither has a test that was running when its test worker died.
   - The number of tests expected can grow after its `+` has gone, because a running suite can add tests.
-  - A suite whose `run` method is called directly, and not by ScalaTest, does not report that it started. The number of tests expected therefore keeps its `+` until the run that contains that suite ends.
+  - A suite whose `run` method is called directly, and not by ScalaTest, does not report that it started. The number of tests expected therefore keeps its `+` until a suite around that suite ends, or the run that contains both ends.
   - The counts can fall. Each of these is counted until `scalatest/test` learns that it does not belong in the counts, and is then left out, as it is today:
     - a module in which no test matched;
     - the test classes of a module that is not run;
