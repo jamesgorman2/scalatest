@@ -10,14 +10,14 @@ import org.scalatest.tools.AnsiYellow
 /** The line that gives how many suites and tests are expected, how many of each have ended, and how those ended. */
 private[scalatest] object CountsLine {
 
-  /** The consolidation does not have to have ended. Adjacent segments have different colours. */
+  /** The consolidation can still be open. Adjacent segments have different colours. */
   def of(consolidation: ConsolidatedTestResultState): Vector[Segment] = {
     val counts = SuiteAndTestCounts.of(consolidation)
     withEqualColoursJoined(suiteSegments(counts) ++ (cyan(". ") +: testSegments(counts)))
   }
 
-  // Mill removes an escape sequence that repeats the current colour when it adds its prefix to a line. Without this step,
-  // the line on Mill's console would differ from the line in a file.
+  // When Mill adds its prefix to a line, it removes each colour sequence that repeats the current colour. Joining leaves
+  // none to remove, so the line has the same colour sequences on Mill's console as in a file. Only its resets differ.
   private def withEqualColoursJoined(segments: Vector[Segment]): Vector[Segment] =
     segments.foldLeft(Vector.empty[Segment]) {
       case (before :+ last, next) if last.colour == next.colour => before :+ last.copy(text = last.text + next.text)

@@ -478,7 +478,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       When("the library consolidates it into an output with all output filters")
       val output = humanReadableOutputWith(everyOutputFilter*)(endedStateOf(builtModule(Vector(runOfStackSpec))))
 
-      Then("the summary line counts 1 failed suite, 2 succeeded, 1 failed, 1 ignored and 1 pending test")
+      Then("the summary line counts 1 suite as failed, and 2 tests as succeeded, 1 as failed, 1 as ignored and 1 as pending")
       output.summaryLineParts.suites.byEnding shouldBe Vector("1 failed")
       output.summaryLineParts.tests.byEnding should contain theSameElementsAs Vector("2 succeeded", "1 failed", "1 ignored", "1 pending")
     }

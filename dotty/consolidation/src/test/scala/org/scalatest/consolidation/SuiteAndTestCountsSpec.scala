@@ -83,8 +83,8 @@ final class SuiteAndTestCountsSpec extends AnyWordSpec with should.Matchers with
       }
     }
 
-    "a nested suite never started, and the suite around it completed" should {
-      "count it only as expected" in {
+    "a suite completed without starting its nested suite, and the run has ended" should {
+      "count the nested suite only as expected" in {
         val counts = countsOfEnded(runHolding(suiteNode("LedgerSuite")(suiteNode("AuditSuite", BuiltExecution.notRun)())))
         (counts.suitesExpected, counts.suitesEnded) shouldBe ((2, 1))
       }

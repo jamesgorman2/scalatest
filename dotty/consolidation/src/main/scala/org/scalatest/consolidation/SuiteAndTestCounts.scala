@@ -103,8 +103,8 @@ private[consolidation] object SuiteAndTestCounts {
     }
 
   /**
-   * A suite that has ended cannot start the suites in it that have not started. A suite whose `run` method is called
-   * directly never reports that it started, so it counts as still to start until its run, or a suite around it, ends.
+   * Once a suite has ended, the suites nested in it can no longer start. A suite whose `run` method is called directly
+   * never reports that it started, so it counts as still to start until its run, or a suite around it, ends.
    */
   private def hasSuiteStillToStart(node: ExecutionNode): Boolean =
     node match {

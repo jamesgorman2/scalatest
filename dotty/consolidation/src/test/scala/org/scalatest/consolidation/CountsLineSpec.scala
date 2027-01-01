@@ -229,7 +229,7 @@ final class CountsLineSpec extends AnyFeatureSpec with GivenWhenThen with Gherki
       }
     }
 
-    Rule("A number expected is marked with a plus sign until every test class is known and every suite has started") {
+    Rule("A number expected is marked with a plus sign until every test class is known and no suite is still to start") {
 
       Scenario("The suites expected are marked while a module's test classes are unknown") {
         Given("Priya is running the tests of `core.test` and `app.test`")
@@ -310,7 +310,7 @@ final class CountsLineSpec extends AnyFeatureSpec with GivenWhenThen with Gherki
           And("`StackSuite` has 2 tests, of which one has failed")
           coreTest.report(stackSuiteStarts, testFails("pushes"))
 
-          // The test worker starts on `QueueSuite` only once a step reports it.
+          // Nothing to do: `QueueSuite` waits until a step reports that the test worker has started on it.
           And("`QueueSuite` is waiting for the only test worker")
 
           When(event)

@@ -95,7 +95,7 @@ With its ticker on, Mill 1.3.1 re-renders each line a task writes through `Task.
 - a reset directly followed by another colour is dropped: `ESC[36mAESC[0mESC[31mB` comes out as `ESC[36mAESC[31mB`; each character keeps its colour;
 - a colour that repeats the one already in effect is dropped: `ESC[36mAESC[0mESC[36mB` comes out as `ESC[36mAB`.
 
-Output that must be identical on Mill's console and in a file must not have adjacent segments of one colour. Join them before rendering.
+Text that must have the same colour sequences on Mill's console as in a file must not have adjacent pieces of one colour. Join them before rendering. The resets still differ.
 
 The task's own colours reach stdout under `--color false` too. `mill.testkit.IntegrationTester` runs with `--ticker false`, which hides these effects, so pass `--ticker true` to test what a user sees. A test comparing colours on prefixed lines must:
 
