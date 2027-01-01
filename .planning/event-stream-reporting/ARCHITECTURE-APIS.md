@@ -229,7 +229,7 @@ A `ConsolidatedWriter` is a function that takes a `ConsolidatedTestResultState` 
 The caller implements the trait `Writer`, which takes the text and puts it on stdout or in a file. The library's writers pass on an exception that the `Writer` throws.
 
 - The Mill plugin has one `ConsolidatedWriter` for each human-readable or JSON output that R-048 and R-049a configure. Its `ResultWriters` gives them all one state, read once the consolidation has ended: each file's writer, then stdout's. It catches what stops a file being written, deletes the partly written file (R-147), and goes on to every other output (R-166).
-- The library has no writer of progress output. The Mill plugin's `ProgressWriters`, which `scalatest/test` gives the state after each module's tests, is where such writers will go. It holds none yet: the plugin's parser and writers for `P` are stubs until they are built ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)).
+- The library has no writer of progress output. The Mill plugin's `ProgressWriters`, which `scalatest/test` gives the state after each module's tests, is where such writers will go. They need the state while the runs execute as well (`SPECIFICATION.md` R-090c). `ProgressWriters` holds none yet: the plugin's parser and writers for `P` are stubs until they are built ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)).
 
 ### Version
 

@@ -80,30 +80,32 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ---
 
-## Progress output is a summary of the number of suites and tests expected to run and how many of each have ended so far, redrawn in place (`../SPECIFICATION.md` R-090a, R-090b, R-090c, R-090d, R-090e, R-089).
+## Progress output on the console is a line of counts in Mill's own prompt where Mill draws a live prompt, and whole lines of counts everywhere else (`../SPECIFICATION.md` R-089, R-090a, R-090c, R-091).
 
 **Alternatives**
 
-- Streaming a single character for each test result or suite failure needs raw writes, because `Task.log` passes only whole lines, and the prompt's redraws overwrite raw writes.
-- Pausing Mill's prompt while the tests run, and writing raw, needs the `private[mill]` `withPromptPaused`.
+- `Task.log.ticker` alone needs only public API, but each nested evaluation ends by clearing every prompt line, and `scalatest/test` runs two: its checks, then the tests.
+- `ticker` on the log of each module's test task needs only public API, but repeats the counts on the line of every running module and shows none until a module's tests start.
+- Putting the counts in Mill's header leaves them less room, because Mill's own text shares that line.
+- A carriage return written while Mill's prompt is live is erased each time Mill redraws the prompt, and so is a stream of single characters.
+- A carriage return written while Mill's prompt is paused stays on the screen, but hides Mill's own progress for the whole evaluation.
 - Requiring Mill's `--ticker false` makes the user pass it on every command, since the plugin cannot set it.
-- Whole lines alone do not give a live sense of a long run's progress.
+- Whole lines on every console do not give a live sense of a long run's progress.
+- Leaving the line to Mill's prompt on every console shows nothing under `--ticker false` and, in a file, a pipe or a CI log, one copy of the prompt on stderr every 60 s.
 
-**Reasoning** `Task.log.ticker` and `Task.log` are public and not annotated: Mill rewrites the ticker's detail in place on `scalatest/test`'s own prompt line, and clears and redraws its prompt around `Task.log` lines without leaving a stale prompt. `scalatest/test` runs every selected module's tests in one evaluation nested inside it, and the summary survives that evaluation only when the evaluation logs through the command's `Task.log`, which keys every nested task's prompt line to sort after the command's. Logged otherwise, nested tasks' lines hide the summary or take the command's prompt line, against `../SPECIFICATION.md` R-089 and R-091.
+**Reasoning** Mill redraws its prompt in place, and clears and redraws it around whole lines, so a line in the prompt neither erases Mill's output nor is erased by it. The logger that `scalatest/test` passes to its nested evaluations already overrides the `private[mill]` prompt members that set the line again after Mill clears it. Mill draws a live prompt only where its ticker is on and its client has a console of known width. Anywhere else nothing redraws in place cleanly, so whole lines are the only progress a reader can follow.
 
-**Costs** The summary is cut to the console width and is gone once the nested evaluation returns, and under Windows pseudo-consoles Mill has lost `Task.log` lines in some runs, against R-091. R-089 rests on prompt ordering in `mill.internal`, outside Mill's compatibility promise, and the console lines of the nested evaluation's tasks carry the prefix `1-<n>]` instead of `<n>]` (R-050a).
+**Costs** Mill cuts the middle out of a line that is wider than the console and removes the line when the evaluation ends, so the last counts need another place. The route rests on `private[mill]` members and on prompt behaviour in `mill.internal`, outside Mill's compatibility promise, and was not observed on macOS or in IntelliJ's terminal.
 
 **Settled by**
 
 - [How do the consolidated progress output and Mill's own prompt share the console?](https://github.com/jamesgorman2/scalatest/issues/36).
-- [Does Task.log.ticker keep the test command's summary, and Task.log its lines, through the nested evaluation?](https://github.com/jamesgorman2/scalatest/issues/47).
+- per conversation
 
 **See**
 
-- `../research/mill-command-lifetime.md` § 4.2.
-- `../research/mill-nested-keep-going.md` § 2.1, § 3.3.
-- `../research/emitter-plugin-spike.md` § 8.2, § 8.4.
-- `../research/nested-prompt-console.md` § 2–6.
+- `../research/mill-1.3.1-progress-in-place.md` § The matrix, § 3–5.
+- `../research/nested-prompt-console.md` § 2.2.
 
 ---
 

@@ -102,7 +102,7 @@ The task's own colours reach stdout under `--color false` too. `mill.testkit.Int
 </learning>
 
 <learning>
-date: 2026-11-18
+date: 2027-01-01
 ---
 `mill.testkit.IntegrationTester` (Mill 1.3.1) runs Mill with `--ticker false`. Without the ticker, Mill puts no prefix such as `1] ` on the lines a task writes, so a test of what a user sees at a console misses the prefix.
 
@@ -112,7 +112,7 @@ To test the prefix, pass `--ticker true` ahead of the task in the arguments to `
 - Mill writes to stderr, with the task's prefix, a line naming the task when it starts and again with its duration when it ends (`1] mymodule/mytask`, `1] mymodule/mytask 3s`).
 - When checking which lines carry a task's prefix, allow those task-name lines on stderr by matching them exactly: the prefix and the task's name, optionally followed by a space and a duration. Matching on the prefix and task name alone also passes the task's own first line, which carries the task's name too.
 
-`--ticker true` does not make Mill draw its progress prompt: without a terminal, Mill prints no prompt, and the only status line is the final one (`146/146, 1 FAILED] …`). `testForked` still writes its task's progress line naming the class it runs (`146] core.test.testForked Running Test Class samples.QueueFlatSpec`) to stderr, but never a count such as `1/1 completed`. A test can show the class-name progress line, but cannot assert that Mill's progress count is absent; observe it under a pseudo-terminal.
+`--ticker true` does not make Mill redraw its progress prompt: without a terminal, Mill prints the whole prompt to stderr as plain lines once every 60 s. In a run shorter than that, the only status line is the final one (`146/146, 1 FAILED] …`). `testForked` still writes its task's progress line naming the class it runs (`146] core.test.testForked Running Test Class samples.QueueFlatSpec`) to stderr, but never a count such as `1/1 completed`. A test can show the class-name progress line, but cannot assert that Mill's progress count is absent; observe it under a pseudo-terminal.
 </learning>
 
 <learning>
@@ -235,12 +235,12 @@ A plugin that matches `testOnly`'s failures must decide, for each of these cases
 </learning>
 
 <learning>
-date: 2026-11-26
+date: 2027-01-01
 ---
-In Mill 1.3.1 with the ticker on (`--ticker true`) and output that is not a terminal, such as a testkit `IntegrationTester` run, Mill's prompt logger dumps its prompt lines to the console at intervals while tasks run. Each line shows a running task's prompt key, its name, its time and the detail `logger.ticker` last set, such as `1-144] Task.Anon@6342ff7f(<enclosing method>) 3s samples.QueueFlatSpec`.
+In Mill 1.3.1 with the ticker on (`--ticker true`) and output that is not a terminal, such as a testkit `IntegrationTester` run, Mill's prompt logger prints its prompt lines to stderr every 60 s while tasks run. Each line shows a running task's prompt key, its name, its time and the detail `logger.ticker` last set, such as `1-144] Task.Anon@6342ff7f(<enclosing method>) 3s samples.QueueFlatSpec`.
 
-- Every non-exclusive task gets a prompt line, anonymous tasks included, and so does each `Task.fork.async` body. A `ticker` call on that task's or body's logger therefore reaches the console.
-- An exclusive command gets no prompt line. A `ticker` call on its logger prints nothing, even inside a nested `Evaluator.execute`.
+- Every task gets a prompt line, anonymous tasks and exclusive commands included, and so does each `Task.fork.async` body. A `ticker` call on that task's or body's logger therefore reaches the console.
+- Each `Evaluator.execute`, a nested one included, ends by clearing every prompt line. A `ticker` call on the logger of an exclusive command therefore shows nothing after the command's first nested `execute` has ended, on a terminal too. To keep a line through several nested evaluations, pass each `execute` a logger whose prompt calls `setPromptLine` again after `clearPromptStatuses`.
 - `TestModuleUtil.runTestFuture`, where it runs a worker on the calling thread, calls `ticker` with each test class the worker claims, on the logger of the `TaskCtx` it was built with.
 
 To keep test class names off the console, a plugin that runs Mill's test workers inside an anonymous task of its exclusive command must build `TestModuleUtil` with a `TaskCtx` whose logger:

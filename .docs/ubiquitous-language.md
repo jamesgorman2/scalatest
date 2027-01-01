@@ -141,8 +141,26 @@ An `-o` or `-f` argument of `scalatest/test`: an `-o` names the stdout of `scala
 _Avoid_: Output flag, output option, reporter argument
 
 **Output formatting**:
-A change an output argument makes to how its human-readable and progress output is written: without colour or with durations. Its key is its *formatting character* on the output argument, `w` or `d`, which is not a ScalaTest reporter configuration character.
+A change an output argument makes to how its human-readable and progress output is written: without colour, with durations or, for progress output in a file, as terse progress. Its key is its *formatting character* on the output argument, `w`, `d` or `t`, which is not a ScalaTest reporter configuration character.
 _Avoid_: Format flag, formatting option
+
+**Counts line**:
+The line that gives how many suites and tests are expected to run, how many of each have ended, and how those ended. Progress output that is not terse progress writes it, and human-readable output ends with it.
+_Avoid_: Progress line, status line, totals
+
+**Summary line**:
+The counts line that human-readable output ends with. It gives the final counts.
+_Avoid_: Footer, final progress output
+_Context_: Human-readable output of `scalatest/test`; not ScalaTest's end-of-run summary
+
+**Counted as succeeded, failed or aborted**:
+How a counts line classifies a suite that has ended. The suite counts as *aborted* if its outcome is aborted, as *failed* if it is any other failed node, and as *succeeded* otherwise. A suite that never ran has not ended, so it counts only among the suites expected.
+_Avoid_: Completed suite
+_Context_: A suite in a counts line. *Succeeded* and *failed* are not outcomes of a suite.
+
+**Terse progress**:
+Progress output that is one character for each test result, each suite or run that aborts, and each module that fails for a reason of its own, in place of counts lines. Only a file can have it.
+_Avoid_: Dots, compact progress, character stream
 
 **Output filter**:
 A rule of an output argument that omits one kind of node or message from its human-readable or JSON output; the filter *matches* the nodes or messages it omits. Its key is its *filtering character* on the output argument, `c`, `x`, `e`, `o`, `m` or `r`, which is distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.

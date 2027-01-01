@@ -284,16 +284,12 @@ A `\r` route therefore needs the width (§ 1.4) and must cut its own text.
 - **Windows Terminal and the classic console window.** The bytes sent through a pseudo-console were observed; the windows' own drawing was not.
 - **CI services.** Redirected output stood for them. A CI step that is given a pseudo-terminal would behave as a terminal (I).
 
-## 7. Against the existing decision and learnings
+## 7. Against the earlier notes
 
-- **`.planning/event-stream-reporting/decisions/capture-and-console.md`, "Progress output is a summary of the number of suites and tests expected to run…":**
-  - It says the summary survives when the nested evaluation logs through the command's `Task.log`. On 1.3.1 the plugin's logger does so, and the summary still goes, because the plugin runs two evaluations. `NPC` observed one.
-  - It gives lost `Task.log` lines under Windows pseudo-consoles as a cost. None was lost here (§ 1.1).
-  - It gives the prefix `1-<n>]` on nested tasks' console lines as a cost. `CapturingLogger` now stops those lines; the keys still show in the prompt's task lines.
-  - It rejects pausing the prompt because `withPromptPaused` is `private[mill]`. The paused route here needs `withPromptUnpaused`, which the plugin already overrides.
-- **`.docs/learnings/mill-build-tooling.md`, 2026-11-26:** "An exclusive command gets no prompt line. A `ticker` call on its logger prints nothing, even inside a nested `Evaluator.execute`" is wrong. The line exists and `ticker` draws on it, until the first nested evaluation ends (§ 3.1). With no terminal the first print is at 60 s, by when the line has normally gone. That explains what the learning saw (I).
-- **The same file, 2026-11-18:** "without a terminal, Mill prints no prompt" holds only for a run shorter than 60 s (§ 5).
 - **`NPC` § 2.2 and § 4, and `MCL` § 4.2,** on sorting, the height limit, the 250 ms delay and the clearing at the end of `execute`, hold on 1.3.1.
+- **One nested evaluation or two.** `NPC` saw the command's line last through the one nested evaluation it ran. The plugin runs two, and the line goes when the first ends (§ 3.1).
+- **Lost lines.** `EPS` § 8.2 and § 8.4 lost a `Task.log` line in some runs on Windows. None was lost here (§ 1.1).
+- **The prefix `1-<n>]`,** which `NPC` § 6 saw on nested tasks' console lines, no longer reaches the console on such lines, because `CapturingLogger` stops them. The keys still show in the prompt's task lines.
 
 ## 8. Not determined
 
