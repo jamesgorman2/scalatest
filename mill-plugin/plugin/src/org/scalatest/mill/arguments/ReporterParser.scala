@@ -4,11 +4,6 @@ import org.scalatest.consolidation.{OutputFilter, OutputFormatting}
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.ConsolidationReporterArgument.{HumanReadable, Json, Noop, Progress, ProgressAndHumanReadable}
 
-/**
- * Parse the characters that follow the reporter of an output argument.
- *
- * @param progressFormattings the output formattings that progress output takes where the output goes
- */
 private[mill] sealed abstract class ReporterParser(progressFormattings: Set[OutputFormatting]) {
 
   def progress(characters: String): Either[ScalatestCommandException, ConsolidationReporterArgument] =
@@ -45,7 +40,6 @@ private[mill] object ReporterParser {
 
   private val everyFilter: Set[OutputFilter] = OutputFilter.values.toSet
 
-  /** Make the reporter from the accepted formattings and filters that the characters name, or fail on any other character. */
   private def parse(
     characters:          String,
     reporter:            ReporterKind,

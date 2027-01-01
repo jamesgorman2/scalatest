@@ -19,6 +19,10 @@ private[mill] object ConsolidationReporterArgument {
   }
 
   final case class Progress(outputFormatting: Set[OutputFormatting]) extends ConsolidationReporterArgument {
+    def withFormatting(formatting: OutputFormatting): Progress = copy(outputFormatting = outputFormatting + formatting)
+
+    def withHumanReadable: ProgressAndHumanReadable = ProgressAndHumanReadable(outputFormatting, Set.empty)
+
     override def toWriters(writer: Writer): WritersFromArgument = (???, None)
 
     override def args: String = s"${Progress.flag}${formattingCharacters(outputFormatting)}"
@@ -34,6 +38,10 @@ private[mill] object ConsolidationReporterArgument {
     outputFormatting: Set[OutputFormatting],
     outputFilters:    Set[OutputFilter]
   ) extends ConsolidationReporterArgument {
+    def withFormatting(formatting: OutputFormatting): HumanReadable = copy(outputFormatting = outputFormatting + formatting)
+
+    def withFilter(filter: OutputFilter): HumanReadable = copy(outputFilters = outputFilters + filter)
+
     override def toWriters(writer: Writer): WritersFromArgument =
       (None, Some(HumanReadableWriter(writer, outputFormatting, outputFilters)))
 
@@ -50,6 +58,10 @@ private[mill] object ConsolidationReporterArgument {
     outputFormatting: Set[OutputFormatting],
     outputFilters:    Set[OutputFilter]
   ) extends ConsolidationReporterArgument {
+    def withFormatting(formatting: OutputFormatting): ProgressAndHumanReadable = copy(outputFormatting = outputFormatting + formatting)
+
+    def withFilter(filter: OutputFilter): ProgressAndHumanReadable = copy(outputFilters = outputFilters + filter)
+
     override def toWriters(writer: Writer): WritersFromArgument =
       (???, Some(HumanReadableWriter(writer, outputFormatting, outputFilters)))
 
@@ -64,6 +76,8 @@ private[mill] object ConsolidationReporterArgument {
   }
 
   final case class Json(outputFilters: Set[OutputFilter]) extends ConsolidationReporterArgument {
+    def withFilter(filter: OutputFilter): Json = copy(outputFilters = outputFilters + filter)
+
     override def toWriters(writer: Writer): WritersFromArgument =
       (None, Some(JsonWriter(writer, outputFilters)))
 
