@@ -28,12 +28,12 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       terminal: Terminal,
       interval: FiniteDuration,
       arguments: String => Seq[String],
-      linesAsWritten: InMemoryBuild => Seq[String]
+      linesOf: InMemoryBuild => Seq[String]
   ) {
 
     def mostOfInterval: FiniteDuration = interval * 9 / 10
 
-    def linesOn(build: InMemoryBuild): Seq[String] = OutputText.withoutColourOrIndent(linesAsWritten(build))
+    def linesOn(build: InMemoryBuild): Seq[String] = OutputText.withoutColourOrIndent(linesOf(build))
 
     def linesGainedDuring(build: InMemoryBuild)(step: => Unit): Seq[String] = {
       val earlierLines = linesOn(build)
@@ -549,7 +549,7 @@ final class ProgressOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
 
             Then(s"$name should show the failure without colour")
             advanceToNextTick(build)
-            output.linesAsWritten(build).last should (include(failure) and not include "\u001b")
+            output.linesOf(build).last should (include(failure) and not include "\u001b")
           }
         }
       }
