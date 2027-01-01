@@ -10,14 +10,15 @@ import org.scalatest.mill.output.files.FileOutput
 import org.scalatest.mill.output.files.FileWriter
 import scala.concurrent.duration.FiniteDuration
 
-/** The output of an `-f` with progress output alone and without colour. Nothing is written on disk. */
+/**
+ * The output of an `-f` that has only progress output, without colour. The given `writer` receives the text in place of a
+ * file.
+ */
 private[mill] object InMemoryProgressFile {
 
-  /** @param writer receives each line in place of the file */
   def writingCountsLinesTo(writer: Writer, interval: FiniteDuration, tickScheduler: SteppedTickScheduler): FileOutput =
     writtenBy(new CountsLines(writer, interval, () => tickScheduler.now, coloured = false, humanReadableOutputFollows = false))
 
-  /** @param writer receives the characters in place of the file */
   def writingTerseProgressTo(writer: Writer): FileOutput =
     writtenBy(new TerseProgress(writer, coloured = false, humanReadableOutputFollows = false))
 

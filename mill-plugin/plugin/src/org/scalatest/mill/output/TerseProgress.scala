@@ -31,8 +31,8 @@ private[mill] final class TerseProgress(writer: Writer, coloured: Boolean, human
   }
 
   /**
-   * Writes nothing. If a selected module cannot be run, every selected module has aborted in the final state, and each would
-   * add an `M`.
+   * Writes nothing. If a selected module cannot be run, every selected module has aborted in the final state. `write` would
+   * then add an `M`, the character of an aborted module, for each of them.
    */
   def endWithoutResult(finalState: ConsolidatedTestResultState): Unit = ()
 }

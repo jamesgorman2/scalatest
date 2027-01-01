@@ -11,7 +11,10 @@ import scala.concurrent.duration.FiniteDuration
 
 final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
 
-  /** One evaluation of a suite with 5 tests. Each time is counted from the first tick after its test class became known. */
+  /**
+   * One evaluation of a suite with 5 tests. Each time is counted from the first tick after the suite's test class became
+   * known.
+   */
   private final class Timeline(progressOutputTo: (TimedWriter, SteppedTickScheduler) => ProgressOutput) {
 
     val evaluation: CalculatorSuiteEvaluation = new CalculatorSuiteEvaluation(testCount = 5)
@@ -94,7 +97,7 @@ final class ProgressSequenceSpec extends AnyFreeSpec with should.Matchers {
       )
     }
 
-    "in a terse file writes the characters of the results since the last tick in one write, and nothing where there are none" in {
+    "in a terse file writes the characters of all results since the last tick in one write, and does not write if there is no new result" in {
       val timeline = new Timeline((file, tickScheduler) =>
         new ProgressOutput(files = Seq(InMemoryProgressFile.writingTerseProgressTo(file)), otherWriters = Nil, progressLine = None, tickScheduler)
       )

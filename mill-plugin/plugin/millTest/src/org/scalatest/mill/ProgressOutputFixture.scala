@@ -7,7 +7,7 @@ import org.scalatest.mill.modules.dependencies.LibraryVersion
 import org.scalatest.mill.modules.dependencies.ResolvedDependency
 import org.scalatest.mill.output.ProgressOutput
 
-/** The builds and steps of scenarios that follow progress output from one tick to the next. */
+/** The modules, evaluations and steps that the specs of progress output share. */
 private[mill] trait ProgressOutputFixture { this: GivenWhenThen =>
 
   /** @param beforeEnd what happens before `InMemoryBuild.finish` runs everything that is left */
