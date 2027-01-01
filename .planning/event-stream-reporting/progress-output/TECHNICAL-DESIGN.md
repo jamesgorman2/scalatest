@@ -174,19 +174,19 @@ Where an output is due a write, a change reaches it within one gap and one look.
 
 ### Plugin: the progress line in Mill's prompt
 
-(`SPECIFICATION.md` § Journeys, J-001, and § Requirements, FR-002 to FR-006; `SPECIFICATION-SCENARIOS-PROGRESS-OUTPUT.md` § Scenarios, S-014, S-015, S-022 and S-026.)
+(`SPECIFICATION.md` § Journeys, J-001, and § Requirements, FR-002 to FR-006; `SPECIFICATION-SCENARIOS-PROGRESS-OUTPUT.md` § Scenarios, S-014, S-015, S-022, S-026 and S-053.)
 
 **`ProgressLineLogger`** (`mill/scalatest/`, new) is a decorator over `Task.log`, built on `DelegatingLogger` and `DelegatingPrompt`. `OutputCapture` receives it in place of `Task.log`, so it is below `CapturingLogger` and below `FailureSignallingLogger`, and both nested evaluations of `scalatest/test` share it.
 
-The progress line is a separate line of the prompt, which leaves the counts more room than the other routes do (`../research/mill-1.3.1-progress-in-place.md` § 3.2). The line has no message. Its key is `scalatest` after the escape sequence that resets colour, `ESC[0m`:
+The progress line is a separate line of the prompt, which leaves the counts more room than the other routes do (`../research/mill-1.3.1-progress-in-place.md` § 3.2). The line has no message. Its key is `scalatest` after the escape sequence that resets colour, `ESC[0m`. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` says how Mill sorts and shows the key, which has two effects:
 
-- Mill writes a line's key and a `]` at the start of the line, so the line starts with `scalatest]`.
-- Mill sorts the lines by key, and hides the last ones on a short terminal. A task's key starts with a digit, which sorts before a letter. The escape sequence sorts before a digit, so the progress line stays first. The sequence does not show on the console.
+- The progress line starts with `scalatest]`, and the escape sequence does not show.
+- The progress line is the first line below Mill's header, so Mill hides the other lines of a short terminal before it. A task's key starts with a digit, which sorts before a letter but after the escape sequence.
 
 Mill's limit on a terminal of 8 rows or fewer (FR-004) stays.
 
 - It implements `ProgressLine` (`output/`), a port with two operations: show a text, and remove the line. The port names no Mill type, so the classes that use it can be tested in `plugin.test`.
-- The first text adds the line with `setPromptLine`. Each text is the line's detail, set with `setPromptDetail`.
+- The first text adds the line with `setPromptLine`. Each text is the line's detail, set with `setPromptDetail`. Mill writes the line's age before the detail (FR-006).
 - It overrides one member of the prompt, `clearPromptStatuses`: after Mill has cleared every line, the decorator adds the progress line again with the latest text. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` says when Mill clears them. Every other member passes through, so Mill's header and task lines are unchanged.
 - Removing the line calls `removePromptLine`. A later clear then does not add the line again.
 - It has a lock of its own, which protects the latest text. `../ARCHITECTURE-MODULES.md` § Mill plugin gives the place of this lock in the order of locks.
@@ -317,7 +317,7 @@ The journey test covers the sequence of the progress line, the fourth kind of ou
 - `ProgressOutputStartSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): an error that `NonFatal` does not match, in creating a later file and in the first write to a file. In both cases, *start* throws the error and does not leave a file that it created.
 - `TickSchedulerSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): the rules of the port for time, run against both the real scheduler and the stand-in for time. The run against the real scheduler waits in real time, and a busy machine can start a tick late, so the test asserts only the shortest time between two ticks and not the longest.
 - `MonotonicTickSchedulerSpec` (`mill-plugin/plugin/test/src/org/scalatest/mill/output/`): the real scheduler's thread, which is a daemon thread and ends when the ticks stop, even if the next tick is not due.
-- `ProgressLineLoggerSpec` and `LivePromptSpec` (`mill-plugin/plugin/millTest/src/mill/scalatest/`), over Mill's own `PromptLogger`: the line's prefix, its place above the tasks' lines, the line after a clear and after its removal, coloured text that is too wide, and each way in which `LivePrompt` can fail to find an answer.
+- `ProgressLineLoggerSpec` and `LivePromptSpec` (`mill-plugin/plugin/millTest/src/mill/scalatest/`), over Mill's own `PromptLogger`: the line's age, its place above the tasks' lines, the line after a clear and after its removal, coloured text that is too wide, and each way in which `LivePrompt` can fail to find an answer.
 
 **Each seam** has a test that crosses it. The journey test crosses all of them except real time and the real file system.
 

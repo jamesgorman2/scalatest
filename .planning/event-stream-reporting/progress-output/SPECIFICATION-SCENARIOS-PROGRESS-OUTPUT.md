@@ -22,6 +22,11 @@ Feature: Progress output
       Then the console should still show Mill's header
       And the console should still show Mill's line for each task that is running
 
+    Scenario: S-053 The progress line starts with a prefix that names ScalaTest
+      Given the test classes of every selected module are unknown
+      When Priya runs the tests on a console that can redraw
+      Then the progress line should start with `scalatest]`
+
   Rule: An output that cannot redraw gains a line when the counts change, at most once in each interval
 
     Scenario Outline: S-016 A console that Mill cannot redraw gains a new line

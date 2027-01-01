@@ -64,7 +64,7 @@ Each of these requirements follows from how Mill works.
 - FR-003 The progress line may skip counts that newer counts replace within 100 milliseconds, because Mill redraws its prompt at most once in that time.
 - FR-004 Mill limits its prompt to part of the terminal's height. Where the prompt does not have room for every line, the progress line must be the first line below Mill's header and take the place of a task's line. On a terminal of 8 rows or fewer, Mill does not show the progress line while it also has a task's line to show.
 - FR-005 On a terminal that reports a width of 0, Mill draws an empty prompt. `scalatest/test` must treat that terminal as a console that can redraw, so the terminal shows no progress until the last module ends.
-- FR-006 The progress line must start with the prefix `scalatest]`, so that it looks like Mill's line for a task, which also starts with a prefix that ends in `]`. Once the progress line is a second old, Mill writes the line's age after the prefix, before the counts.
+- FR-006 Once the progress line is a second old, Mill writes the line's age between the prefix `scalatest]` and the counts or the discovery message.
 
 ## Journeys
 

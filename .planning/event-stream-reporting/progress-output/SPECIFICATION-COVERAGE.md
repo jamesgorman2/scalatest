@@ -18,7 +18,7 @@ In `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadable
 
 | Journey | Step | Covered by |
 |---|---|---|
-| J-001 | Priya runs `scalatest/test` on both modules, on a console that can redraw | S-015, S-021, S-027, S-028, S-029, S-043, S-047, S-048, S-052 |
+| J-001 | Priya runs `scalatest/test` on both modules, on a console that can redraw | S-015, S-021, S-027, S-028, S-029, S-043, S-047, S-048, S-052, S-053 |
 | J-001 | The test classes of `core.test` become known before those of `app.test` | S-007, S-022 |
 | J-001 | `CalculatorSuite` starts | S-009 |
 | J-001 | The progress line should show `Suites: 0/2+. Tests: 0/3+` | S-007, S-009, S-014 |
@@ -101,5 +101,5 @@ In `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadable
 | R-090c | S-014, S-017, S-031, S-046 |
 | R-090d | S-018, S-019, S-020, S-024, FR-003 |
 | R-090e | S-006, S-029, S-030 |
-| R-089 | S-014, S-016, S-022, FR-002, FR-003, FR-005, FR-006 |
+| R-089 | S-014, S-016, S-022, FR-002, FR-003, FR-005 |
 | R-091 | S-015, FR-004 |

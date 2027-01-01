@@ -17,6 +17,7 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
     - the prompt behaviour of `mill.internal`, on which progress output on the console relies (`decisions/capture-and-console.md` "Progress output on the console is a line of counts in Mill's own prompt…"; `com.lihaoyi:mill-core-internal_3:1.3.1`):
       - Mill redraws its prompt in place only where its ticker is on and the width of the console is known.
       - Mill sorts the prompt's lines by key.
+      - Mill starts each line below the prompt's header with the line's key and a `]`. Mill reads a colour sequence in the key as colour, so the sequence affects the sorting but does not show and does not count towards the line's width.
       - Mill clears every line of the prompt when an evaluation ends, including a nested evaluation.
       - The plugin is to learn by reflection that the width is known: from `scalatest/test`'s own logger it follows `mill.internal.MultiLogger.logger1` and `mill.internal.PrefixLogger.logger0` to the `mill.internal.PromptLogger`, and calls its `isInteractive`.
       - Where the ticker is off, the width is unknown, or the plugin cannot learn one of these two facts, the plugin is to write whole lines;
