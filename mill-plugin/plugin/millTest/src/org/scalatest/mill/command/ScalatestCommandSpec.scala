@@ -52,7 +52,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             "  QueueSuite:",
             "    - polls *** FAILED ***",
             "      the queue was empty (QueueSuite.scala:1)",
-            "Suites: 2 of 2 completed, 0 aborted. Tests: 2 of 2 run: succeeded 1, failed 1, canceled 0, ignored 0, pending 0"
+            "Suites: 2/2: 1 succeeded, 1 failed. Tests: 2/2: 1 succeeded, 1 failed"
           )
           val report = reportOf(build)
           report.moduleNodeNames shouldBe Seq("app.test", "core.test")

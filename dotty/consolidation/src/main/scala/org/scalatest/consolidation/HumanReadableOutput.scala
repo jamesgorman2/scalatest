@@ -31,7 +31,7 @@ import org.scalatest.tools.AnsiYellow
 import org.scalatest.tools.StringReporter
 import org.scalatest.tools.ThrowableView
 
-private[consolidation] final case class Segment(text: String, colour: Option[AnsiColor]) {
+private[scalatest] final case class Segment(text: String, colour: Option[AnsiColor]) {
 
   def rendered(coloured: Boolean): String =
     if (coloured)
@@ -42,7 +42,7 @@ private[consolidation] final case class Segment(text: String, colour: Option[Ans
   def splitAtLineBreaks: Vector[Segment] = text.split("\n", -1).toVector.map(piece => Segment(piece.stripSuffix("\r"), colour))
 }
 
-private[consolidation] object Segment {
+private[scalatest] object Segment {
 
   def apply(text: String, colour: AnsiColor): Segment = Segment(text, Some(colour))
 }
@@ -68,12 +68,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
 
   private val nodeTreeFilter = new NodeTreeFilter(outputFilters)
 
-  def lines: Seq[OutputLine] = {
-    val modules = consolidation.modules.filter(isShown)
-    treeLines(modules) :+ OutputLine(0, SummaryLine.of(modules))
-  }
-
-  private def isShown(module: ModuleResultState): Boolean = !module.outcome.contains(NodeResultState.NoTestsMatched)
+  def lines: Seq[OutputLine] = treeLines(consolidation.shownModules) :+ OutputLine(0, CountsLine.of(consolidation))
 
   private def treeLines(modules: Vector[ModuleResultState]): Vector[OutputLine] = {
     val attachments = consolidation.attachments

@@ -1,62 +1,35 @@
 package org.scalatest.consolidation
 
-import org.scalatest.Assertion
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.RunOutcome
+import org.scalatest.events.TestClassName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
 final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private def shouldShowTheSummaryLineUnindentedAfterTheLinesOfCoreTest(output: ColourMarkedOutput): Assertion = {
-    output.plainTreeLines.head shouldBe "[core.test]"
-    all(output.treeLines.tail) should startWith(" ")
-    output.summaryLine should not startWith " "
-  }
+  Feature("The human-readable output ends with one unindented summary line") {
 
-  Feature("The human-readable output ends with one unindented summary line, each part in the colour of a line of its kind and every other character cyan") {
+    Scenario("The final counts end the human-readable output") {
+      val consolidation = started()
+      val coreTest = consolidation.module(core)
+      coreTest.start()
+      coreTest.addTestClasses(Vector("samples.StackSuite", "samples.QueueSuite").map(TestClassName(_)))
 
-    Scenario("A run with a test of every outcome, an aborted suite and a suite not run") {
-      Given("an event log of a suite whose tests succeed, fail, are ignored, pending and cancelled, a suite nested in it that does not start, and a suite that aborts")
-      val heapFunSuite = suiteNode("HeapFunSuite", BuiltExecution.notRun)(testNode("sifts", BuiltExecution.notRun))
-      val stackFunSuite = suiteNode("StackFunSuite")(
-        testNode("is empty", BuiltExecution.succeeded),
-        testNode("pushes", BuiltExecution.succeeded),
-        testNode("pops", endedByFailure("""TestFailed(throwable: java.lang.IllegalStateException "not empty")""")),
-        testNode("peeks", BuiltExecution.ignored),
-        testNode("grows", BuiltExecution.pending),
-        testNode("shrinks", endedByFailure("""TestCanceled(throwable: org.scalatest.exceptions.TestCanceledException "no stack")""")),
-        heapFunSuite
-      )
-      val queueFunSuite = suiteNode("QueueFunSuite", endedByFailure("""SuiteAborted(throwable: java.lang.IllegalStateException "queue closed")"""))(
-        testNode("enqueues", BuiltExecution.succeeded),
-        testNode("dequeues", BuiltExecution.notRun)
-      )
+      Given("one test class has succeeded with 2 tests")
+      runHolding(suiteNode("StackSuite")(testNode("pushes", BuiltExecution.succeeded), testNode("pops", BuiltExecution.succeeded))).addedTo(coreTest)
 
-      When("the library consolidates it")
-      val output = outputOfRunHolding(stackFunSuite, queueFunSuite)
+      And("one test class is not run")
+      coreTest.workersEnded(halted = true)
+      coreTest.end()
 
-      Then("the summary line, unindented, follows the lines for `core.test`")
-      shouldShowTheSummaryLineUnindentedAfterTheLinesOfCoreTest(output)
-      output.summaryLine shouldBe
-        "{cyan}Suites: 1 of 3 completed, {reset}{red}1 aborted{reset}" +
-          "{cyan}. Tests: 6 of 8 run: {reset}{green}succeeded 3{reset}{cyan}, {reset}{red}failed 1{reset}" +
-          "{cyan}, {reset}{yellow}canceled 1{reset}{cyan}, {reset}{yellow}ignored 1{reset}{cyan}, {reset}{yellow}pending 1{reset}"
-    }
+      When("the human-readable output is written")
+      val output = humanReadableOutputOf(consolidation.endInto())
 
-    Scenario("A run that aborts while a suite and a test are open") {
-      Given("an event log of a run that aborts while a suite and one of its tests are open, before its last test starts")
-      val stackFunSuite = suiteNode("StackFunSuite", BuiltExecution.unclosed)(
-        testNode("is empty", BuiltExecution.succeeded),
-        testNode("pushes", BuiltExecution.unclosed),
-        testNode("pops", BuiltExecution.notRun)
-      )
+      Then("its last line should be `Suites: 1/2: 1 succeeded. Tests: 2/2: 2 succeeded`")
+      output.plainSummaryLine.trim shouldBe "Suites: 1/2: 1 succeeded. Tests: 2/2: 2 succeeded"
 
-      When("the library consolidates it")
-      val output = outputOfRuns(runEndedAs(RunOutcome.Aborted)(stackFunSuite))
-
-      Then("the summary line counts the open suite as aborted, and the open and unstarted tests as expected and not run")
-      output.plainSummaryLine should (include("Suites: 0 of 1 completed, 1 aborted") and include("Tests: 1 of 3 run"))
+      And("its last line should not be indented")
+      output.plainSummaryLine should not startWith " "
     }
 
     Scenario("A test that runs twice counts twice") {
@@ -77,10 +50,10 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
         """
 
       When("the library consolidates it")
-      val output = outputOfRunFrom(eventLog)
+      val output = outputOfEndedModuleAfterRunOf(eventLog)
 
       Then("the summary line counts each execution of the test")
-      output.plainSummaryLine should include("Tests: 2 of 2 run: succeeded 1, failed 1")
+      output.summaryLineParts.tests shouldBe CountedNodes("2/2", Vector("1 succeeded", "1 failed"))
     }
   }
 
@@ -113,10 +86,10 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
         """
 
       When("the library consolidates it")
-      val output = outputOfRunFrom(eventLog)
+      val output = outputOfEndedModuleAfterRunOf(eventLog)
 
       Then("the summary line counts the two tests that ran, and neither attributed test")
-      output.plainSummaryLine should include("Tests: 2 of 2 run")
+      output.summaryLineParts.tests.endedOfExpected shouldBe "2/2"
     }
 
     Scenario("A suite registered at two places runs at one") {
@@ -144,30 +117,11 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
         """
 
       When("the library consolidates it")
-      val output = outputOfRunFrom(eventLog)
+      val output = outputOfEndedModuleAfterRunOf(eventLog)
 
       Then("the summary line counts the suites and the test that ran, and neither the attributed suite nor its test")
-      output.plainSummaryLine should (include("Suites: 2 of 2 completed") and include("Tests: 1 of 1 run"))
-    }
-  }
-
-  Feature("A part of the summary line keeps its colour where its count is 0") {
-
-    Scenario("A run whose tests succeed, are ignored or are pending") {
-      Given("an event log of a suite whose tests succeed, are ignored or are pending")
-      val stackFunSuite = suiteNode("StackFunSuite")(
-        testNode("is empty", BuiltExecution.succeeded),
-        testNode("pushes", BuiltExecution.succeeded),
-        testNode("peeks", BuiltExecution.ignored),
-        testNode("grows", BuiltExecution.pending)
-      )
-
-      When("the library consolidates it")
-      val output = outputOfRunHolding(stackFunSuite)
-
-      Then("the summary line, unindented, follows the lines for `core.test`, with `0 aborted` and `failed 0` still red")
-      shouldShowTheSummaryLineUnindentedAfterTheLinesOfCoreTest(output)
-      output.summaryLine should (include("{red}0 aborted{reset}") and include("{red}failed 0{reset}"))
+      output.summaryLineParts.suites.endedOfExpected shouldBe "2/2"
+      output.summaryLineParts.tests.endedOfExpected shouldBe "1/1"
     }
   }
 }

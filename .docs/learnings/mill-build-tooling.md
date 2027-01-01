@@ -86,13 +86,16 @@ To drive Mill 1.3.1's BSP server from a test:
 </learning>
 
 <learning>
-date: 2026-11-17
+date: 2027-01-01
 ---
 With its ticker on, Mill 1.3.1 re-renders each line a task writes through `Task.log.streams.out` when it adds its prefix (such as `1] `):
 
 - where Mill colours its console output, the prefix itself is coloured, as `ESC[34m1]ESC[39m `;
 - an ANSI reset `ESC[0m` in the task's line comes out as `ESC[39m`;
-- a reset directly followed by another colour is dropped: `ESC[36mAESC[0mESC[31mB` comes out as `ESC[36mAESC[31mB`; each character keeps its colour.
+- a reset directly followed by another colour is dropped: `ESC[36mAESC[0mESC[31mB` comes out as `ESC[36mAESC[31mB`; each character keeps its colour;
+- a colour that repeats the one already in effect is dropped: `ESC[36mAESC[0mESC[36mB` comes out as `ESC[36mAB`.
+
+Output that must be identical on Mill's console and in a file must not have adjacent segments of one colour. Join them before rendering.
 
 The task's own colours reach stdout under `--color false` too. `mill.testkit.IntegrationTester` runs with `--ticker false`, which hides these effects, so pass `--ticker true` to test what a user sees. A test comparing colours on prefixed lines must:
 

@@ -26,7 +26,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val everyOutputFilter: Seq[OutputFilter] = OutputFilter.values.toSeq
 
-  private val stackSpec: ConsolidatedTestResultState = stateOfRunHolding(
+  private val runOfStackSpec: BuiltRun = runHolding(
     suiteNode("StackSpec")(
       scopeNode("A stack")(
         testNode("pushes", BuiltExecution.succeeded.withMessages(providedNote("pushed"))),
@@ -38,6 +38,8 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       scopeNode("A queue", BuiltExecution.pending)()
     )
   )
+
+  private val stackSpec: ConsolidatedTestResultState = stateOfRuns(runOfStackSpec)
 
   private val shrinksFails: BuiltExecution = endedByFailure("""TestFailed(message: "too small")""")
 
@@ -474,12 +476,10 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under all output filters, the summary line counts every suite and test") {
       Given("a run of StackSpec, with 2 succeeded, 1 failed, 1 ignored and 1 pending test")
       When("the library consolidates it into an output with all output filters")
-      val output = humanReadableOutputWith(everyOutputFilter*)(stackSpec)
+      val output = humanReadableOutputWith(everyOutputFilter*)(endedStateOf(builtModule(Vector(runOfStackSpec))))
 
-      Then("the summary line counts 1 completed suite, 2 succeeded, 1 failed, 1 ignored and 1 pending test")
-      output.plainSummaryLine should (
-        include("Suites: 1 of 1 completed") and include("succeeded 2") and include("failed 1") and include("ignored 1") and include("pending 1")
-      )
+      Then("the summary line counts 1 failed suite, 2 succeeded, 1 failed, 1 ignored and 1 pending test")
+      output.plainSummaryLine shouldBe "Suites: 1/1: 1 failed. Tests: 5/5: 2 succeeded, 1 failed, 1 ignored, 1 pending"
     }
   }
 

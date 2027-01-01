@@ -75,6 +75,14 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputOfRunFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(stateOfRunFrom(parts*))
 
+  /** The output once `core.test` and the consolidation have ended, so that no number expected is marked with a plus sign. */
+  def outputOfEndedModuleAfterRunOf(eventLog: String): ColourMarkedOutput = {
+    val consolidation = started()
+    consolidation.addRunOf(TestRunPart.Events(eventLog))
+    consolidation.module(module).end()
+    humanReadableOutputOf(consolidation.endInto())
+  }
+
   /** The state of a consolidation, not ended, holding one ended run of `core.test` fed the parts. */
   def stateOfRunFrom(parts: TestRunPart*): ConsolidatedTestResultState = {
     val consolidation = started()
@@ -214,8 +222,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def plainSummaryLine: String = ConsolidatedRuns.plain(summaryLine)
 
-    /** The summary line's counts, such as `Tests: 1 of 2 run` and `ignored 1`, without colour markers. */
-    def plainSummaryLineParts: Vector[String] = plainSummaryLine.split("""\. |, |(?<= run): """).toVector
+    def summaryLineParts: CountsLineParts = CountsLineParts.of(plainSummaryLine)
 
     def outlineMismatch(outline: Vector[String]): Option[String] = {
       val named = outline.map(ConsolidatedRuns.unindented).toSet
