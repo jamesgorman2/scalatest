@@ -87,20 +87,18 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 - `Task.log.ticker` alone needs only public API, but each nested evaluation ends by clearing every prompt line, and `scalatest/test` runs two: its checks, then the tests.
 - `ticker` on the log of each module's test task needs only public API, but repeats the counts on the line of every running module and shows none until a module's tests start.
 - Putting the counts in Mill's header leaves them less room, because Mill's own text shares that line.
-- A carriage return written while Mill's prompt is live is erased each time Mill redraws the prompt, and so is a stream of single characters.
-- A carriage return written while Mill's prompt is paused stays on the screen, but hides Mill's own progress for the whole evaluation.
+- A counts line rewritten with a carriage return while Mill's prompt is live is erased each time Mill redraws the prompt.
+- A stream of single characters written while Mill's prompt is live is erased each time Mill redraws the prompt.
+- A counts line rewritten with a carriage return while Mill's prompt is paused stays on the screen, but hides Mill's own progress for the whole evaluation.
 - Requiring Mill's `--ticker false` makes the user pass it on every command, since the plugin cannot set it.
 - Whole lines on every console do not give a live sense of a long run's progress.
 - Leaving the line to Mill's prompt on every console shows nothing under `--ticker false` and, in a file, a pipe or a CI log, one copy of the prompt on stderr every 60 s.
 
-**Reasoning** Mill redraws its prompt in place, and clears and redraws it around whole lines, so a line in the prompt neither erases Mill's output nor is erased by it. The logger that `scalatest/test` passes to its nested evaluations already overrides the `private[mill]` prompt members that set the line again after Mill clears it. Mill draws a live prompt only where its ticker is on and its client has a console of known width. Anywhere else nothing redraws in place cleanly, so whole lines are the only progress a reader can follow.
+**Reasoning** Mill redraws its prompt in place, and clears and redraws it around whole lines, so a line in the prompt neither erases Mill's output nor is erased by it. Keeping the line after Mill clears it needs a logger that overrides `private[mill]` prompt members, which the plugin's loggers already do, so the route does not add a new kind of dependency. Mill draws a live prompt only where its ticker is on and its client has a console of known width. Anywhere else nothing redraws in place cleanly, so whole counts lines are the only progress a reader can follow.
 
-**Costs** Mill cuts the middle out of a line that is wider than the console and removes the line when the evaluation ends, so the last counts need another place. The route rests on `private[mill]` members and on prompt behaviour in `mill.internal`, outside Mill's compatibility promise, and was not observed on macOS or in IntelliJ's terminal.
+**Costs** Mill cuts the middle out of a line that is wider than the console, hides one of its task lines on a short terminal to make room for the line, and removes the line when the evaluation ends, so the final counts do not stay on the screen. The route rests on `private[mill]` members and on prompt behaviour in `mill.internal`, outside Mill's compatibility promise, and was not observed on every terminal (`../research/mill-1.3.1-progress-in-place.md` § 6).
 
-**Settled by**
-
-- [How do the consolidated progress output and Mill's own prompt share the console?](https://github.com/jamesgorman2/scalatest/issues/36).
-- per conversation
+**Settled by** per conversation
 
 **See**
 

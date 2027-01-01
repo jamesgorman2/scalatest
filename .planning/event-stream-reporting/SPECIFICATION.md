@@ -25,7 +25,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - A consolidation library that produces the consolidated output from many runs.
 - A Mill plugin that hosts the consolidation library, reads the test event log of each run it starts, and adds the command `scalatest/test`. `scalatest/test` runs the tests of every test module its module selectors name, with the emitter on.
 - The output arguments of `scalatest/test`:
-  - progress and human-readable output on its stdout or in files;
+  - progress and human-readable output on the console or in files;
   - JSON output in files;
   - any number of files;
   - the *formatting characters*, which change how human-readable and progress output is written;
@@ -248,7 +248,7 @@ Requirements:
 - R-153 Any combination of outputs may be configured.
 - R-154 All configured outputs use the same node tree.
 - R-027 Human-readable and JSON output are written after the last run has ended.
-- R-106h `scalatest/test` writes its output on stdout through Mill, with Mill's line prefix.
+- R-106h `scalatest/test` writes each whole line of its console output on stdout through Mill, with Mill's line prefix.
 - R-047 `scalatest/test` does not write a JUnit XML report.
 - R-040 Nothing written to stdout or stderr by a run that `scalatest/test` starts reaches the console except through the consolidated output or as R-177 states.
 - R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run that `scalatest/test` starts.
@@ -276,7 +276,8 @@ Requirements:
   - `-fP` progress output only
   - `-fHP` progress and human-readable output
 - R-049b more than one `-f` argument may be provided
-- R-138 each `-o` and `-f` may be provided with filtering characters and the formatting characters that apply to its output. `t` applies only to progress output in a file
+- R-138 Each `-o` and `-f` may be provided with the filtering and formatting characters that apply to its output.
+- R-199 The `t` formatting character applies only to progress output in a file.
 - R-139 filtering and formatting characters are local to the argument to which they are attached
 - R-127a For each filtering character given, human-readable and JSON output omit what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
 - R-127b Human-readable and JSON output omit a scope that has not failed when all its children have been omitted by filtering characters or by this rule.
@@ -305,7 +306,7 @@ Requirements:
 - R-149 Where human-readable output prints in colour, it shows each failed node as failed.
 - R-196 Where human-readable output prints in colour, a node that is *not run* and has not failed does not have the colour of a failed node.
 - R-140 Human-readable output starts after the last progress output, if human-readable and progress output are enabled together
-- R-141 Human-readable output ends with a summary line that gives the final counts in the form progress output uses, whether or not progress output is enabled.
+- R-141 Human-readable output ends with a counts line that gives the final counts, whether or not progress output is enabled.
 
 ### JSON output
 
@@ -317,13 +318,13 @@ Requirements:
 ### Progress output
 
 - R-090a Where the `t` formatting character is not given, progress output reports the number of suites and tests expected to run, and the number of each that has ended so far: suites as succeeded, failed or aborted, and tests by outcome.
-- R-198 Where the `t` formatting character is given, progress output writes one character for each test result, each suite or run that aborts, and each module that fails for a reason other than a failed suite, scope, test or run in it, and writes nothing else.
-- R-090b Each line of counts that progress output writes holds the most recent values, including the number of expected tests
+- R-198 Where the `t` formatting character is given, progress output writes one character for each test that ends, each suite or run that aborts, and each module that fails for a reason other than a failed child, and writes nothing else.
+- R-090b Each counts line that progress output writes holds the most recent counts.
 - R-090c Progress output reports as new data is available to it
 - R-090d Progress output *may* debounce output to reduce writes when numbers change rapidly
 - R-090e Progress output uses colour, unless the `w` formatting character is given
 - R-089 Progress output on the console attempts to redraw in-place
-- R-091 Progress output's lines on stdout do not erase Mill's own console output
+- R-091 Progress output on the console does not erase Mill's own console output.
 
 ## Runs that do not complete
 
@@ -359,7 +360,6 @@ Requirements:
 
 - R-167 IF a selected test module is a test module that `scalatest/test` cannot run, THEN `scalatest/test` fails before any test starts, naming each such module.
 - R-168 IF a selected test module is a test module that `scalatest/test` cannot run, THEN `scalatest/test` does not write any human-readable or JSON output.
-- R-169 IF a selected test module is a test module that `scalatest/test` cannot run, THEN each file that `scalatest/test` was to write only human-readable or JSON output to is left deleted or emptied.
 
 ## Interrupting `scalatest/test`
 
@@ -367,5 +367,5 @@ Requirements:
 
 ## An unsupported Mill release
 
-- R-157 When the running Mill release is not a supported Mill release, `scalatest/test` warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output.
+- R-157 When the running Mill release is not a supported Mill release, `scalatest/test` warns, naming the running Mill version: on the console and in each file of progress output without the `t` formatting character, before any test starts; and in each human-readable and JSON output.
 - R-158 When the running Mill release is not a supported Mill release, the behaviour of `scalatest/test`, other than its warning that the release is not supported, is undefined.

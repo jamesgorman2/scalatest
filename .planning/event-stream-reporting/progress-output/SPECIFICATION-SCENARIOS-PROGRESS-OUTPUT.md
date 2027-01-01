@@ -1,141 +1,8 @@
-# Progress output on Mill's console: scenarios
+# Progress output on Mill's console: scenarios of writing progress output
 
-Part of [SPECIFICATION.md](SPECIFICATION.md), whose § Scope defines the terms and whose § Journeys holds each `J-nnn`. [SPECIFICATION-COVERAGE.md](SPECIFICATION-COVERAGE.md) gives what each scenario covers.
+Part of [SPECIFICATION.md](SPECIFICATION.md), whose § Scope gives the terms and whose § Journeys holds each `J-nnn`. [SPECIFICATION-SCENARIOS-COUNTS-LINE.md](SPECIFICATION-SCENARIOS-COUNTS-LINE.md) holds the scenarios of what the counts line says. [SPECIFICATION-COVERAGE.md](SPECIFICATION-COVERAGE.md) gives what each scenario covers.
 
 ## Scenarios
-
-```gherkin
-# Test location: create dotty/consolidation/src/test/scala/org/scalatest/consolidation/CountsLineSpec.scala
-Feature: Counts line
-
-  Rule: The counts line gives each outcome that has occurred
-
-    Scenario: S-001 An outcome with a count of zero is left out
-      Given `StackSuite` is the only test class
-      And both tests of `StackSuite` have succeeded
-      When `StackSuite` ends
-      Then the counts line should be `Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded`
-
-    Scenario: S-002 Every outcome is shown with its count
-      Given 3 suites have ended:
-        | outcome   | suites |
-        | succeeded | 1      |
-        | failed    | 1      |
-        | aborted   | 1      |
-      And their tests have ended:
-        | outcome   | tests |
-        | succeeded | 5     |
-        | failed    | 1     |
-        | canceled  | 1     |
-        | ignored   | 1     |
-        | pending   | 1     |
-      When the run ends
-      Then the counts line should be `Suites: 3/3: 1 succeeded, 1 failed, 1 aborted. Tests: 9/9: 5 succeeded, 1 failed, 1 canceled, 1 ignored, 1 pending`
-
-    Scenario Outline: S-003 A suite is counted by what happened in it
-      Given `LedgerSuite` is the only test class
-      When `LedgerSuite` ends after <what happened>
-      Then the counts line should count 1 suite as <outcome>
-
-      Examples: What can happen in a suite
-        | what happened                 | outcome   |
-        | all its tests succeeded       | succeeded |
-        | one of its tests is pending   | succeeded |
-        | one of its tests failed       | failed    |
-        | one of its tests was canceled | failed    |
-        | its constructor threw         | aborted   |
-
-    Scenario: S-004 A failure in a nested suite counts for the suite around it too
-      Given `LedgerSuite` contains the nested suite `AuditSuite`
-      And the only test of `AuditSuite` has failed
-      When `LedgerSuite` ends
-      Then the counts line should be `Suites: 2/2: 2 failed. Tests: 1/1: 1 failed`
-
-    # Test location: replace in dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableSummaryLineSpec.scala, The human-readable output ends with one unindented summary line, each part in the colour of a line of its kind and every other character cyan / A run that aborts while a suite and a test are open
-    Scenario: S-005 A test without a result counts only towards the tests expected
-      Given `LedgerSuite` is the only test class
-      And one of its 3 tests has succeeded
-      And a second test of `LedgerSuite` is running
-      When the test worker of `LedgerSuite` dies
-      Then the counts line should be `Suites: 1/1: 1 aborted. Tests: 1/3: 1 succeeded`
-
-    Scenario Outline: S-006 Each outcome has the colour of what it counts
-      Given the counts line is written in colour
-      When a <node> is counted as <outcome>
-      Then `1 <outcome>` should be <colour> in the counts line
-      And the text of the counts line outside its outcomes should be cyan
-
-      Examples: Outcomes of suites and tests
-        | node  | outcome   | colour |
-        | suite | succeeded | green  |
-        | suite | failed    | red    |
-        | suite | aborted   | red    |
-        | test  | succeeded | green  |
-        | test  | failed    | red    |
-        | test  | canceled  | yellow |
-        | test  | ignored   | yellow |
-        | test  | pending   | yellow |
-
-  Rule: A number expected that can still grow is marked with a plus sign
-
-    Scenario: S-007 The suites expected are marked while a module's test classes are unknown
-      Given Priya is running the tests of `core.test` and `app.test`
-      When the 2 test classes of `core.test` become known
-      Then the counts line should be `Suites: 0/2+. Tests: 0/0+`
-
-    Scenario Outline: S-008 The suites expected are not marked once no module can add any
-      Given Priya is running the tests of `core.test` and `app.test`
-      And the 2 test classes of `core.test` are known
-      When `app.test` <event>
-      Then the counts line should give the suites expected as `<expected>`
-
-      Examples: What can settle the last module
-        | event                           | expected |
-        | has its 1 test class discovered | 3        |
-        | ends because it did not compile | 2        |
-
-    Scenario: S-009 The tests expected are marked while a suite has not started
-      Given the only test classes are `StackSuite` and `QueueSuite`
-      When `StackSuite`, which has 2 tests, starts
-      Then the counts line should show the tests as `0/2+`
-
-    Scenario: S-010 The tests expected are not marked once the last suite starts
-      Given the only test classes are `StackSuite` and `QueueSuite`
-      And `StackSuite`, which has 2 tests, has started
-      When `QueueSuite`, which has 1 test, starts
-      Then the counts line should show the tests as `0/3`
-
-    Scenario Outline: S-011 The tests expected are not marked once the remaining suites cannot start
-      Given the only test classes are `StackSuite` and `QueueSuite`
-      And `StackSuite` has 2 tests, of which one has failed
-      And `QueueSuite` is waiting for the only test worker
-      When <event>
-      Then the counts line should be `<counts line>`
-
-      Examples: What can keep a waiting suite from starting
-        | event                                                     | counts line                                  |
-        | the test worker dies                                      | Suites: 1/2: 1 aborted. Tests: 1/2: 1 failed |
-        | the run ends after `scalatest/test` halted on the failure | Suites: 1/2: 1 failed. Tests: 1/2: 1 failed  |
-
-    Scenario: S-012 A test that a running suite adds raises the tests expected
-      Given every suite has started
-      And the counts line shows the tests as `0/3`
-      When `StackSuite` adds a test
-      Then the counts line should show the tests as `0/4`
-```
-
-```gherkin
-# Test location: add to dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableSummaryLineSpec.scala
-Feature: The human-readable output ends with one unindented summary line, each part in the colour of a line of its kind and every other character cyan
-
-  # Test location: replace in dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableSummaryLineSpec.scala, The human-readable output ends with one unindented summary line, each part in the colour of a line of its kind and every other character cyan / A run with a test of every outcome, an aborted suite and a suite not run
-  Scenario: S-013 The final counts end the human-readable output
-    Given one test class has succeeded with 2 tests
-    And one test class is not run
-    When the human-readable output is written
-    Then its last line should be `Suites: 1/2: 1 succeeded. Tests: 2/2: 2 succeeded`
-    And its last line should not be indented
-```
 
 ```gherkin
 # Test location: create mill-plugin/plugin/millTest/src/org/scalatest/mill/ProgressOutputSpec.scala
@@ -149,9 +16,9 @@ Feature: Progress output
       Then the same line should show `Suites: 0/1. Tests: 1/2: 1 succeeded`
 
     Scenario: S-015 Mill's own progress stays on the console
-      Given Mill is showing its header
-      And Mill is showing a line for each task that is running
-      When the counts change
+      Given the terminal has room for Mill's header, the progress line and a line for each task that is running
+      And the progress line shows `Suites: 0/1. Tests: 0/2`
+      When a test succeeds
       Then the console should still show Mill's header
       And the console should still show Mill's line for each task that is running
 
@@ -159,9 +26,9 @@ Feature: Progress output
 
     Scenario Outline: S-016 A console that Mill cannot redraw gains a new line
       Given Priya is running the tests with <setting>
-      And no line of counts has been written for 10 seconds
-      When the counts change
-      Then the console should gain a line with the latest counts on standard output
+      And the console gained the line `Suites: 0/1. Tests: 1/9: 1 succeeded` 10 seconds ago
+      When a test succeeds
+      Then the console should gain the line `Suites: 0/1. Tests: 2/9: 2 succeeded`
 
       Examples: Why Mill cannot redraw the console
         | setting                         |
@@ -169,9 +36,9 @@ Feature: Progress output
         | Mill's ticker off at a terminal |
 
     Scenario Outline: S-017 A change after the interval adds a line at once
-      Given the last counts line of <output> was written <interval> ago
+      Given <output> gained the line `Suites: 0/1. Tests: 1/9: 1 succeeded` <interval> ago
       When a test succeeds
-      Then <output> should gain a line with the latest counts
+      Then <output> should gain the line `Suites: 0/1. Tests: 2/9: 2 succeeded` at once
       And the earlier lines of <output> should be unchanged
 
       Examples: Outputs that cannot redraw
@@ -238,10 +105,12 @@ Feature: Progress output
         | a console that cannot redraw | 9 seconds        |
         | a progress file              | 900 milliseconds |
 
-    Scenario Outline: S-047 Progress output that does not start leaves nothing behind
+  Rule: Progress output starts only once the command is accepted
+
+    Scenario Outline: S-047 A command that is not accepted does not write progress output
       Given Priya chose progress output for the console
-      And Priya chose a progress file
-      When Priya runs the tests with <mistake>
+      And Priya chose a progress file at a path where no file exists
+      When Priya runs `scalatest/test` with <mistake>
       Then the console should not show progress output
       And the progress file should not exist
 
@@ -250,13 +119,14 @@ Feature: Progress output
         | an argument that `scalatest/test` does not take |
         | a module selector that names no test module     |
 
-  Rule: The final counts are written once
+  Rule: The end of the last module adds a counts line only where no human-readable output follows
 
     Scenario Outline: S-023 Progress output alone ends with the final counts
       Given Priya is running the tests with progress output alone on <output>
       And both tests of the only suite have succeeded
-      When the run ends
+      When the last module ends
       Then the last line of <output> should be `Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded`
+      And it should be the only line of <output> with the final counts
 
       Examples: Outputs that show counts
         | output                       |
@@ -266,21 +136,21 @@ Feature: Progress output
 
     Scenario Outline: S-024 The final counts do not wait for the interval to end
       Given Priya is running the tests with progress output alone on <output>
-      And the last line of <output> was written <elapsed> ago
-      When the run ends with other counts
-      Then <output> should gain a line with the final counts at once
+      And <output> gained the line `Suites: 0/1. Tests: 2/2: 2 succeeded` <elapsed> ago
+      When the last module ends
+      Then <output> should gain the line `Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded` at once
 
       Examples: Outputs that cannot redraw
         | output                       | elapsed          |
         | a console that cannot redraw | 9 seconds        |
         | a progress file              | 900 milliseconds |
 
-    Scenario Outline: S-025 The summary line alone gives the final counts when human-readable output follows
+    Scenario Outline: S-025 The end does not add a counts line where human-readable output follows
       Given Priya is running the tests with progress and human-readable output on <output>
-      And the last line of <output> is `Suites: 0/1. Tests: 1/2: 1 succeeded`
-      When the run ends before the next line is due
+      And the last counts line of <output> is `Suites: 0/1. Tests: 2/2: 2 succeeded`
+      When the last module ends before the interval has passed since that line
       Then the human-readable output should follow that line
-      And the last line of <output> should be the only line with the final counts
+      And only the last line of <output> should be `Suites: 1/1: 1 succeeded. Tests: 2/2: 2 succeeded`
 
       Examples: Outputs that cannot redraw
         | output                       |
@@ -288,8 +158,8 @@ Feature: Progress output
         | a progress file              |
 
     Scenario: S-026 The human-readable output takes the place of the progress line
-      Given Priya is running the tests with progress and human-readable output at a terminal
-      When the run ends
+      Given Priya is running the tests with progress and human-readable output on a console that can redraw
+      When the last module ends
       Then the progress line should be gone
       And the console should show the human-readable output
 
@@ -303,11 +173,11 @@ Feature: Progress output
 
       Examples: Outputs that show counts
         | chosen                             | output                       | reason                          |
-        | progress output alone              | a console that can redraw    | no test matches the filter      |
+        | progress output alone              | a console that can redraw    | no test in any module matches   |
         | progress and human-readable output | a console that can redraw    | a selected module cannot be run |
         | progress output alone              | a console that cannot redraw | a selected module cannot be run |
-        | progress and human-readable output | a console that cannot redraw | no test matches the filter      |
-        | progress output alone              | a progress file              | no test matches the filter      |
+        | progress and human-readable output | a console that cannot redraw | no test in any module matches   |
+        | progress output alone              | a progress file              | no test in any module matches   |
         | progress and human-readable output | a progress file              | a selected module cannot be run |
 
   Rule: The user chooses where progress output goes
@@ -318,13 +188,23 @@ Feature: Progress output
       Then the console should show progress output while the tests run
       And the console should then show the human-readable output
 
-    Scenario: S-028 Outputs of every kind can be written in one run
-      Given Priya chose progress output alone for the console
-      And Priya chose a progress file, a terse file and a file of JSON output
-      When a run with 1 succeeded test ends
-      Then the console and the progress file should each end with `Suites: 1/1: 1 succeeded. Tests: 1/1: 1 succeeded`
-      And the terse file should hold `.`
-      And the JSON output should show the test as succeeded
+    Scenario: S-028 Outputs of every kind can be written by one command
+      Given Priya is running the only test with an output of each kind
+      And the test has succeeded
+      When the last module ends
+      Then each output should hold its own content:
+        | output                                 | content                                                           |
+        | the console, with progress output only | the last line `Suites: 1/1: 1 succeeded. Tests: 1/1: 1 succeeded` |
+        | a progress file                        | the last line `Suites: 1/1: 1 succeeded. Tests: 1/1: 1 succeeded` |
+        | a terse file                           | `.`                                                               |
+        | a file of human-readable output        | a line that names the test                                        |
+        | a file of JSON output                  | a test that succeeded                                             |
+
+    Scenario: S-052 A filtering character does not change the counts
+      Given Priya is running the tests with `-oHPc`, which omits succeeded tests
+      And the progress line shows `Suites: 0/1. Tests: 0/2`
+      When a test succeeds
+      Then the same line should show `Suites: 0/1. Tests: 1/2: 1 succeeded`
 
     Scenario Outline: S-029 Progress output has no colour where the user turns colour off
       Given Priya turned colour off for <output>
@@ -392,7 +272,7 @@ Feature: Terse progress
 
     Scenario: S-035 Terse progress alone ends with the last result
       Given the terse file holds `..F.`
-      When the run ends
+      When the last module ends
       Then the terse file should hold only `..F.`
 
     Scenario Outline: S-049 A terse file stays empty when no tests run at all
@@ -402,13 +282,13 @@ Feature: Terse progress
 
       Examples: Why no tests run
         | reason                          |
-        | no test matches the filter      |
+        | no test in any module matches   |
         | a selected module cannot be run |
 
     Scenario: S-036 Human-readable output starts on a new line after the characters
       Given Priya is running the tests with terse progress and human-readable output in one file
       And the file holds `..F.`
-      When the run ends
+      When the last module ends
       Then the first line of the file should be `..F.`
       And the human-readable output should start on the second line
 ```
@@ -417,15 +297,15 @@ Feature: Terse progress
 # Test location: add to mill-plugin/plugin/millTest/src/org/scalatest/mill/OutputFilesSpec.scala
 Feature: Output files
 
-  Scenario: S-037 The progress of the last run is gone before the first test starts
-    Given `progress.txt` holds the progress of the last run
-    When Priya runs the tests, writing progress output to `progress.txt`
-    Then `progress.txt` should not hold the progress of the last run when the first test starts
+  Scenario: S-037 The progress of an earlier evaluation is gone before the first test starts
+    Given `progress.txt` holds the progress of an earlier evaluation of `scalatest/test`
+    When Priya runs `scalatest/test`, writing progress output to `progress.txt`
+    Then `progress.txt` should not hold the earlier progress when the first test starts
 
-  Scenario: S-038 A progress file that cannot be created fails the test command before any test starts
+  Scenario: S-038 A progress file that cannot be created fails `scalatest/test` before any test starts
     Given `reports/progress.txt` cannot be created
-    When Priya runs the tests, writing progress output to `reports/progress.txt`
-    Then the test command should fail, naming `reports/progress.txt`
+    When Priya runs `scalatest/test`, writing progress output to `reports/progress.txt`
+    Then `scalatest/test` should fail, naming `reports/progress.txt`
     And no test should start
     And no progress, human-readable or JSON output should be written
 
@@ -435,22 +315,28 @@ Feature: Output files
     When `progress.txt` can no longer be written
     Then both tests should run
 
-  Scenario: S-040 A progress file that could not be written whole fails the test command
-    Given a test failed
-    And `progress.txt` could no longer be written during the run
-    When the run ends
-    Then the test command should fail, naming the module of the failed test
+  Scenario: S-040 A failure names a failed module as well as a progress file that could not be written whole
+    Given a test of `core.test` failed
+    And `progress.txt` could no longer be written while the tests ran
+    When the last module ends
+    Then `scalatest/test` should fail, naming `core.test`
     And the failure should name `progress.txt`
 
+  Scenario: S-050 A progress file that could not be written whole fails `scalatest/test` even if every test succeeded
+    Given every test succeeded
+    And `progress.txt` could no longer be written while the tests ran
+    When the last module ends
+    Then `scalatest/test` should fail, naming `progress.txt`
+
   Scenario: S-041 A progress file that could not be written whole is deleted
-    Given `progress.txt` could no longer be written during the run
-    When the run ends
+    Given `progress.txt` could no longer be written while the tests ran
+    When the last module ends
     Then `progress.txt` should not exist
 
   Scenario: S-042 Every other output is written after a progress file fails
     Given Priya also chose human-readable output for `tests.txt`
-    And `progress.txt` could no longer be written during the run
-    When the run ends
+    And `progress.txt` could no longer be written while the tests ran
+    When the last module ends
     Then `tests.txt` should hold the human-readable output
 ```
 
@@ -458,10 +344,10 @@ Feature: Output files
 # Test location: add to mill-plugin/plugin/millTest/src/org/scalatest/mill/OutputArgumentsSpec.scala
 Feature: Output arguments
 
-  Scenario Outline: S-043 A character that the output does not take fails the test command before any test starts
+  Scenario Outline: S-043 A character that the output does not take fails `scalatest/test` before any test starts
     Given Priya's build has a module with tests
     When Priya gives `scalatest/test` the output argument `<argument>`
-    Then the test command should fail, naming `<character>`
+    Then `scalatest/test` should fail, naming `<character>`
     And no test should start
 
     Examples: Characters that the output does not take
@@ -480,13 +366,14 @@ Feature: Arguments of `scalatest/test` set by a module
 
     Scenario: S-044 A `ConsolidatedTest` module can choose a terse file
       Given the `ConsolidatedTest` module `fast` sets terse progress in `terse.txt`
+      And `fast` runs 2 tests, which succeed
       When Priya runs `fast`
-      Then `terse.txt` should hold one character for each test
+      Then `terse.txt` should hold only `..`
 
   Rule: A `ConsolidatedTest` module with an invalid definition or argument fails to compile, or fails before any test runs
 
     Scenario: S-045 A `ConsolidatedTest` module that sets terse progress on the console fails to compile
       Given the `ConsolidatedTest` module `fast` sets terse progress on the console
-      When Priya runs `fast`
-      Then Priya's build should fail to compile
+      When Priya compiles the build
+      Then the build should fail to compile
 ```

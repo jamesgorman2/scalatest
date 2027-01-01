@@ -204,7 +204,7 @@ The caller records a consolidation through three builders, one for each of the r
 - The root, each module and each run give `complete`, which is whether the node has ended. The root's `complete` and `failed` are independent of each other.
 - The root and each module give `attachments`, the failures and output attached to that node. A run gives its `failures` and `output`.
 - The root gives its `modules`, ordered by name, and each module gives its `runs`, in number order.
-- Each module gives its test classes that are *not run* (R-186), each with its reason, ordered by class name. A module gives no *not run* test class until its workers, the module or the consolidation have ended (`workersEnded`, above), so a caller that reads the state while workers run does not see a waiting test class as *not run*. The module is to give its waiting test classes separately, and the fact that its test classes are known, for progress output ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)). A run gives each test class that it started on, or that the result of its worker names, as one of its top-level suites.
+- Each module gives its test classes that are *not run* (R-186), each with its reason, ordered by class name. A module gives no *not run* test class until its workers, the module or the consolidation have ended (`workersEnded`, above), so a caller that reads the state while workers run does not see a waiting test class as *not run*. For progress output ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)), each module is also to give if its test classes are known, and its waiting test classes (`.docs/ubiquitous-language.md` **Waiting test class**). A run gives each test class that it started on, or that the result of its worker names, as one of its top-level suites.
 
 `scalatest/test` reads the state:
 
@@ -230,7 +230,10 @@ A `ConsolidatedWriter` is a function that takes a `ConsolidatedTestResultState` 
 The caller implements the trait `Writer`, which takes the text and puts it on stdout or in a file. The library's writers pass on an exception that the `Writer` throws.
 
 - The Mill plugin has one `ConsolidatedWriter` for each human-readable or JSON output that R-048 and R-049a configure. Its `ResultWriters` gives them all one state, read once the consolidation has ended: each file's writer, then stdout's. It catches what stops a file being written, deletes the partly written file (R-147), and goes on to every other output (R-166).
-- The library has no `ConsolidatedWriter` of progress output. It is to give the text of progress output for any state, and the Mill plugin is to write that text, because only the plugin knows the time and the console. The plugin's parser and writers for `P` are stubs until they are built ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)).
+- The library has no `ConsolidatedWriter` of progress output. The library is to give the text of progress output in two forms, and the Mill plugin is to write it:
+  - the counts line, for any state. Until any module's test classes are known, the text is the message that suites are being discovered;
+  - terse progress, for a state and one file: the characters of the results in the state that the library has not yet given for that file.
+- The plugin's parser and writers for `P` are stubs until they are built ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)).
 
 ### Version
 

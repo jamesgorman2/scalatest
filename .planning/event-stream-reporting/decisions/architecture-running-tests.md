@@ -6,7 +6,7 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 
 **Alternatives**
 
-- Re-running the goals that fail-fast skipped, through public API only, starts their tests late and drops the console summary between rounds.
+- Re-running the goals that fail-fast skipped, through public API only, starts their tests late.
 - Falling back to such rounds when reflection fails adds a code path that runs only after a Mill change has likely broken other internals too.
 - Requiring `--keep-going` on the command line adds a flag to every run, and without it scheduling decides which modules report (`../SPECIFICATION.md` R-056a).
 - Setting `--keep-going` in the build's `mill-opts` turns fail-fast off for every Mill command in the project.

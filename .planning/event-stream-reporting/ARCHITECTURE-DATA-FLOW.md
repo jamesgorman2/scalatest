@@ -49,7 +49,7 @@ Before it starts any of a module's test processes, `scalatest/test` knows the mo
   - for a module that sets `testBatchFrameworkTasks`, as the class list it gives each fork group's worker;
 - on Scala.js and Native, which are not built yet (`ROADMAP.md` features 11 to 13), as the classes the class globs keep among the test classes it learns itself before it evaluates the test task, because Mill's test task discovers them only inside its own body (`research/mill-worker-channels.md` § 4).
 
-Once its arguments parse, and before it resolves its module selectors, `scalatest/test` deletes each existing file an `-f` names (`SPECIFICATION.md` R-077). Where `scalatest/test` then fails because a module selector does not resolve to a test module, or because it cannot run a selected module, it does not write human-readable or JSON output, so a file that was to hold only that output stays deleted (R-169). Where a folder is at such a path, a file there cannot be deleted, or a parent folder of the path is a file, `scalatest/test` fails at once, naming the path (R-163).
+Once its arguments parse, and before it resolves its module selectors, `scalatest/test` deletes each existing file an `-f` names (`SPECIFICATION.md` R-077). Where `scalatest/test` then fails because a module selector does not resolve to a test module, every file that an `-f` names stays deleted. Where `scalatest/test` fails because it cannot run a selected module, a file that was to hold only human-readable or JSON output stays deleted (R-168). Where a folder is at such a path, a file there cannot be deleted, or a parent folder of the path is a file, `scalatest/test` fails at once, naming the path (R-163).
 
 Before any test starts, `scalatest/test` checks each selected JVM test module. It does so in a first nested evaluation of its own, with fail-fast off whether or not `--halt-on-failure` is given, over one anonymous check task for each such module:
 
@@ -57,7 +57,7 @@ Before any test starts, `scalatest/test` checks each selected JVM test module. I
 - A module's check fails where its check task, or a task upstream of its check task, fails.
 - A check task is anonymous because the plugin cannot add a named task to a module whose definition need not name the plugin. Mill therefore does not cache a check, and `scalatest/test` resolves every selected module's dependencies again each time it is evaluated. Coursier caches the metadata, so a repeat check downloads nothing.
 - A JVM test module tests with the release of this fork if its resolved runtime dependencies hold `com.edc:scalatest-core_3` at the version the library was built at (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Version).
-- `scalatest/test` fails where a module selector does not resolve to a test module, or where it cannot run a selected module (`SPECIFICATION.md` R-167). `scalatest/test` then does not write human-readable or JSON output, and writes what it has captured to Mill's console. Once progress output is built ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513)), it ends with zero counts where a selected module cannot be run, and writes nothing where a module selector does not resolve.
+- `scalatest/test` fails where a module selector does not resolve to a test module, or where it cannot run a selected module (`SPECIFICATION.md` R-167). `scalatest/test` then does not write human-readable or JSON output, and writes what it has captured to Mill's console.
   - A `testArgsDefault` argument that core's argument parser rejects counts as one that ScalaTest does not recognise (R-162; `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library).
   - The failure names each module that `scalatest/test` cannot run, and the first argument in the module's `testArgsDefault` that the parser does not recognise or rejects.
   - `scalatest/test` fails for a module that it cannot run even where another module's check failed, and the failure then names that other module too.
@@ -169,8 +169,8 @@ flowchart LR
   WR -- "human-readable" --> LOG --> CON[Console]
   WR -- "human-readable and JSON" --> OUT["Files the arguments of scalatest/test name"]
   CMD -. "not built yet: consolidated test result state, while the runs execute" .-> PR["The plugin's progress writers"]
-  PR -. "counts, redrawn in place or as whole lines" .-> LOG
-  PR -. "progress" .-> OUT
+  PR -. "not built yet: counts, redrawn in place or as whole lines" .-> LOG
+  PR -. "not built yet: progress" .-> OUT
 ```
 
 *A run never writes to the console: what it reports reaches the console only through the consolidation library. A dotted line labelled "not built yet" is a part that is still to be built. A line labelled "halt on failure" applies only where `--halt-on-failure` is given.*
