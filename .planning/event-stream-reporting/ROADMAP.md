@@ -153,7 +153,7 @@ Settles:
 
 Risks:
 
-- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output…" (a linkage error below the built-against release)
+- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output that is not only terse progress…" (a linkage error below the built-against release)
 - `decisions/event-log-contract.md` "Every release of the Mill plugin is a release of the fork." (Costs)
 - `research/mill-command-lifetime.md` § 7
 

@@ -191,7 +191,7 @@ These are outside the issue's list. They are recorded because they bear on the r
 ### 8.1 Artifact naming
 
 - **`<name>_mill1_3` for the plugin** (`::<name>::<version>` in a header), the form every Mill 1.x plugin checked uses.
-  - Costs: none beyond choosing the name and group. The suffix says nothing about which 1.x releases are supported, which the plugin decides at run time (`.planning/event-stream-reporting/decisions/test-command.md` "On an unsupported Mill release, the test command warns on the console and in every file output…").
+  - Costs: none beyond choosing the name and group. The suffix says nothing about which 1.x releases are supported, which the plugin decides at run time (`.planning/event-stream-reporting/decisions/test-command.md` "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output that is not only terse progress…").
 - **A minor-version platform such as `_mill1.1_3`.**
   - Costs: no 1.x plugin does this, and `::` would not resolve it, because `$MILL_BIN_PLATFORM` is `1`. A build author would write the full artifact ID.
 - **The consolidation library as `<name>_3`,** Scala 3 only (§ 2).
