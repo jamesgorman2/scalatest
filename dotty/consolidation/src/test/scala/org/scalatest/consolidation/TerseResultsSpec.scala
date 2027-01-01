@@ -23,6 +23,9 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
 
   private def succeededAt(millis: Long): BuiltExecution = BuiltExecution.succeeded.closedAt(millis)
 
+  private def stateOfEndedModuleWithFailure(runs: BuiltRun*): ConsolidatedTestResultState =
+    consolidationOf(Vector(builtModule(runs, attachments = Attachments(Vector("the module failed"), Vector.empty), endedAt = Some(0L))))
+
   "Terse results" when {
 
     "an ignored test has no event" should {
@@ -160,12 +163,7 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
     "a module was closed in an earlier state" should {
       "give no character for the module again" in {
         val suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded), testNode("divides", BuiltExecution.ignored))
-        val failedModule = builtModule(
-          Vector(runHolding(suite)),
-          attachments = Attachments(Vector("the module failed"), Vector.empty),
-          endedAt = Some(0L)
-        )
-        val state = consolidationOf(Vector(failedModule))
+        val state = stateOfEndedModuleWithFailure(runHolding(suite))
         val results = new TerseResults
         results.newIn(state)
         results.charactersNewIn(state) shouldBe ""
@@ -222,12 +220,7 @@ final class TerseResultsSpec extends AnyWordSpec with should.Matchers with Conso
       "give a module's results without an end time by run, then its ignored tests, then its own failure" in {
         def runWithOpenSuite(suite: String): BuiltRun =
           runHolding(suiteNode(suite, BuiltExecution.unclosed)(testNode("divides", BuiltExecution.ignored)))
-        val failedModule = builtModule(
-          Vector(runWithOpenSuite("AuditSuite"), runWithOpenSuite("LedgerSuite")),
-          attachments = Attachments(Vector("the module failed"), Vector.empty),
-          endedAt = Some(0L)
-        )
-        charactersOf(consolidationOf(Vector(failedModule))) shouldBe "ARARIIM"
+        charactersOf(stateOfEndedModuleWithFailure(runWithOpenSuite("AuditSuite"), runWithOpenSuite("LedgerSuite"))) shouldBe "ARARIIM"
       }
     }
   }

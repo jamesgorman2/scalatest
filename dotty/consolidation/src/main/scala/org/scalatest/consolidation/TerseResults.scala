@@ -89,9 +89,10 @@ private final class TerseResultsOfRun {
       earliestEndedFirst.take(timesGivenOf(characterOfNode))
     }
 
-  private def countAsGiven(character: CharacterOfNode): Unit = timesGiven = timesGiven.updated(character, timesGivenOf(character) + 1)
+  private def countAsGiven(characterOfNode: CharacterOfNode): Unit =
+    timesGiven = timesGiven.updated(characterOfNode, timesGivenOf(characterOfNode) + 1)
 
-  private def timesGivenOf(character: CharacterOfNode): Int = timesGiven.getOrElse(character, 0)
+  private def timesGivenOf(characterOfNode: CharacterOfNode): Int = timesGiven.getOrElse(characterOfNode, 0)
 }
 
 /**
